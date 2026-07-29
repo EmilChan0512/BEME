@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './CodexPortalPage.css';
 
@@ -10,6 +10,15 @@ type Resource = {
   href: string;
   source: '官方' | '社区';
   meta?: string;
+  repo?: string;
+};
+
+type GitHubRepoSnapshot = {
+  full_name: string;
+  stargazers_count: number;
+  open_issues_count: number;
+  pushed_at: string;
+  updated_at: string;
 };
 
 const officialResources: Resource[] = [
@@ -88,6 +97,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/Yeachan-Heo/oh-my-codex',
     source: '社区',
     meta: '32.2k ★ · TypeScript · 07/28 活跃',
+    repo: 'Yeachan-Heo/oh-my-codex',
   },
   {
     title: 'CodexPlusPlus',
@@ -97,6 +107,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/BigPizzaV3/CodexPlusPlus',
     source: '社区',
     meta: '26.9k ★ · Rust · AGPL-3.0',
+    repo: 'BigPizzaV3/CodexPlusPlus',
   },
   {
     title: 'CodexBar',
@@ -106,6 +117,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/steipete/CodexBar',
     source: '社区',
     meta: '19.2k ★ · Swift · MIT',
+    repo: 'steipete/CodexBar',
   },
   {
     title: 'Awesome Codex Skills',
@@ -115,6 +127,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/composio-community/awesome-codex-skills',
     source: '社区',
     meta: '15.3k ★ · 07/26 更新',
+    repo: 'composio-community/awesome-codex-skills',
   },
   {
     title: 'Awesome Codex Subagents',
@@ -124,6 +137,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/VoltAgent/awesome-codex-subagents',
     source: '社区',
     meta: '5.8k ★ · MIT · 130+ agents',
+    repo: 'VoltAgent/awesome-codex-subagents',
   },
   {
     title: 'Codexia',
@@ -133,6 +147,7 @@ const communityResources: Resource[] = [
     href: 'https://github.com/milisp/codexia',
     source: '社区',
     meta: '854 ★ · TypeScript · AGPL-3.0',
+    repo: 'milisp/codexia',
   },
 ];
 
@@ -253,11 +268,68 @@ function ArrowIcon() {
   return <span aria-hidden="true">↗</span>;
 }
 
+function compactNumber(value: number) {
+  return new Intl.NumberFormat('zh-CN', {
+    notation: value >= 1000 ? 'compact' : 'standard',
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+function relativeTime(value: string) {
+  const milliseconds = new Date(value).getTime() - Date.now();
+  const formatter = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
+  const minutes = Math.round(milliseconds / 60_000);
+  if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return formatter.format(hours, 'hour');
+  const days = Math.round(hours / 24);
+  if (Math.abs(days) < 30) return formatter.format(days, 'day');
+  const months = Math.round(days / 30);
+  return formatter.format(months, 'month');
+}
+
 export function CodexPortalPage() {
   const [query, setQuery] = useState('');
   const [resourceFilter, setResourceFilter] = useState<'全部' | '官方' | '社区'>('全部');
   const [copied, setCopied] = useState<string | null>(null);
   const [checked, setChecked] = useState<boolean[]>(checklistItems.map(() => false));
+  const [liveProjects, setLiveProjects] = useState<Record<string, GitHubRepoSnapshot>>({});
+  const [liveStatus, setLiveStatus] = useState<'loading' | 'live' | 'partial' | 'fallback'>('loading');
+  const [liveUpdatedAt, setLiveUpdatedAt] = useState<Date | null>(null);
+
+  const fetchLiveProjects = useCallback(async () => {
+    setLiveStatus('loading');
+    const results = await Promise.allSettled(
+      communityResources.map(async (project) => {
+        if (!project.repo) throw new Error('Missing repository');
+        const response = await fetch(`https://api.github.com/repos/${project.repo}`, {
+          headers: { Accept: 'application/vnd.github+json' },
+          cache: 'no-store',
+        });
+        if (!response.ok) throw new Error(`GitHub ${response.status}`);
+        return (await response.json()) as GitHubRepoSnapshot;
+      }),
+    );
+
+    const snapshots = results.reduce<Record<string, GitHubRepoSnapshot>>((collection, result) => {
+      if (result.status === 'fulfilled') collection[result.value.full_name] = result.value;
+      return collection;
+    }, {});
+    const successful = Object.keys(snapshots).length;
+    if (successful > 0) {
+      setLiveProjects(snapshots);
+      setLiveUpdatedAt(new Date());
+      setLiveStatus(successful === communityResources.length ? 'live' : 'partial');
+    } else {
+      setLiveStatus('fallback');
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLiveProjects();
+    const refreshTimer = window.setInterval(() => void fetchLiveProjects(), 15 * 60 * 1000);
+    return () => window.clearInterval(refreshTimer);
+  }, [fetchLiveProjects]);
 
   const resources = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -277,6 +349,18 @@ export function CodexPortalPage() {
   };
 
   const progress = Math.round((checked.filter(Boolean).length / checked.length) * 100);
+  const liveNews = useMemo(
+    () =>
+      communityResources
+        .map((project) => ({
+          project,
+          snapshot: project.repo ? liveProjects[project.repo] : undefined,
+        }))
+        .filter((item): item is { project: Resource; snapshot: GitHubRepoSnapshot } => Boolean(item.snapshot))
+        .sort((a, b) => new Date(b.snapshot.pushed_at).getTime() - new Date(a.snapshot.pushed_at).getTime())
+        .slice(0, 3),
+    [liveProjects],
+  );
 
   return (
     <div className="codex-portal">
@@ -414,7 +498,24 @@ export function CodexPortalPage() {
         <section className="codex-section codex-radar" id="radar">
           <div className="section-heading">
             <div><span className="section-kicker">04 / COMMUNITY RADAR</span><h2>三方项目与生态信号</h2></div>
-            <p>基于 2026-07-28 GitHub 公开数据的观察快照。星标与活跃度会变化；采用前请审查源码、权限与许可证。</p>
+            <p>项目指标在访问时从 GitHub 实时读取，并每 15 分钟自动刷新；方法判断仍由人工校准。采用前请审查源码、权限与许可证。</p>
+          </div>
+          <div className="live-data-bar" aria-live="polite">
+            <div className={`live-data-status live-data-status--${liveStatus}`}>
+              <span />
+              {liveStatus === 'loading' && '正在连接 GitHub'}
+              {liveStatus === 'live' && '实时数据已连接'}
+              {liveStatus === 'partial' && '部分实时 · 部分快照'}
+              {liveStatus === 'fallback' && 'GitHub 暂不可用 · 使用快照'}
+            </div>
+            <p>
+              {liveUpdatedAt
+                ? `本页更新于 ${liveUpdatedAt.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+                : '静态快照校准于 2026-07-28'}
+            </p>
+            <button type="button" onClick={() => void fetchLiveProjects()} disabled={liveStatus === 'loading'}>
+              {liveStatus === 'loading' ? '刷新中…' : '立即刷新 ↻'}
+            </button>
           </div>
           <div className="radar-feature">
             <div className="radar-orbit" aria-hidden="true"><span>CODEX</span><i /><i /><i /></div>
@@ -423,9 +524,20 @@ export function CodexPortalPage() {
               <h3>生态正在从“提示词合集”走向“可组合的代理基础设施”</h3>
               <p>Hooks、团队编排、可观测性、工作树隔离与可安装 Skills 成为高活跃方向。选择社区工具时，优先看更新频率、权限模型与退出成本。</p>
               <div className="news-flashes">
-                <span><b>07/28</b> Oh My Codex 与 CodexBar 当日仍有提交</span>
-                <span><b>07/26</b> Awesome Codex Skills 持续扩充工作流样本</span>
-                <span><b>趋势</b> 130+ 专业子代理集合推动角色化分工</span>
+                {liveNews.length > 0 ? (
+                  liveNews.map(({ project, snapshot }) => (
+                    <span key={snapshot.full_name}>
+                      <b>{relativeTime(snapshot.pushed_at)}</b>
+                      {project.title} 有更新 · ★ {compactNumber(snapshot.stargazers_count)}
+                    </span>
+                  ))
+                ) : (
+                  <>
+                    <span><b>快照</b> Oh My Codex 与 CodexBar 保持活跃</span>
+                    <span><b>快照</b> Awesome Codex Skills 持续扩充工作流样本</span>
+                    <span><b>趋势</b> 专业子代理集合推动角色化分工</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -435,11 +547,15 @@ export function CodexPortalPage() {
                 <header><span>0{index + 1}</span><em>{project.category}</em><ArrowIcon /></header>
                 <h3>{project.title}</h3>
                 <p>{project.description}</p>
-                <small>{project.meta}</small>
+                <small>
+                  {project.repo && liveProjects[project.repo]
+                    ? `★ ${compactNumber(liveProjects[project.repo].stargazers_count)} · ${relativeTime(liveProjects[project.repo].pushed_at)}推送 · ${liveProjects[project.repo].open_issues_count} 个开放事项`
+                    : project.meta}
+                </small>
               </a>
             ))}
           </div>
-          <p className="community-disclaimer">社区项目不由 OpenAI 审核或背书。星标不是安全证明；涉及凭据、代理权限或网络转发时尤其需要独立评估。</p>
+          <p className="community-disclaimer">实时数据来自 GitHub 公共 API，可能受匿名访问频率限制；失败时自动保留可信快照。社区项目不由 OpenAI 审核或背书，星标不是安全证明。</p>
         </section>
 
         <section className="codex-section codex-library" id="library">
