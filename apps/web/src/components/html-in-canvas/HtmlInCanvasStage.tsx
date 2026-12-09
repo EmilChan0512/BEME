@@ -101,7 +101,9 @@ export function HtmlInCanvasStage({
     setIsSupported(canUseHtmlInCanvas);
 
     if (canUseHtmlInCanvas) {
-      // layoutsubtree 是提案中的提示：告诉浏览器这个子树会被单独参与绘制。
+      // 当前 Chrome 使用 content/drawable，早期实验版本使用 layoutsubtree。
+      stagingCanvas.setAttribute('content', 'drawable');
+      sourceRoot.setAttribute('drawable', '');
       stagingCanvas.setAttribute('layoutsubtree', '');
       stagingCanvas.layoutSubtree = true;
     }
