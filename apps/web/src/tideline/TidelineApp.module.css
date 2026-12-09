@@ -84,7 +84,7 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-padding-block-start: 7.5rem;
-  scroll-padding-block-end: 5rem;
+  scroll-padding-block-end: var(--filter-clearance);
   scrollbar-color: #677877 transparent;
   scrollbar-width: thin;
 }
@@ -136,7 +136,7 @@
 
 @media (max-width: 1320px) {
   .desk {
-    padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
+    padding-block-end: var(--filter-clearance);
   }
 }
 

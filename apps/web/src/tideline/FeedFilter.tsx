@@ -1,13 +1,23 @@
 import { useRef } from 'react';
-import { ChevronUp, Heart, Layers, ListFilter } from 'lucide-react';
+import { AudioLines, Heart } from 'lucide-react';
 import styles from './FeedFilter.module.css';
 
 const options = [
-  { value: 'liked', label: '我的赞', Icon: Heart },
-  { value: 'all', label: '全部', Icon: Layers },
+  { value: 'liked', label: '我的赞' },
+  { value: 'all', label: '全部' },
 ] as const;
 
 export type Filter = (typeof options)[number]['value'];
+
+function FilterGlyph({ value }: { value: Filter }) {
+  return (
+    <span className={styles.glyph} data-filter={value} aria-hidden="true">
+      <span className={styles.medallion}>
+        {value === 'liked' ? <Heart fill="currentColor" /> : <AudioLines strokeWidth={2.6} />}
+      </span>
+    </span>
+  );
+}
 
 export function FeedFilter({ filter, onChange }: { filter: Filter; onChange: (filter: Filter) => void }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -33,12 +43,11 @@ export function FeedFilter({ filter, onChange }: { filter: Filter; onChange: (fi
       }}
     >
       <summary className={styles.trigger} ref={trigger} aria-label={`筛选通讯，当前${label}`}>
-        <span className={styles.mark} aria-hidden="true"><ListFilter size={19} /></span>
-        {label}
-        <ChevronUp className={styles.chevron} size={15} aria-hidden="true" />
+        <FilterGlyph value={filter} />
+        <span className={styles.label}>{label}</span>
       </summary>
       <div className={styles.options} role="group" aria-label="筛选选项">
-        {options.map(({ value, label, Icon }) => (
+        {options.map(({ value, label }) => (
           <button
             key={value}
             type="button"
@@ -48,7 +57,7 @@ export function FeedFilter({ filter, onChange }: { filter: Filter; onChange: (fi
               closeAndFocus();
             }}
           >
-            <Icon size={18} aria-hidden="true" />
+            <FilterGlyph value={value} />
             {label}
           </button>
         ))}

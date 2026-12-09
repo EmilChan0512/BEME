@@ -6,78 +6,161 @@
 }
 
 .trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 48px;
-  padding: 0.35rem 0.7rem 0.35rem 0.4rem;
+  --glyph-size: clamp(4.5rem, 5.9vw, 5.5rem);
+  position: relative;
+  display: grid;
+  align-items: end;
+  width: calc(var(--glyph-size) + 2.6rem);
+  min-height: calc(var(--glyph-size) + 0.3rem);
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  box-shadow: 0 4px 18px rgb(32 43 44 / 18%);
-  color: var(--ink);
-  font-size: 0.9rem;
-  font-weight: 700;
   cursor: pointer;
   list-style: none;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .trigger::-webkit-details-marker {
   display: none;
 }
 
-.mark {
+.label {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(25 45 45 / 15%);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.glyph {
+  position: relative;
   display: grid;
-  width: 33px;
-  height: 33px;
+  flex: none;
+  isolation: isolate;
+  width: var(--glyph-size, 3.4rem);
+  aspect-ratio: 1;
   place-items: center;
-  border-radius: 11px;
-  background: var(--channel-accent);
-  color: #153838;
 }
 
-.chevron {
-  color: var(--muted-ink);
+.glyph::before,
+.glyph::after {
+  position: absolute;
+  content: "";
 }
 
-.filter[open] .chevron {
-  rotate: 180deg;
+.glyph::before {
+  inset: 30% 3%;
+  border: calc(var(--glyph-size, 3.4rem) * 0.046) solid #29585d;
+  border-top-color: #538e91;
+  border-bottom-color: #163f46;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgb(12 43 48 / 20%);
+  rotate: -30deg;
+}
+
+.glyph::after {
+  inset: 17% 8% auto auto;
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 24%, #7d9c9e, #305459 50%, #142f35 85%);
+  box-shadow: 1px 2px 4px rgb(12 40 45 / 27%);
+}
+
+.medallion {
+  z-index: 1;
+  display: grid;
+  width: 65%;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 23%, #c2fcf4, #57d9d4 30%, #1b989e 62%, #10414c 97%);
+  box-shadow: inset 0 -3px 6px rgb(12 66 76 / 46%), 0 5px 9px rgb(15 55 61 / 32%);
+  color: #163d45;
+  rotate: -8deg;
+}
+
+.medallion svg {
+  width: 49%;
+  height: auto;
+}
+
+.glyph[data-filter="liked"]::before {
+  rotate: 32deg;
+}
+
+.glyph[data-filter="liked"]::after {
+  inset: auto auto 15% 7%;
+}
+
+.glyph[data-filter="liked"] .medallion {
+  border-radius: 40% 45% 45% 48%;
+  rotate: -15deg;
+}
+
+.trigger > .glyph {
+  animation: buoy-float 5s ease-in-out infinite alternate;
+}
+
+@keyframes buoy-float {
+  from {
+    translate: 0 0;
+  }
+
+  to {
+    translate: 0 -5px;
+  }
 }
 
 .options {
   position: absolute;
   inset-inline-start: 0;
-  inset-block-end: calc(100% + 0.65rem);
+  inset-block-end: calc(100% + 0.55rem);
   display: grid;
-  gap: 0.25rem;
-  min-width: 9rem;
-  padding: 0.45rem;
-  border-radius: 1.15rem;
-  background: var(--surface);
-  box-shadow: 0 6px 22px rgb(32 43 44 / 20%);
+  gap: 0.35rem;
+  min-width: clamp(11rem, 13vw, 14.25rem);
+  padding: 0.65rem;
+  border: 1px solid rgb(255 255 255 / 58%);
+  border-radius: 1.6rem;
+  background: rgb(228 233 230 / 80%);
+  box-shadow: 0 10px 26px rgb(30 50 50 / 21%);
+  backdrop-filter: blur(14px) saturate(0.82);
 }
 
 .options button {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: 0.75rem;
+  gap: 0.55rem;
+  min-height: 65px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 1.05rem;
   background: transparent;
   color: var(--ink);
-  font: 600 0.9rem var(--type-sans);
+  font: 700 0.96rem var(--type-sans);
   text-align: start;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .options button:hover {
-  background: #edf2ee;
+  background: rgb(255 255 255 / 45%);
 }
 
 .options button[aria-pressed="true"] {
-  background: #d9f4f2;
+  border-color: rgb(32 150 151 / 28%);
+  background: rgb(213 251 246 / 60%);
   color: #145658;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger > .glyph {
+    animation: none;
+  }
 }
