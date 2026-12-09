@@ -10,7 +10,10 @@ export function ChannelHeader() {
       <span className={styles.mark} aria-hidden="true">
         <AudioLines size={32} strokeWidth={2.3} />
       </span>
-      <h1 id="channel-title" className={styles.title} lang="en">TIDELINE RELAY</h1>
+      <h1 id="channel-title" className={styles.title} lang="en">
+        <span>TIDELINE RELAY</span>
+        <span>COMMUNICATION CHANNEL</span>
+      </h1>
     </nav>
   );
 }

@@ -13,6 +13,8 @@ npm run dev:web
 
 打开 [http://localhost:5173/tideline/](http://localhost:5173/tideline/)，也可以从 BEME 首页点「潮汐站通讯」进入。桌面支持滚轮、拖动卡片的图像区，以及聚焦内容区后用方向键或翻页键滚动。手机使用原生触摸滚动。返回按钮指向 BEME 首页，点赞控件为静态展示。
 
+滚动时频道导航固定在左上角。背景的测绘图缓慢浮动，随指针和滚动产生视差。启用系统的「减少动态效果」后，背景保持静止。
+
 ```sh
 npm run build -w @beme/web
 npm run preview -w @beme/web
@@ -30,6 +32,7 @@ npm run preview -w @beme/web
 | `src/tideline/PostCard.tsx` | 图帖、文字通告、作者头像与卡片页脚 |
 | `src/tideline/posts.ts` | 本地模拟数据和帖子类型 |
 | `src/tideline/useDragScroll.ts` | 桌面鼠标拖动滚动 |
+| `src/tideline/useStageMotion.ts` | 将指针和滚动位置传给背景图层 |
 | `src/tideline/tokens.css` 与各组件的 `*.module.css` | 青绿强调色、灰底、圆角、间距、字体与响应式样式 |
 | `src/tideline/assets/` | 本地 WebP 插画和静态 SVG 测绘背景 |
 
@@ -58,6 +61,7 @@ npm run preview -w @beme/web
 
 - [x] 前端开发服务可直接访问 `/tideline/`，BEME 首页链接与返回链接可用。
 - [x] 1440 × 960 桌面视口显示全屏灰色测绘背景、白色导航胶囊和双列卡片。右列第二张卡紧接同列通告。
+- [x] 滚动时左上角导航固定。测绘图随指针和滚动移动，开启减少动态效果后保持静止。
 - [x] 照片卡和青绿通告卡具备类型、作者、图像、中文正文和点赞控件，图片加载正常。
 - [x] 滚轮、鼠标按住图片拖动以及键盘翻页可浏览余下内容，点赞保持展示状态。
 - [x] 390 × 844 手机视口显示按顺序排列的单列卡片。仿真触摸可滚动，页面无横向溢出。

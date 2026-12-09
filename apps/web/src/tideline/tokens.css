@@ -9,7 +9,8 @@
   --focus: #146b6d;
   --radius-card: 24px;
   --radius-pill: 999px;
-  --stage-gutter: clamp(1rem, 4vw, 4.25rem);
+  --stage-gutter: clamp(1rem, 2.1vw, 2.25rem);
+  --stage-top: clamp(1rem, 1.4vw, 1.5rem);
   --feed-gap: clamp(1.25rem, 3vw, 2.75rem);
   --type-sans: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   --type-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;

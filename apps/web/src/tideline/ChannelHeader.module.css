@@ -1,4 +1,7 @@
 .channelPill {
+  position: sticky;
+  inset-block-start: var(--stage-top);
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: clamp(0.7rem, 1.6vw, 1.5rem);
@@ -41,8 +44,12 @@
 .title {
   min-width: 0;
   margin: 0;
-  font: 650 clamp(1.15rem, 2.45vw, 2.05rem) / 1.1 var(--type-mono);
-  letter-spacing: -0.055em;
+  font: 650 clamp(0.9rem, 1.85vw, 1.7rem) / 1.12 var(--type-mono);
+  letter-spacing: -0.045em;
+}
+
+.title span {
+  display: block;
 }
 
 @media (max-width: 680px) {
