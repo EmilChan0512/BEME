@@ -36,7 +36,13 @@ function TextPost({ post }: { post: TextPostData }) {
   );
 }
 
-export function PostCard({ post }: { post: Post }) {
+type PostCardProps = {
+  post: Post;
+  liked: boolean;
+  onToggleLike: (id: string) => void;
+};
+
+export function PostCard({ post, liked, onToggleLike }: PostCardProps) {
   const titleId = `post-title-${post.id}`;
 
   return (
@@ -48,9 +54,15 @@ export function PostCard({ post }: { post: Post }) {
       <footer className={styles.caption}>
         <h2 id={titleId}>{post.title}</h2>
         <p>{post.caption}</p>
-        <button type="button" className={styles.like} disabled>
+        <button
+          type="button"
+          className={styles.like}
+          aria-label={`点赞 ${post.title}`}
+          aria-pressed={liked}
+          onClick={() => onToggleLike(post.id)}
+        >
           <Heart size={16} strokeWidth={1.8} aria-hidden="true" />
-          点赞
+          {liked ? '已赞' : '点赞'}
         </button>
       </footer>
     </article>

@@ -84,6 +84,7 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-padding-block-start: 7.5rem;
+  scroll-padding-block-end: 5rem;
   scrollbar-color: #677877 transparent;
   scrollbar-width: thin;
 }
@@ -116,6 +117,27 @@
 .column {
   display: grid;
   gap: var(--feed-gap);
+}
+
+.column:empty {
+  display: none;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
+  padding: 0.85rem 1.15rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted-ink);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 1320px) {
+  .desk {
+    padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 680px) {

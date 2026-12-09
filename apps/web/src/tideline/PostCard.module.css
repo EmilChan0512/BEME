@@ -147,5 +147,14 @@
   background: transparent;
   color: var(--muted-ink);
   font: 600 0.8rem / 1 var(--type-sans);
-  opacity: 1;
+  cursor: pointer;
+}
+
+.like:hover,
+.like[aria-pressed="true"] {
+  color: var(--focus);
+}
+
+.like[aria-pressed="true"] svg {
+  fill: var(--channel-accent);
 }
