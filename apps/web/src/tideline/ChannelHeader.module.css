@@ -1,7 +1,6 @@
 .titleBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   min-height: 38px;
   padding: 0.35rem 1.15rem;
@@ -12,8 +11,7 @@
   letter-spacing: 0.07em;
 }
 
-.appName,
-.local {
+.appName {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -21,10 +19,6 @@
 
 .appName svg {
   color: var(--channel-accent);
-}
-
-.local {
-  color: #d6e2d8;
 }
 
 .channelHeader {

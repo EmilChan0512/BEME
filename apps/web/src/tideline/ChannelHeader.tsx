@@ -1,4 +1,4 @@
-import { ArrowLeft, AudioLines, HardDrive } from 'lucide-react';
+import { ArrowLeft, AudioLines } from 'lucide-react';
 import styles from './ChannelHeader.module.css';
 
 export function TitleBar() {
@@ -7,10 +7,6 @@ export function TitleBar() {
       <span className={styles.appName}>
         <AudioLines size={17} aria-hidden="true" />
         潮汐站终端
-      </span>
-      <span className={styles.local}>
-        <HardDrive size={14} aria-hidden="true" />
-        本地档案
       </span>
     </header>
   );

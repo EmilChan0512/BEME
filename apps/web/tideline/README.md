@@ -11,7 +11,7 @@ npm install --package-lock=false --registry=https://registry.npmjs.org
 npm run dev:web
 ```
 
-打开 [http://localhost:5173/tideline/](http://localhost:5173/tideline/)，也可以从 BEME 首页点「潮汐站通讯」进入。桌面支持滚轮、拖动卡片的图像区，以及聚焦内容区后用方向键或翻页键滚动。手机使用原生触摸滚动。返回按钮指向 BEME 首页，点赞控件展示模拟计数。
+打开 [http://localhost:5173/tideline/](http://localhost:5173/tideline/)，也可以从 BEME 首页点「潮汐站通讯」进入。桌面支持滚轮、拖动卡片的图像区，以及聚焦内容区后用方向键或翻页键滚动。手机使用原生触摸滚动。返回按钮指向 BEME 首页，点赞控件为静态展示。
 
 ```sh
 npm run build -w @beme/web
@@ -58,7 +58,7 @@ npm run preview -w @beme/web
 
 - [x] 前端开发服务可直接访问 `/tideline/`，BEME 首页链接与返回链接可用。
 - [x] 1440 × 960 桌面视口显示全屏灰色测绘背景、标题栏、白色导航胶囊和双列卡片。右列第二张卡紧接同列通告。
-- [x] 照片卡和青绿通告卡具备类型、作者、图像、中文正文和点赞计数，图片加载正常。
+- [x] 照片卡和青绿通告卡具备类型、作者、图像、中文正文和点赞控件，图片加载正常。
 - [x] 滚轮、鼠标按住图片拖动以及键盘翻页可浏览余下内容，点赞保持展示状态。
 - [x] 390 × 844 手机视口显示按顺序排列的单列卡片。仿真触摸可滚动，页面无横向溢出。
 - [x] 前端生产构建通过，`/BEME/tideline/` 可直接加载页面和全部本地资源。

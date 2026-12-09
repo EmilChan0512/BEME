@@ -12,10 +12,7 @@ function Author({ author }: { author: Post['author'] }) {
       <span className={styles.avatar} data-avatar={author.avatar} aria-hidden="true">
         <Icon size={21} strokeWidth={1.8} />
       </span>
-      <span>
-        <strong>{author.name}</strong>
-        <small>{author.role}</small>
-      </span>
+      <strong>{author.name}</strong>
     </div>
   );
 }
@@ -34,10 +31,7 @@ function TextPost({ post }: { post: TextPostData }) {
     <div className={`${styles.media} ${styles.bulletin}`} data-drag-scroll>
       <img src={post.image} alt="" draggable={false} />
       <Author author={post.author} />
-      <div className={styles.subject} lang="en">
-        <span>{post.deck}</span>
-        <strong>{post.subject}</strong>
-      </div>
+      <strong className={styles.subject} lang="en">{post.subject}</strong>
     </div>
   );
 }
@@ -47,19 +41,16 @@ export function PostCard({ post }: { post: Post }) {
 
   return (
     <article className={styles.card} aria-labelledby={titleId}>
-      <header className={styles.meta}>
-        <span className={styles.kind} lang="en">
-          {post.type === 'image' ? 'PHOTO' : 'BULLETIN'}
-        </span>
-        <time>{post.time}</time>
+      <header className={styles.meta} lang="en">
+        {post.type === 'image' ? 'PHOTO' : 'BULLETIN'}
       </header>
       {post.type === 'image' ? <ImagePost post={post} /> : <TextPost post={post} />}
       <footer className={styles.caption}>
-        <h3 id={titleId}>{post.title}</h3>
+        <h2 id={titleId}>{post.title}</h2>
         <p>{post.caption}</p>
-        <button type="button" className={styles.like} disabled aria-label={`点赞 ${post.likes} 次（仅展示）`}>
+        <button type="button" className={styles.like} disabled>
           <Heart size={16} strokeWidth={1.8} aria-hidden="true" />
-          {post.likes}
+          点赞
         </button>
       </footer>
     </article>
