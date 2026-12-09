@@ -16,6 +16,8 @@ npm run dev:web   # 前端 http://localhost:5173
 npm run dev:api   # 后端 http://localhost:8787
 ```
 
+潮汐站通讯频道提供独立的本地预览入口。启动前端后访问 [潮汐站通讯频道](http://localhost:5173/tideline/)，开发命令和 M0 验收项见 [潮汐站 README](apps/web/tideline/README.md)。
+
 ## 本地构建
 
 ```bash
