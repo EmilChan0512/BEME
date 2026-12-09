@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light;
+  --ink: #202b2c;
+  --muted-ink: #596565;
+  --surface: #fcfcf9;
+  --surface-muted: #eff0ea;
+  --shell: #232b2b;
+  --stage: #a5adac;
+  --channel-accent: #20c3c5;
+  --accent-dark: #146b6d;
+  --line: #d8ded8;
+  --focus: #146b6d;
+  --radius-card: 24px;
+  --radius-pill: 999px;
+  --stage-gutter: clamp(1rem, 4vw, 4.25rem);
+  --feed-gap: clamp(1.25rem, 3vw, 2.75rem);
+  --type-sans: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  --type-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--stage);
+  color: var(--ink);
+  font-family: var(--type-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}

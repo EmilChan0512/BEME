@@ -6,6 +6,9 @@ export function AppHeader() {
   return (
     <header className="header">
       <nav className="nav" aria-label="Daily entries">
+        <a className="nav-link" href={`${import.meta.env.BASE_URL}tideline/`}>
+          潮汐站通讯
+        </a>
         {navItems.map((item) => (
           <NavLink
             key={item.to}

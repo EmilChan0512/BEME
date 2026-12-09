@@ -1,0 +1,154 @@
+.shell {
+  position: relative;
+  display: grid;
+  height: 100%;
+  height: 100dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  background:
+    url("./assets/survey-grid.svg") center bottom / cover no-repeat,
+    linear-gradient(152deg, #939f9e, var(--stage) 42%, #c6cac1);
+}
+
+.viewport {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: #677877 transparent;
+  scrollbar-width: thin;
+}
+
+.viewport:focus-visible {
+  outline-offset: -4px;
+}
+
+.viewport[data-dragging],
+.viewport[data-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.desk {
+  max-width: 1640px;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 2.6vw, 2.5rem) var(--stage-gutter) 2.5rem;
+}
+
+.archive {
+  display: grid;
+  grid-template-columns: clamp(8.5rem, 13vw, 12.5rem) minmax(0, 1fr);
+  align-items: start;
+  margin-top: clamp(2.5rem, 3.7vw, 3.5rem);
+}
+
+.rail {
+  position: sticky;
+  top: 1.5rem;
+  width: max-content;
+  padding-top: 0.9rem;
+}
+
+.rail h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: max-content;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgb(247 251 243 / 64%);
+  border-radius: var(--radius-pill);
+  background: rgb(251 253 245 / 66%);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.rail h2 svg {
+  color: var(--accent-dark);
+}
+
+.rail p {
+  margin: 0.65rem 0 0 0.75rem;
+  color: #344745;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+}
+
+.feed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--feed-gap);
+  width: 100%;
+  max-width: 1090px;
+}
+
+.column {
+  display: grid;
+  gap: var(--feed-gap);
+}
+
+.end {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
+  padding: 0.45rem 1rem;
+  color: #344745;
+  background: rgb(252 252 249 / 37%);
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+}
+
+.dragHint {
+  position: absolute;
+  bottom: 1.5rem;
+  left: var(--stage-gutter);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.65rem;
+  background: rgb(227 235 229 / 80%);
+  border-radius: var(--radius-pill);
+  color: #344745;
+  font-size: 0.73rem;
+  pointer-events: none;
+}
+
+@media (max-width: 1080px) {
+  .archive {
+    display: block;
+    margin-top: 2rem;
+  }
+
+  .rail {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0;
+    margin-bottom: 0.8rem;
+  }
+
+  .rail p {
+    margin: 0;
+  }
+
+  .dragHint {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .archive {
+    margin-top: 1.25rem;
+  }
+
+  .feed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .dragHint {
+    display: none;
+  }
+}

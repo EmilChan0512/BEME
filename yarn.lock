@@ -357,7 +357,7 @@
   resolved "http://registry.m.jd.com/@types/react-dom/download/@types/react-dom-18.3.7.tgz"
   integrity sha1-uJ3fLNg7T+r8xOLqQa/fuVoNGU8=
 
-"@types/react@^18.0.0", "@types/react@^18.3.5":
+"@types/react@*", "@types/react@^18.0.0", "@types/react@^18.3.5":
   version "18.3.31"
   resolved "http://registry.m.jd.com/@types/react/download/@types/react-18.3.31.tgz"
   integrity sha1-teleKP/M6rjZgvM/LrB24XZTwqQ=
@@ -1383,6 +1383,11 @@ lru-cache@^5.1.1:
   dependencies:
     yallist "^3.0.2"
 
+lucide-react@^1.89.0:
+  version "1.89.0"
+  resolved "https://registry.npmjs.org/lucide-react/-/lucide-react-1.89.0.tgz"
+  integrity sha512-yBHSg1Axuap6ebaiCNd88ZRE8hEIGyRYiX/4WdXf4bTT5kx/OkDyoILBpB1HaNuA5YvrZXH3A42aeK85mAxV9A==
+
 math-intrinsics@^1.1.0:
   version "1.1.0"
   resolved "http://registry.m.jd.com/math-intrinsics/download/math-intrinsics-1.1.0.tgz"
@@ -1652,7 +1657,7 @@ react-router@6.30.4:
   dependencies:
     "@remix-run/router" "1.23.3"
 
-react@^18.3.1, react@>=16.8:
+"react@^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0", react@^18.3.1, react@>=16.8:
   version "18.3.1"
   resolved "http://registry.m.jd.com/react/download/react-18.3.1.tgz"
   integrity sha1-SauJIAnFOTNiW9FrJTP8dUyrKJE=
