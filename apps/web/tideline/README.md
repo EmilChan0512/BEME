@@ -26,7 +26,7 @@ npm run preview -w @beme/web
 | --- | --- |
 | `tideline/index.html` 和 `src/tideline/main.tsx` | 独立 Vite 入口和 React 挂载 |
 | `src/tideline/TidelineApp.tsx` | 全屏外壳、滚动区、通讯栏目和双列布局 |
-| `src/tideline/ChannelHeader.tsx` | 标题栏、导航、返回链接和声波标识 |
+| `src/tideline/ChannelHeader.tsx` | 频道名称、返回链接和声波标识 |
 | `src/tideline/PostCard.tsx` | 图帖、文字通告、作者头像与卡片页脚 |
 | `src/tideline/posts.ts` | 本地模拟数据和帖子类型 |
 | `src/tideline/useDragScroll.ts` | 桌面鼠标拖动滚动 |
@@ -57,7 +57,7 @@ npm run preview -w @beme/web
 已使用 Chrome 的桌面视口和触控仿真检查开发入口与生产预览。仓库的 `npm run build` 和 `npm run type-check` 均通过。
 
 - [x] 前端开发服务可直接访问 `/tideline/`，BEME 首页链接与返回链接可用。
-- [x] 1440 × 960 桌面视口显示全屏灰色测绘背景、标题栏、白色导航胶囊和双列卡片。右列第二张卡紧接同列通告。
+- [x] 1440 × 960 桌面视口显示全屏灰色测绘背景、白色导航胶囊和双列卡片。右列第二张卡紧接同列通告。
 - [x] 照片卡和青绿通告卡具备类型、作者、图像、中文正文和点赞控件，图片加载正常。
 - [x] 滚轮、鼠标按住图片拖动以及键盘翻页可浏览余下内容，点赞保持展示状态。
 - [x] 390 × 844 手机视口显示按顺序排列的单列卡片。仿真触摸可滚动，页面无横向溢出。

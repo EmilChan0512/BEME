@@ -1,4 +1,4 @@
-import { ChannelHeader, TitleBar } from './ChannelHeader';
+import { ChannelHeader } from './ChannelHeader';
 import { PostCard } from './PostCard';
 import { posts } from './posts';
 import { useDragScroll } from './useDragScroll';
@@ -10,7 +10,6 @@ export function TidelineApp() {
 
   return (
     <div className={styles.shell}>
-      <TitleBar />
       <main className={styles.viewport} tabIndex={0} aria-labelledby="channel-title" {...dragScroll}>
         <div className={styles.desk}>
           <ChannelHeader />
