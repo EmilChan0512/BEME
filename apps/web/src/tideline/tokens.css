@@ -1,20 +1,30 @@
 :root {
   color-scheme: light;
-  --ink: #202b2c;
-  --muted-ink: #596565;
-  --surface: #fcfcf9;
-  --stage: #a4a8a8;
-  --channel-accent: #20c3c5;
-  --line: #d8ded8;
+  --ink: #202020;
+  --muted-ink: #626262;
+  --surface: #fff;
+  --stage: #999;
+  --channel-accent: #23c7c9;
+  --nav-accent: #21d0ce;
   --focus: #146b6d;
-  --radius-card: 24px;
   --radius-pill: 999px;
-  --stage-gutter: clamp(1rem, 2.1vw, 2.25rem);
-  --stage-top: clamp(1rem, 1.4vw, 1.5rem);
+  --reference-px: clamp(0.48px, 0.0520833333vw, 1.4px);
+  --radius-card: calc(22 * var(--reference-px));
+  --stage-gutter: calc(28 * var(--reference-px));
+  --stage-top: calc(16 * var(--reference-px));
   --filter-clearance: calc(7rem + env(safe-area-inset-bottom, 0px));
-  --feed-gap: clamp(1.25rem, 3vw, 2.75rem);
+  --feed-gap: calc(60 * var(--reference-px));
   --type-sans: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
-  --type-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --type-mono: Consolas, "SFMono-Regular", "Cascadia Mono", monospace;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --reference-px: 0.7px;
+    --stage-gutter: 1rem;
+    --stage-top: 0.85rem;
+    --feed-gap: 1.2rem;
+  }
 }
 
 *,

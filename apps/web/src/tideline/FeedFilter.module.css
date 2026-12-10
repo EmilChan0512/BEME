@@ -1,17 +1,18 @@
 .filter {
   position: absolute;
   inset-inline-start: var(--stage-gutter);
-  inset-block-end: calc(var(--stage-top) + env(safe-area-inset-bottom, 0px));
+  inset-block-end: calc(126 * var(--reference-px) + env(safe-area-inset-bottom, 0px));
   z-index: 3;
 }
 
 .trigger {
-  --glyph-size: clamp(4.5rem, 5.9vw, 5.5rem);
+  --glyph-size: calc(132 * var(--reference-px));
   position: relative;
   display: grid;
   align-items: end;
-  width: calc(var(--glyph-size) + 2.6rem);
-  min-height: calc(var(--glyph-size) + 0.3rem);
+  width: calc(174 * var(--reference-px));
+  min-height: calc(132 * var(--reference-px));
+  margin-inline-start: calc(50 * var(--reference-px));
   border-radius: var(--radius-pill);
   cursor: pointer;
   list-style: none;
@@ -25,14 +26,18 @@
 
 .label {
   position: absolute;
-  inset-block-start: 0.25rem;
+  inset-block-start: calc(6 * var(--reference-px));
   inset-inline-end: 0;
-  padding: 0.42rem 0.85rem;
+  display: grid;
+  min-width: calc(78 * var(--reference-px));
+  min-height: calc(42 * var(--reference-px));
+  padding-inline: calc(14 * var(--reference-px));
+  place-items: center;
   border-radius: var(--radius-pill);
   background: var(--surface);
   box-shadow: 0 4px 14px rgb(25 45 45 / 15%);
   color: var(--ink);
-  font-size: 0.94rem;
+  font-size: max(0.75rem, calc(22 * var(--reference-px)));
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -119,31 +124,33 @@
 }
 
 .options {
+  --glyph-size: calc(72 * var(--reference-px));
   position: absolute;
   inset-inline-start: 0;
-  inset-block-end: calc(100% + 0.55rem);
+  inset-block-end: calc(100% + 16 * var(--reference-px));
   display: grid;
-  gap: 0.35rem;
-  min-width: clamp(11rem, 13vw, 14.25rem);
-  padding: 0.65rem;
-  border: 1px solid rgb(255 255 255 / 58%);
-  border-radius: 1.6rem;
-  background: rgb(228 233 230 / 80%);
-  box-shadow: 0 10px 26px rgb(30 50 50 / 21%);
-  backdrop-filter: blur(14px) saturate(0.82);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(14 * var(--reference-px));
+  width: calc(280 * var(--reference-px));
+  height: calc(264 * var(--reference-px));
+  padding: calc(35 * var(--reference-px)) calc(20 * var(--reference-px)) calc(35 * var(--reference-px)) calc(56 * var(--reference-px));
+  border-radius: calc(40 * var(--reference-px));
+  background: rgb(213 213 213 / 68%);
+  box-shadow: 0 calc(9 * var(--reference-px)) calc(29 * var(--reference-px)) rgb(0 0 0 / 15%);
+  backdrop-filter: blur(calc(14 * var(--reference-px)));
 }
 
 .options button {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  min-height: 65px;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid transparent;
-  border-radius: 1.05rem;
+  gap: calc(14 * var(--reference-px));
+  padding: 0 calc(14 * var(--reference-px));
+  border: 0;
+  border-radius: calc(12 * var(--reference-px));
   background: transparent;
   color: var(--ink);
-  font: 700 0.96rem var(--type-sans);
+  font: 700 max(0.75rem, calc(21 * var(--reference-px))) / 1 var(--type-sans);
   text-align: start;
   white-space: nowrap;
   cursor: pointer;
@@ -153,10 +160,26 @@
   background: rgb(255 255 255 / 45%);
 }
 
-.options button[aria-pressed="true"] {
-  border-color: rgb(32 150 151 / 28%);
-  background: rgb(213 251 246 / 60%);
-  color: #145658;
+.options button[aria-pressed="true"]::before {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  width: calc(6 * var(--reference-px));
+  height: calc(64 * var(--reference-px));
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background: #1dc0bb;
+  content: "";
+}
+
+@media (max-width: 760px) {
+  .filter {
+    inset-block-end: calc(var(--stage-top) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .trigger {
+    margin-inline-start: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

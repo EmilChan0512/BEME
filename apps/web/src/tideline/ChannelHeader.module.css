@@ -4,71 +4,93 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: clamp(0.7rem, 1.6vw, 1.5rem);
-  width: fit-content;
+  width: calc(740 * var(--reference-px));
   max-width: 100%;
-  padding: 0.85rem clamp(1.1rem, 3.2vw, 3.5rem) 0.85rem clamp(0.5rem, 1.5vw, 1rem);
-  border: 1px solid rgb(255 255 255 / 80%);
+  min-height: calc(116 * var(--reference-px));
+  padding-inline: calc(36 * var(--reference-px)) calc(32 * var(--reference-px));
   border-radius: var(--radius-pill);
   background: var(--surface);
-  box-shadow: 0 7px 24px rgb(32 43 44 / 10%);
+  box-shadow: 0 calc(8 * var(--reference-px)) calc(24 * var(--reference-px)) rgb(0 0 0 / 7%);
+  color: #333;
 }
 
 .back {
   display: grid;
   flex: none;
-  width: 54px;
-  height: 54px;
+  width: calc(96 * var(--reference-px));
+  min-height: max(44px, calc(64 * var(--reference-px)));
+  margin-inline-end: calc(82 * var(--reference-px));
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ink);
+  border-radius: var(--radius-pill);
+  color: #050505;
+}
+
+.back svg {
+  width: calc(86 * var(--reference-px));
 }
 
 .back:hover {
-  border-color: var(--channel-accent);
-  background: var(--channel-accent);
+  background: #e9f8f7;
 }
 
 .mark {
   display: grid;
   flex: none;
-  width: 58px;
-  height: 58px;
+  width: calc(72 * var(--reference-px));
+  margin-inline-end: calc(10 * var(--reference-px));
   place-items: center;
-  border-radius: 18px 18px 18px 5px;
-  background: var(--channel-accent);
-  color: #153838;
+  color: var(--nav-accent);
+}
+
+.mark svg {
+  width: 100%;
+  height: auto;
+}
+
+.prefix {
+  flex: none;
+  width: calc(50 * var(--reference-px));
+  font: 400 calc(33 * var(--reference-px)) / 1 var(--type-mono);
 }
 
 .title {
   min-width: 0;
   margin: 0;
-  font: 650 clamp(0.9rem, 1.85vw, 1.7rem) / 1.12 var(--type-mono);
-  letter-spacing: -0.045em;
+  font: 500 calc(26 * var(--reference-px)) / 1.05 var(--type-mono);
+  letter-spacing: 0.025em;
 }
 
 .title span {
   display: block;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 760px) {
+  .channelPill {
+    width: fit-content;
+    min-height: 66px;
+    padding-inline: 0.4rem 1rem;
+  }
+
   .back {
     width: 44px;
-    height: 44px;
+    margin-inline-end: 0.65rem;
   }
 
   .back svg {
-    width: 23px;
+    width: 33px;
   }
 
   .mark {
-    width: 43px;
-    height: 43px;
-    border-radius: 12px 12px 12px 4px;
+    width: 36px;
+    margin-inline-end: 0.5rem;
   }
 
-  .mark svg {
-    width: 24px;
+  .prefix {
+    width: 1.55rem;
+    font-size: 1rem;
+  }
+
+  .title {
+    font-size: clamp(0.82rem, 4vw, 1.15rem);
   }
 }
