@@ -6,6 +6,7 @@ const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const filename=process.argv[2]||path.join(__dirname,'七日.html')
 const html=fs.readFileSync(filename,'utf8')
+const hiveEntry=fs.readFileSync(path.join(path.dirname(filename),'虫巢.html'),'utf8')
 const out=fs.mkdtempSync(path.join(process.env.QA_OUTPUT||os.tmpdir(),'huiyou-qa-'))
 console.log(out)
 ;(async()=>{
@@ -16,11 +17,12 @@ console.log(out)
     const fixture='https://huiyou.test/'
     const errors=[]
     await ctx.route('**/*',route=>{
-      if(route.request().url()!==fixture){
-        errors.push(route.request().url())
+      const url=decodeURI(route.request().url().split('#')[0])
+      if(![fixture,fixture+'七日.html',fixture+'虫巢.html'].includes(url)){
+        errors.push(url)
         return route.abort()
       }
-      return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+      return route.fulfill({contentType:'text/html; charset=utf-8',body:url.endsWith('虫巢.html')?hiveEntry:html})
     })
     const page=await ctx.newPage()
     page.on('pageerror',e=>{errors.push(e);console.error(e)})
@@ -49,7 +51,9 @@ console.log(out)
     const started=Date.now()
     await page.locator('#decision').waitFor({state:'visible',timeout:23000})
     assert(Date.now()-started>11000)
-    assert.deepEqual(await page.evaluate(()=>[game.t,game.food,game.history.length]),[12,4,0])
+    // 来袭方向会让一只工虫多送回一趟。首次选择应买得起两项中的任意一项。
+    assert.deepEqual(await page.evaluate(()=>[game.t,game.history.length,game.prompt.ids]),[12,0,['split','twin','pass']])
+    assert(await page.evaluate(()=>game.food>=4&&game.prompt.ids.every(k=>trait(game,k)[2]<=game.food)))
     await checkFit()
     await shot('开始')
     // 镜头可以穿过视野边界，不能改变侦察或推演状态。停在选择界面仍可拖动。
@@ -233,8 +237,60 @@ console.log(out)
       refresh()
     })
     await shot('双塔')
+    await page.keyboard.press('Space')
+    const original=await page.evaluate(()=>pack(game))
+    await tap('#reset')
+    await tap('#switchMode')
+    await page.waitForFunction(()=>!!game.hive)
+    await page.evaluate(()=>{restart(9);while(!game.prompt)tick(game);refresh()})
+    await shot('虫巢开局')
+    await page.getByRole('button',{name:/孵化/}).tap()
+    await page.evaluate(()=>{while(!game.prompt)tick(game);refresh()})
+    assert(await page.evaluate(()=>game.guards.length>3&&game.hive.born>3))
+    const colonyCode=await page.evaluate(()=>pack(game))
+    await page.reload()
+    assert.equal(await page.evaluate(()=>pack(game)),colonyCode)
+    await tap('#reset');await tap('#switchMode')
+    await page.waitForFunction(()=>!game.hive)
+    assert.equal(await page.evaluate(()=>pack(game)),original)
+    await tap('#reset');await tap('#switchMode')
+    await page.waitForFunction(()=>!!game.hive)
+    assert.equal(await page.evaluate(()=>pack(game)),colonyCode)
+    await page.evaluate(()=>{
+      while(game.t<287&&!game.result){
+        if(game.prompt){
+          const key=['guard','split','fork','pass'].find(k=>game.prompt.ids.includes(k)&&trait(game,k)[2]<=game.food)
+          select(game,key)
+        }
+        tick(game)
+      }
+      paused=true;refresh()
+    })
+    assert(await page.evaluate(()=>game.hive.mines===6&&game.workers.length+game.guards.length>=30))
+    await shot('虫群')
+    await size(320,568);await checkFit()
+    await shot('虫群竖屏')
+    await tap('#map');await shot('虫巢脑图')
+    await tap('#back')
+    await page.evaluate(()=>{
+      while(!game.result&&game.frame<=56700){
+        if(game.prompt){
+          const key=['twin','eye','hunt','armor','hatch','shell','boost','vigor','fang','save','seed','pass'].find(k=>game.prompt.ids.includes(k)&&trait(game,k)[2]<=game.food)
+          select(game,key)
+        }
+        tick(game)
+      }
+      refresh()
+    })
+    assert.match(await page.locator('#report').innerText(),/孵化/)
+    await page.reload()
+    assert(await page.evaluate(()=>game.hive&&!!game.result))
+    await shot('虫巢结局')
+    await page.goto(fixture+'虫巢.html')
+    await page.waitForURL(url=>decodeURI(url.pathname)==='/七日.html'&&url.hash==='#hive')
+    assert(await page.evaluate(()=>game.hive&&!!game.result))
     assert.deepEqual(errors,[])
-    console.log('界面测试通过。倍速、镜头拖动、视野、实时开场、触屏、键盘、存档、30 次选择、七日结算、遗传与重开。')
+    console.log('界面测试通过。虫巢入口、持续孵化、独立存档、倍速、镜头拖动、视野、触屏、键盘、30 次选择、结算、遗传与重开。')
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})
 

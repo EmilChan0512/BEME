@@ -18,6 +18,8 @@ strong{font-size:14px;letter-spacing:.06em}
 #nutrient svg{width:17px;height:20px}
 #tools{gap:4px;pointer-events:auto}
 #speed{font-weight:600}
+#population{color:#145550;font-weight:600;white-space:nowrap}
+#switchMode{margin:14px auto 0;border-top:1px solid #a7a7ac;color:#164d48;font-size:14px}
 button{appearance:none;justify-content:center;font:inherit;background:none;color:inherit;outline-offset:1px;border:none;cursor:pointer;min-height:42px;min-width:42px;padding:0 8px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button svg{width:19px;height:19px}
 button:focus-visible{outline:2px solid #173f3d}
@@ -81,6 +83,10 @@ dialog p{font-size:14px;margin:5px 0}
 #restart button{white-space:nowrap;padding:0 5px}
 #new{color:#863524}
 @media(max-width:740px){
+  body.colony #day small{display:none}
+  body.colony header>div:first-child{gap:7px}
+  body.colony header{left:2%;right:1%}
+  body.colony #population{font-size:13px}
   header{left:4%;right:1.7%;font-size:14px}
   header>div{gap:10px}
   strong{font-size:13px}
@@ -106,6 +112,10 @@ dialog p{font-size:14px;margin:5px 0}
   #day small{display:none}
   #options .desc{max-width:36vw}
   #options .price svg{display:none}
+  body.colony #tools button{min-width:31px;padding:0 3px}
+  body.colony header>div:first-child{gap:5px}
+  body.colony header{font-size:13px}
+  body.colony #day{font-size:12px}
 }
 @media(max-height:540px){
   header{top:0}
@@ -127,6 +137,7 @@ dialog p{font-size:14px;margin:5px 0}
 <header>
  <div><strong id="day">DAY <span id="date">1</span><small> / 7</small></strong><span id="time">05:00</span>
   <span id="nutrient" title="养分"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 4</span></span>
+  <span id="population" hidden title="虫群数量"></span>
  </div>
  <div id="tools">
   <button id="recenter" hidden aria-label="还原视角" title="还原视角 (Home)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15M12 7L16 12L12 17L8 12Z"/></svg></button>
@@ -189,11 +200,13 @@ dialog p{font-size:14px;margin:5px 0}
  <h2 id="resetTitle">重新开始？</h2>
  <p>当前这一局的进度会被替换。</p>
  <div><button id="cancel" autofocus>继续这局</button><button id="again">同一开局</button><button id="new">全新开局</button></div>
+ <button id="switchMode">切换到虫巢 · 保留当前进度</button>
 </dialog>
 <script id="simulation">
 const STEP=1/30, DAY=300, FINAL=90, TRIAL=6*DAY
 const HOME={x:208,y:0}, RIVAL={x:973,y:0}
 const FOOD=[{x:442,y:-176},{x:442,y:176}]
+const SEAMS=[...FOOD,{x:97,y:-133},{x:97,y:133},{x:607,y:-165},{x:607,y:165}]
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const dist=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y)
 function move(u,p,speed){
@@ -254,6 +267,17 @@ const traits={
  rest:['蜕变','一只采集体结茧 18 秒，全塔伤害加 2',18,2,1],
  pass:['积攒','留着养分，等下一次',0,30,-1]
 }
+const colonyTraits={
+  split:['扩矿','多两处矿，可多养 4 工虫和 4 卫虫',4,2,0],
+  guard:['孵化','每窝多生 2 只，卫虫上限加 8',4,2,2],
+  hatch:['速生','每窝从 12 秒加快到 8 秒',16,1,2],
+  fang:['锐齿','卫虫每击多造成 1 点伤害',22,2,2],
+  vigor:['强韧','每只卫虫增加 3 点生命',16,3,2],
+  lineage:['传承','新生卫虫额外获得 5 点生命',20,1,2],
+  seed:['迁出','送走一只工虫，审判失守仍有后代',32,1,0],
+  rest:['蜕变','一只工虫结茧 18 秒，全塔伤害加 2',18,2,1]
+}
+function trait(s,k){return s.hive&&colonyTraits[k]||traits[k]}
 const slots=[12,66,126,186,246]
 function random(s){
   s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0
@@ -271,22 +295,66 @@ function split(s){
   const i=s.workers.length,side=i%2?1:-1
   const port={x:HOME.x+(i<2?48:78),y:side*(i<2?48:18)}
   const ore={x:FOOD[i%2].x-(i<2?46:4),y:side*(i<2?148:116)}
+  if(s.hive&&i>=2){
+    const mine=SEAMS[Math.floor(i/4)*2+i%2]
+    const dx=Math.sign(mine.x-HOME.x)
+    port.x=HOME.x+dx*(i%4<2?35:58)
+    port.y=side*(14+Math.floor(i/4)*16+(i%4<2?0:23))
+    ore.x=mine.x-dx*(i%4<2?34:8)
+    ore.y=mine.y-side*(i%4<2?12:38)
+  }
   s.workers.push({...body('cube',port,1),ore,port,side,returning:false,
     load:0,delay:i*.39,root:0,threat:null,cocoon:0})
 }
 function guard(s){
+  if(s.hive){
+    let slot=0
+    while(s.guards.some(g=>g.slot===slot))slot++
+    if(slot>=broodLimit(s))return
+    const row=Math.floor(slot/9),pos=(slot%9+4)%9-4
+    const rest={x:364+row*46-Math.abs(pos)*10,y:pos*36+(row%2?14:0)}
+    const hp=7+3*s.level.vigor+5*s.level.lineage
+    const at={x:HOME.x+32+slot%3*9,y:(slot%7-3)*12}
+    s.guards.push({...body('guard',s.t?at:rest,hp),rest,slot,raid:false})
+    return
+  }
   const index=[0,1,2].find(i=>!s.guards.some(g=>g.slot===i))
   if(index===undefined)return
   const rest={x:HOME.x+142+index*42,y:[0,-52,49][index]}
   const hp=19+10*s.level.vigor+16*s.level.lineage
   s.guards.push({...body('guard',s.t?{x:HOME.x+34,y:0}:rest,hp),rest,slot:index,raid:false})
 }
+function broodLimit(s){return 4+2*s.hive.mines+3*(s.day-1)+8*s.level.guard}
+function broodSize(s){return 2+2*s.level.guard}
+function broodTime(s){return s.level.hatch?8:12}
+function brood(s){
+  const h=s.hive
+  if(!s.home.hp||s.t<h.next)return
+  h.next=s.t+broodTime(s)
+  // 每一窝优先补一只工虫。前两窝迅速起群，此后留出一些养分供玩家演化。
+  const reserve=s.t<42||s.day===7?0:17
+  let n=0
+  if(s.food>reserve&&s.workers.length<h.mines*2){
+    split(s);s.food--;h.spent++;n++
+  }
+  while(n<broodSize(s)&&s.guards.length<broodLimit(s)&&(h.eggs||s.food>=reserve+2)){
+    if(h.eggs)h.eggs--
+    else s.food-=2
+    guard(s);h.spent+=2;n++
+  }
+  if(n){
+    h.born+=n
+    h.peak=Math.max(h.peak,s.guards.length+s.workers.length)
+    s.fx.push({type:'brood',t:s.t,x:HOME.x,y:0,count:n})
+    if(h.born===n)tell(s,'第一窝孵出 '+n+' 只  ·  工虫会自动分头采矿')
+  }
+}
 const inherited=['fork','eye','hunt']
 function remember(s){
   if(!s.result||s.result==='覆灭')return []
   return inherited.filter(k=>k==='fork'?s.extraHits>0:k==='eye'?s.informed:s.stolen>0)
 }
-function createRun(seed,legacy=''){
+function createRun(seed,legacy='',colony=false){
   if(legacy&&!inherited.includes(legacy))throw Error('无法遗传这条本能')
   const level=Object.fromEntries(Object.keys(traits).map(k=>[k,0]))
   const s={seed,legacy,rng:seed>>>0,t:0,frame:0,day:1,food:0,capacity:46,banked:0,level,
@@ -295,6 +363,7 @@ function createRun(seed,legacy=''){
     enemies:[],fx:[],kills:0,result:'',echo:false,raids:0,stolen:0,nextRaid:0,
     birth:[],wave:0,nextWave:.25,queue:[],boss:null,pulse:0,spores:0,migrant:null,
     hatchTime:0,repair:0,lost:0,shots:0,peak:0,tandem:0,extraHits:0,blocked:0,regrown:0,repaired:0,draw:{rng:(seed^0x9e3779b9)>>>0},until:0,message:''}
+  if(colony)s.hive={mines:2,next:18,born:0,spent:0,peak:3,eggs:0}
   random(s);s.kind=Math.floor(random(s)*4);s.omen=omens[s.kind]
   split(s);split(s);guard(s)
   if(legacy){
@@ -306,7 +375,8 @@ function createRun(seed,legacy=''){
 }
 function valid(s,k){
   const lvl=s.level
-  if(k==='pass'||lvl[k]>=traits[k][3])return false
+  if(k==='pass'||lvl[k]>=trait(s,k)[3])return false
+  if(k==='split'&&s.hive)return s.hive.mines<SEAMS.length
   if(k==='heal')return s.home.hp<s.home.max-6
   if(k==='seed')return s.day>=3&&s.workers.length>1&&[16,21,26].includes(s.history.length)
   if(k==='raid')return lvl.hunt&&s.rival.hp>0
@@ -320,10 +390,11 @@ function offer(s){
   const n=s.history.length,level=s.level
   let pair=[]
   const add=k=>{if(k&&valid(s,k)&&!pair.includes(k))pair.push(k)}
-  if(n===0)pair=['split','twin']
+  if(n===0)pair=['split',s.hive?'guard':'twin']
   if(n===1){add('fork');add('eye');if(pair.length<2)add('guard')}
   if(n===3){add('twin');add('guard')}
-  if(n===2){add(level.eye&&!level.hunt?'hunt':'guard');add('boost')}
+  if(n===2){add(s.hive?'split':level.eye&&!level.hunt?'hunt':'guard');add('boost')}
+  if(s.hive&&n===4){add('hatch');add('split')}
   if(n===5||n===12||n===20)add('eye')
   if(n===6||n===10||n===17)add('hunt')
   if(n===16||n===26){add(n===16?'save':'armor');add('seed')}
@@ -335,11 +406,12 @@ function offer(s){
   while(pair.length<2){
     const pool=Object.keys(traits).filter(k=>!pair.includes(k)&&valid(s,k))
     if(!pool.length)break
-    const weight=k=>(weights[k]||1)*(traits[k][2]<=s.food?1:.35)/(1+level[k]*.45)
+    const weight=k=>(weights[k]||1)*(trait(s,k)[2]<=s.food?1:.35)/(1+level[k]*.45)
     let r=random(s.draw)*pool.reduce((a,k)=>a+weight(k),0)
     add(pool.find(k=>(r-=weight(k))<=0)||pool[0])
   }
-  const question=n===0?'两路敌人即将靠近，第一笔养分怎么花？':
+  const question=n===0&&s.hive?'第一窝即将孵化，先扩矿还是多生几只？':
+    n===0?'两路敌人即将靠近，第一笔养分怎么花？':
     n===1&&level.eye?'下一波已经探明，怎样补强防线？':
     n===1?'守住两侧，还是查清远处的动静？':
     n===29?'最后一次干预。接下来，它们要靠自己了':
@@ -348,16 +420,17 @@ function offer(s){
   s.prompt={ids:[...pair,'pass'],question}
 }
 function select(s,k){
-  if(!s.prompt||s.result||!s.prompt.ids.includes(k)||traits[k][2]>s.food)return false
-  const [name,desc,cost]=traits[k],lvl=s.level
+  if(!s.prompt||s.result||!s.prompt.ids.includes(k)||trait(s,k)[2]>s.food)return false
+  const [name,desc,cost]=trait(s,k),lvl=s.level
   s.food-=cost;s.history.push(k);lvl[k]++
   s.prompt=null
-  if(k==='split')split(s)
-  if(k==='guard')guard(s)
+  if(k==='split'){if(s.hive)s.hive.mines+=2;else split(s)}
+  if(k==='guard'){if(s.hive)s.hive.eggs+=2;else guard(s)}
   if(k==='stock'){s.capacity+=22;s.food+=8}
   if(k==='shell'){s.home.hp+=24;s.home.max+=24}
   if(k==='heal')s.home.hp=Math.min(s.home.hp+32,s.home.max)
-  if(k==='vigor')for(const g of s.guards){g.max+=10;g.hp+=10}
+  if(k==='vigor')for(const g of s.guards){const n=s.hive?3:10;g.max+=n;g.hp+=n}
+  if(k==='hatch'&&s.hive)s.hive.next=Math.min(s.hive.next,s.t+8)
   if(k==='hatch')s.birth=s.birth.map(t=>Math.min(s.t+9,t))
   if((k==='eye'||k==='hunt')&&!s.scout&&!s.seen)s.scout={x:HOME.x+35,y:0}
   if(k==='eye'&&s.seen)s.informed=true
@@ -458,6 +531,7 @@ function reflex(s){
 }
 function defend(s){
   const lvl=s.level
+  if(s.hive)brood(s)
   if(s.scout){
     const found=move(s.scout,RIVAL,115)
     s.visibility=Math.max(s.visibility,s.scout.x+150)
@@ -488,8 +562,12 @@ function defend(s){
       ||(s.boss?.hp&&s.boss.x<686?s.boss:null)
     if(g.raid&&g.hp<g.max*.25)g.raid=false
     if(target){
-      if(dist(g,target)>100)move(g,target,118*speed)
-      else if(g.cool<=0){hit(s,g,target,2+2*lvl.fang);g.cool=.66/speed}
+      const reach=s.hive?95+g.slot%5*24:100
+      if(dist(g,target)>reach)move(g,target,118*speed)
+      else if(g.cool<=0){
+        hit(s,g,target,(s.hive?1:2)*(1+lvl.fang))
+        g.cool=(s.hive?1.6:.66)/speed
+      }
     }else if(g.raid){
       if(dist(g,s.rival)>105)move(g,{x:RIVAL.x-78,y:0},130*speed)
       else if(g.cool<=0){
@@ -584,7 +662,8 @@ function tick(s){
   if(s.t>=s.nextWave)wave(s)
   while(s.queue[0]?.at<=s.t){
     const a=s.queue.shift()
-    const hp=(a.large?13:5)+Math.max(0,s.day-2)+s.day*(a.large?2:1)
+    let hp=(a.large?13:5)+Math.max(0,s.day-2)+s.day*(a.large?2:1)
+    if(s.hive&&s.day>1)hp+=Math.floor((s.day-1)*(a.large?6:3))
     s.enemies.push({...body('enemy',RIVAL,hp),...a,speed:a.large?56:71})
   }
   if(s.day<7&&s.frame%180===0)s.food=Math.max(0,s.food-Math.max(0,s.workers.length-2))
@@ -592,8 +671,8 @@ function tick(s){
   if(s.boss)oldOne(s)
   for(const g of s.guards)if(!g.hp){
     s.lost++
-    s.birth.push(s.t+(s.level.hatch?9:26))
-    if(s.lost===1)tell(s,'卫士倒下，母巢将花 3 养分补充一名')
+    if(!s.hive)s.birth.push(s.t+(s.level.hatch?9:26))
+    if(s.lost===1)tell(s,s.hive?'有卫虫倒下，下一窝会自动补充':'卫士倒下，母巢将花 3 养分补充一名')
   }
   s.guards=s.guards.filter(g=>g.hp>0)
   s.enemies=s.enemies.filter(e=>e.hp>0)
@@ -611,21 +690,22 @@ const codes=['split','twin','guard','fork','eye','hunt','raid','shell','armor','
   'fang','rush','vigor','hatch','carry','stock','absorb','root','save','seed','lineage','heal','rest','pass']
 function pack(s){
   const choices=s.history.map(k=>String.fromCharCode(65+codes.indexOf(k))).join('')
-  const body=['HY1',s.seed.toString(36),inherited.indexOf(s.legacy)+1,s.frame.toString(36),choices].join('-').toUpperCase()
+  const body=[s.hive?'HS1':'HY1',s.seed.toString(36),inherited.indexOf(s.legacy)+1,s.frame.toString(36),choices].join('-').toUpperCase()
   const check=Array.from(body).reduce((n,c,i)=>n+(i+1)*c.charCodeAt(0),0)%97
   return body+'-'+String(check).padStart(2,'0')
 }
 function unpack(value){
   if(typeof value!=='string'||value.length>128)return null
   const raw=value.toUpperCase().replace(/\s/g,'')
-  const match=/^HY1-([A-Z0-9]{1,7})-([0-3])-([A-Z0-9]{1,4})-([A-Y]{0,30})-\d{2}$/.exec(raw)
+  const match=/^H[YS]1-([A-Z0-9]{1,7})-([0-3])-([A-Z0-9]{1,4})-([A-Y]{0,30})-\d{2}$/.exec(raw)
   if(!match)return null
   const seed=parseInt(match[1],36),frame=parseInt(match[3],36)
   if(seed>0xffffffff||frame>(TRIAL+FINAL)/STEP)return null
   const legacy=inherited[Number(match[2])-1]||''
   const history=Array.from(match[4],c=>codes[c.charCodeAt(0)-65])
-  if(pack({seed,legacy,frame,history})!==raw)return null
-  const s=createRun(seed,legacy)
+  const hive=raw.startsWith('HS1-')
+  if(pack({seed,legacy,frame,history,hive})!==raw)return null
+  const s=createRun(seed,legacy,hive)
   while(s.frame<frame||s.history.length<history.length){
     if(s.result)return null
     if(s.prompt){
@@ -866,7 +946,7 @@ function scoutShape(s){
 }
 function contact(u){
   const p=project(u)
-  p[1]-=zoom*({enemy:u.large?19:14,boss:48,guard:23,home:52,rival:52,cube:61}[u.id]||0)
+  p[1]-=zoom*({enemy:u.large?19:14,boss:48,guard:game.hive?13:23,home:52,rival:52,cube:61}[u.id]||0)
   return p
 }
 function effects(s){
@@ -885,7 +965,11 @@ function effects(s){
       if(f.x>s.visibility)continue
       const [x,y]=project(f)
       place(x,y)
-      if(f.type==='food'){
+      if(f.type==='brood'){
+        ctx.globalAlpha=clamp((1-a)*2,0,1)
+        ctx.fillStyle='#15514b';ctx.font='bold 18px "Segoe UI",sans-serif'
+        ctx.fillText('+'+f.count,-12,-95-a*31)
+      }else if(f.type==='food'){
         ctx.globalAlpha=clamp((1-a)*2,0,1)
         ctx.font='600 16px "Segoe UI",sans-serif'
         ctx.fillStyle='#504126';if(f.fed)ctx.fillText('+1',7,-32-a*32)
@@ -923,11 +1007,18 @@ function draw(s){
     const [x,y]=project(p)
     objects.push({p,x,y,w,h,render,alpha})
   }
-  for(const f of FOOD)put({x:f.x+14,y:f.y+Math.sign(f.y)*6},21,37,crystal,
+  const mines=s.hive?SEAMS.slice(0,s.hive.mines):FOOD
+  for(const f of mines)put({x:f.x+14,y:f.y+Math.sign(f.y)*6},21,37,crystal,
     s.kind===1?(s.day===7?.12:1-(s.day-1)*.08):1)
   for(const c of [s.home,s.rival])put(c,47,c.hp?99:18,()=>core(s,c),c===s.home?1:clamp((s.visibility-RIVAL.x)/75,0,1))
-  for(const u of s.workers)put(u,18+13*u.root,31+46*u.root,()=>worker(s,u))
-  for(const u of s.guards)put(u,14,44,()=>guardShape(s,u))
+  for(const u of s.workers){
+    const size=s.hive?.69+.31*u.root:1
+    put(u,(18+13*u.root)*size,(31+46*u.root)*size,()=>{ctx.scale(size,size);worker(s,u)})
+  }
+  for(const u of s.guards){
+    const size=s.hive?.56:1
+    put(u,14*size,44*size,()=>{ctx.scale(size,size);guardShape(s,u)})
+  }
   for(const u of s.enemies)put(u,u.large?19:14,u.large?33:25,()=>invader(s,u),clamp((s.visibility-u.x)/65,0,1))
   if(s.migrant)put(s.migrant,18,31,()=>worker(s,s.migrant))
   if(s.boss?.hp)put(s.boss,36,112,()=>ancient(s,s.boss),clamp((s.visibility-s.boss.x)/60,0,1))
@@ -949,7 +1040,8 @@ function draw(s){
   if(!s.result)effects(s)
   ctx.restore()
 }
-const SAVE='huiyou.seven.hy1'
+let colony=location.hash==='#hive'
+const saveKey=()=>colony?'huiyou.seven.hs1':'huiyou.seven.hy1'
 const rates=[1,2,4,8],speedKey='huiyou.dev.rate'
 let rate=1
 try{
@@ -971,15 +1063,17 @@ speedLabel()
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 let lastStored=null
 function restore(){
+  lastStored=null
   try{
-    lastStored=localStorage.getItem(SAVE)
+    lastStored=localStorage.getItem(saveKey())
     if(lastStored){
       const state=unpack(lastStored)
-      if(state)return state
+      if(state&&!!state.hive===colony)return state
       $('warning').textContent='存档无法读取。可在脑图里使用备份的存档码。'
       $('warning').hidden=false
       return null
     }
+    if(colony)return null
     // 旧试玩版只读取种子、帧号和选择，原来的存档保持不动。
     const old=JSON.parse(localStorage.getItem('huiyou.seven.v2'))
     if(old&&Array.isArray(old.history)&&Number.isInteger(old.frame)&&Number.isInteger(old.seed)){
@@ -989,17 +1083,17 @@ function restore(){
   return null
 }
 const loaded=restore()
-let game=loaded||createRun(freshSeed()),paused=!!loaded&&!game.prompt&&!game.result
+let game=loaded||createRun(freshSeed(),'',colony),paused=!!loaded&&!game.prompt&&!game.result
 let resumeTip=paused,accum=0,last=performance.now(),display=null
 function save(replace=false){
   try{
-    if(!replace&&lastStored!==localStorage.getItem(SAVE)){
+    if(!replace&&lastStored!==localStorage.getItem(saveKey())){
       $('warning').textContent='另一个窗口已更新进度，本窗口已停止自动保存。可在脑图里复制存档码。'
       $('warning').hidden=false
       return
     }
     const code=pack(game)
-    localStorage.setItem(SAVE,code)
+    localStorage.setItem(saveKey(),code)
     lastStored=code
     $('warning').hidden=true
   }catch{
@@ -1025,7 +1119,8 @@ function recap(s){
   const progress=s.raids?'袭扰 '+s.raids+' 次，旧造物少了 '+80*s.stolen+' 点生命':
     s.repaired?'贮能修补了 '+s.repaired+' 点耐久':s.extraHits?'分叉额外命中 '+s.extraHits+' 次':'击退 '+s.kills+' 个敌人'
   setText($('question'),outcome+(s.day===7?'　·　'+s.omen:'　·　第 '+s.day+' 天'))
-  setText($('report'),ending[s.result]+'\n'+progress+'　·　运回 '+s.banked+' 养分'+(s.echo?'　·　后代已定居':''))
+  const report=s.hive?'孵化 '+s.hive.born+' 只　·　最多同时存活 '+s.hive.peak+' 只':progress+'　·　运回 '+s.banked+' 养分'
+  setText($('report'),ending[s.result]+'\n'+report+(s.echo?'　·　后代已定居':''))
 }
 function action(name,desc,handler,price=0,keep=false){
   const b=document.createElement('button')
@@ -1056,7 +1151,7 @@ function promptUI(s){
   $('report').hidden=!done
   $('question').classList.toggle('big',done)
   $('pause').hidden=!!s.prompt||done
-  $('reset').hidden=done
+  $('reset').hidden=false
   $('speed').hidden=done
   $('options').replaceChildren()
   if(done){
@@ -1067,7 +1162,7 @@ function promptUI(s){
   }else if(s.prompt){
     setText($('question'),s.prompt.question)
     s.prompt.ids.forEach((k,i)=>{
-      const [name,desc,cost]=traits[k]
+      const [name,desc,cost]=trait(s,k)
       action(name,k==='pass'?'':desc,()=>choose(i),cost,k==='pass')
     })
   }
@@ -1083,9 +1178,12 @@ function status(s){
   if(paused)return (resumeTip?'已恢复进度，点右上角继续':'已暂停')+'  ·  母巢 '+s.home.hp+' / '+s.home.max+'\n'+
     (s.day===7?hint(s):'第七天迎战旧造物。击倒它、守住母巢，或让迁出的后代活下来。')
   if(s.t<s.until)return s.message
+  if(s.hive&&s.t<6)return '虫巢  ·  采矿、孵化，第七天迎战旧造物。'
+  if(s.hive&&s.t<12)return '工虫搬回养分，母巢每 12 秒孵一窝。'
   if(s.t<6)return '六天演化，第七天迎战旧造物。守住母巢，或让后代活下来。'
   if(s.t<12)return '方块运回养分，遇敌扎根。你只需选择演化方向。'
   if(s.day===7)return hint(s)+'　·　旧造物 '+s.boss.hp+' / '+s.boss.max+'　·　母巢 '+s.home.hp+' / '+s.home.max
+  if(s.hive&&s.t<36)return s.hive.mines+' 处矿源　·　工虫 '+s.workers.length+'　·　卫虫 '+s.guards.length+'　·　下窝 '+clock(s.hive.next-s.t)
   if(s.t<36&&s.history.length){
     if(s.level.twin)return s.tandem>0?'两只同时扎根了 '+Math.floor(s.tandem)+' 秒，这段时间没有收入':'两只都能守，扎根时就腾不出手采集'
     return s.level.split?'第三只会继续采集，只有一只可以扎根':'养分已保留。来袭时，仍只有一只能扎根'
@@ -1100,9 +1198,13 @@ function status(s){
 }
 function update(){
   const s=game,n=s.day===7?TRIAL+FINAL-s.t:DAY*s.day-s.t
+  document.body.classList.toggle('colony',!!s.hive)
   setText($('date'),s.day);setText($('time'),clock(n))
-  setText($('food'),s.food+' / '+s.capacity)
-  $('nutrient').title='养分  ·  卫士再生消耗 3 点。超过两只的采集体每只每 6 秒消耗 1 点。'
+  setText($('food'),s.hive&&innerWidth<600?s.food:s.food+' / '+s.capacity)
+  $('population').hidden=!s.hive
+  if(s.hive)setText($('population'),'群 '+(s.workers.length+s.guards.length))
+  $('nutrient').title=s.hive?'工虫消耗 1 养分，卫虫消耗 2 养分。脑图可查看孵化情况。':'养分  ·  卫士再生消耗 3 点。超过两只的采集体每只每 6 秒消耗 1 点。'
+  setText($('switchMode'),'切换到'+(s.hive?'原生群落':'虫巢')+' · 分开存档')
   const view=s.prompt||s.result||null
   if(view!==display){display=view;promptUI(s)}
   const label=paused?'继续':'暂停'
@@ -1123,7 +1225,7 @@ function refresh(replace=false){
 function restart(seed,legacy=''){
   if($('restart').open)$('restart').close()
   if($('legacy').open)$('legacy').close()
-  game=createRun(seed,legacy)
+  game=createRun(seed,legacy,colony)
   paused=false;resumeTip=false;display=undefined
   refresh(true)
 }
@@ -1183,6 +1285,11 @@ $('readCode').onclick=()=>{
   if(!pendingSave){
     pendingSave=unpack($('importCode').value)
     if(!pendingSave){fileMessage('存档码不完整或版本不符，当前进度已保留。',true);return}
+    if(!!pendingSave.hive!==colony){
+      pendingSave=null
+      fileMessage('请先从重开菜单切换到'+(colony?'原生群落':'虫巢')+'，再读取这份进度。',true)
+      return
+    }
     const s=pendingSave
     fileMessage('第 '+s.day+' 天 · '+clock(s.t)+' · '+(s.result||'已选择 '+s.history.length+' 次')+'。读取会替换当前进度。')
     setText($('readCode'),'确认替换')
@@ -1201,6 +1308,10 @@ const branches=[
 ]
 const positions=[[70,47],[127,40],[50,89],[117,85],[32,131],[84,128],[133,130],[34,172],[84,171],[133,170],[62,213],[119,223]]
 function evidence(s,k){
+  if(s.hive){
+    if(k==='split')return s.hive.mines+' 处矿源，累计运回 '+s.banked+' 养分'
+    if(k==='guard'||k==='hatch')return '每 '+broodTime(s)+' 秒最多孵 '+broodSize(s)+' 只，累计孵化 '+s.hive.born+' 只'
+  }
   const effects={
     split:'全族累计运回 '+s.banked+' 养分',
     twin:'两只同时扎根了 '+Math.floor(s.tandem)+' 秒',
@@ -1222,14 +1333,16 @@ function showBrain(){
   const net=$('network')
   net.querySelectorAll('button').forEach(b=>b.remove())
   $('connections').replaceChildren()
-  setText($('stats'),'母巢 '+s.home.hp+'/'+s.home.max+'　·　采集体 '+s.workers.length+'　·　卫士 '+s.guards.length+'　·　袭扰 '+s.raids+' 次')
+  setText($('stats'),s.hive?'虫巢 '+s.home.hp+'/'+s.home.max+' · 工虫 '+s.workers.length+'/'+s.hive.mines*2+' · 卫虫 '+s.guards.length+'/'+broodLimit(s)+' · 矿源 '+s.hive.mines:
+    '母巢 '+s.home.hp+'/'+s.home.max+'　·　采集体 '+s.workers.length+'　·　卫士 '+s.guards.length+'　·　袭扰 '+s.raids+' 次')
   const intel=s.day===7?'审判':s.informed?'侦察':'迹象'
   setText($('clue'),s.t<18?'六天演化，第七天守住母巢、猎杀旧造物或留下后代。':intel+'  ·  '+hint(s))
   const origin=s.legacy?'继承了「'+traits[s.legacy][0]+'」。':''
-  setText($('detail'),origin+'青绿节点已习得，点选查看效果。\n'+(s.echo?'迁出者已在远处繁衍。':'卫士阵亡后消耗 3 养分再生。'))
+  const broodInfo=s.hive?'每 '+broodTime(s)+' 秒最多孵 '+broodSize(s)+' 只，累计孵化 '+s.hive.born+' 只。\n工虫消耗 1 养分，卫虫消耗 2 养分。':''
+  setText($('detail'),broodInfo||origin+'青绿节点已习得，点选查看效果。\n'+(s.echo?'迁出者已在远处繁衍。':'卫士阵亡后消耗 3 养分再生。'))
   for(const [side,keys] of branches.entries())keys.forEach((k,i)=>{
     const [x0,y]=positions[i],x=side?320-x0:x0
-    const [name,desc]=traits[k],lv=s.level[k],available=s.prompt?.ids.includes(k)
+    const [name,desc]=trait(s,k),lv=s.level[k],available=s.prompt?.ids.includes(k)
     const b=document.createElement('button')
     b.classList.toggle('active',!!lv)
     b.classList.toggle('available',!!available)
@@ -1264,6 +1377,19 @@ $('reset').onclick=()=>$('restart').showModal()
 $('cancel').onclick=()=>$('restart').close()
 $('again').onclick=()=>restart(game.seed,game.legacy)
 $('new').onclick=()=>restart(freshSeed())
+$('switchMode').onclick=()=>{location.hash=colony?'origin':'hive'}
+window.addEventListener('hashchange',()=>{
+  const next=location.hash==='#hive'
+  if(next===colony)return
+  save()
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+  colony=next
+  const restored=restore()
+  game=restored||createRun(freshSeed(),'',colony)
+  paused=!!restored&&!game.result&&!game.prompt;resumeTip=paused;display=undefined
+  stopDrag();manual=null;$('recenter').hidden=true
+  refresh()
+})
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='KeyB'&&!$('restart').open&&!$('archive').open&&!$('legacy').open){
