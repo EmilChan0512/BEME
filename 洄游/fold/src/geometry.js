@@ -47,7 +47,7 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=view.low?Math.min(D,1.25):Math.min(target,Math.sqrt(8294400/(W*H)))
+ const renderScale=view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -115,23 +115,67 @@ function flush(pilotBegin=faces.n,pilotLines=lines.n){
   gl.clearColor(...ground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   shadows.draw();faces.draw(pilotBegin);lines.draw()
  }else{
-  // Painter's fallback for browsers with hardware acceleration disabled.
-  flat.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
-  const batch=[]
-  for(const layer of [shadows,faces,lines]){
-   const f=layer.data
-   for(let i=0;i<layer.n;i+=18){
-    const actor=layer===faces&&i>=pilotBegin||layer===lines&&i>=pilotLines
-    batch.push([f,i,f[i+2]+f[i+8]+f[i+14]+(actor?90:0)])
+  flushSoftware(pilotBegin)
+ }
+}
+// Canvas fallback. Interpolate depth over each scanline; sorting whole triangles
+// by their centres can put a character's far sleeve in front of the torso.
+let raster=null
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1
+function pixel(r,g,b){
+ const x=Math.round(255*r),y=Math.round(255*g),z=Math.round(255*b)
+ return littleEndian?0xff000000|z<<16|y<<8|x:x<<24|y<<16|z<<8|255
+}
+function flushSoftware(pilotBegin){
+ const w=canvas.width,h=canvas.height
+ if(!raster||raster.image.width!==w||raster.image.height!==h){
+  const image=flat.createImageData(w,h)
+  raster={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+ }
+ const {image,rgba,depth}=raster
+ rgba.fill(pixel(...ground))
+ depth.fill(-64)
+ const xScale=w/W,yScale=h/H
+ const ghost=pixel(.67,.76,1)
+ function paint(layer,first,end,mode){
+  const data=layer.data
+  for(let index=first;index<end;index+=18){
+   let a=index,b=a+6,c=a+12,tmp
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   if(data[b+1]>data[c+1]){tmp=b;b=c;c=tmp}
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   const xa=data[a]*xScale-.5,xb=data[b]*xScale-.5,xc=data[c]*xScale-.5
+   const ya=data[a+1]*yScale-.5,yb=data[b+1]*yScale-.5,yc=data[c+1]*yScale-.5
+   const start=Math.max(0,Math.ceil(ya)),stop=Math.min(h,Math.ceil(yc))
+   if(stop<=start||Math.max(xa,xb,xc)<0||Math.min(xa,xb,xc)>=w)continue
+   const za=data[a+2],zb=data[b+2],zc=data[c+2]
+   const area=(xb-xa)*(yc-ya)-(xc-xa)*(yb-ya)
+   if(Math.abs(area)<1e-6)continue
+   const dzdx=((zb-za)*(yc-ya)-(zc-za)*(yb-ya))/area
+   const dzdy=((zc-za)*(xb-xa)-(zb-za)*(xc-xa))/area
+   const ac=(xc-xa)/(yc-ya),ab=yb>ya?(xb-xa)/(yb-ya):0,bc=yc>yb?(xc-xb)/(yc-yb):0
+   const color=pixel(data[a+3],data[a+4],data[a+5])
+   for(let row=start;row<stop;row++){
+    const x1=xa+(row-ya)*ac,x2=row<yb?xa+(row-ya)*ab:xb+(row-yb)*bc
+    const x=Math.max(0,Math.ceil(Math.min(x1,x2))),right=Math.min(w,Math.ceil(Math.max(x1,x2)))
+    if(right<=x)continue
+    const from=w*row+x,to=w*row+right
+    if(mode===0){rgba.fill(color,from,to);continue}
+    let z=za+dzdx*(x-xa)+dzdy*(row-ya)
+    for(let k=from;k<to;k++,z+=dzdx){
+     if(mode===2){if(z<depth[k])rgba[k]=ghost}
+     else if(z>=depth[k]-1e-6){depth[k]=z;rgba[k]=color}
+    }
    }
-   layer.n=0
-  }
-  batch.sort((a,b)=>a[2]-b[2])
-  for(const [f,i] of batch){
-   flat.fillStyle='rgb('+[f[i+3],f[i+4],f[i+5]].map(x=>Math.round(x*255)).join(',')+')'
-   flat.beginPath();flat.moveTo(f[i],f[i+1]);flat.lineTo(f[i+6],f[i+7]);flat.lineTo(f[i+12],f[i+13]);flat.fill()
   }
  }
+ paint(shadows,0,shadows.n,0)
+ paint(faces,0,pilotBegin,1)
+ paint(faces,pilotBegin,faces.n,2)
+ paint(faces,pilotBegin,faces.n,1)
+ paint(lines,0,lines.n,1)
+ shadows.n=faces.n=lines.n=0
+ flat.putImageData(image,0,0)
 }
 function edge(a,b,w,tone){
  const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)

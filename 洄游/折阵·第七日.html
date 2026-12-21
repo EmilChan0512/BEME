@@ -425,6 +425,21 @@ button.close .icon{width:20px;height:20px}
  .victory #sheet .actions{margin-top:8px}
  .prize{margin:8px 0 4px;gap:8px}
 }
+.giftStat{min-width:93px;text-align:right;color:var(--blue)}
+.giftStat strong{display:block;font-size:18px}
+.giftStat small{font-size:12px}
+@media(max-width:480px){.giftStat{min-width:79px}}
+@media(max-height:430px) and (orientation:landscape){
+ .victory #sheet{padding:12px 15px}
+ .victory #sheet h2{font-size:21px}
+ .victory #sheet .sheetHeader,.victory #sheet .kicker{margin-bottom:3px}
+ .victory #sheet .lead,.victory #sheet .sub{font-size:12px;line-height:1.36;margin:4px 0}
+ .victory #sheet .results,.victory #sheet .prize{margin:5px 0}
+ .victory #sheet .prize{padding:4px 0}
+ .victory #sheet .actions{margin-top:5px}
+ .victory #sheet .actions button{min-height:31px;font-size:13px}
+ .victory #sheet .reportLink{min-height:22px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -787,6 +802,12 @@ function offer(seed,day,owned) {
   const three=list.find(k=>k!==one&&k!==two&&gifts[k].k!==gifts[two].k)
   return shuffle(random,[one,two,three])
 }
+const giftUnits={
+  grind:'碎刃击破',reel:'回程减速',echo:'提前出手',frost:'增伤命中',hedge:'增伤命中',seedbed:'临时生根',
+  bloom:'增援花瓣兵',quiver:'追加弩箭',magnet:'穿墙弩箭',thorns:'留下减速阵',bank:'额外零件',
+  forge:'修复墙体耐久',jump:'落地震击',tide:'浮核震退',repair:'恢复浮核耐久',overdrive:'热机启动',
+  shell:'抵挡伤害',relay:'接锯联动'
+}
 
 // campaign.js
 'use strict'
@@ -797,6 +818,9 @@ const fee = (k,l=1) => types[k].cost[l-1]
 const invested = (k,l) => types[k].cost.slice(0,l).reduce((a,b)=>a+b,0)
 const makeTower = (k,x,y,l=1,path=0) => ({k,x,y,l,path})
 const has = (s,key) => s.owned.includes(key)
+function markGift(s,k,n=1){
+  if(n>0)s.record.uses[k]=(s.record.uses[k]||0)+n
+}
 const statsFor = () => ({kills:0,damage:0,blocks:0})
 const branch = (t,p) => t.l===3 && t.path===p
 function rangeOf(t) {
@@ -849,7 +873,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
-    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
+    record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null,rally:null
   }
   prepare(s)
@@ -911,7 +935,7 @@ function scout(s){
   return true
 }
 function risk(s) {
-  if(s.phase!=='plan')return false
+  if(s.phase!=='plan'||s.info.final)return false
   s.overrun=!s.overrun
   prepare(s)
   return true
@@ -936,7 +960,10 @@ function waveData(s){
 function choose(s,key){
   if(s.phase!=='gift'||!offer(s.seed,runInfo(s.mode,s.index).day,s.owned).includes(key))return false
   s.owned.push(key)
-  if(key==='repair')s.hp=Math.min(s.maxHp,s.hp+3)
+  if(key==='repair'){
+    markGift(s,'repair',Math.min(3,s.maxHp-s.hp))
+    s.hp=Math.min(s.maxHp,s.hp+3)
+  }
   s.phase='plan'
   prepare(s)
   return true
@@ -966,6 +993,8 @@ function begin(s){
   s.queue=s.queue.map(p=>huskLanding(s,p))
   s.phase='fight'
   s.heat=has(s,'overdrive')?1.5:0
+  if(s.heat)markGift(s,'overdrive')
+  if(has(s,'bloom'))markGift(s,'bloom',s.pods.length)
   for(const e of s.enemies)trackType(s,e.k)
   s.sounds.push('go')
   return true
@@ -1008,6 +1037,9 @@ function deserialize(raw){
     for(const k of ['kills','saved','damage','perfect','repelled','catches','walls','extra','parts','bestHit']){
       if(!count(s.record[k]))return null
     }
+    if(s.record.uses===undefined)s.record.uses={}
+    if(!s.record.uses||Array.isArray(s.record.uses)||typeof s.record.uses!=='object'||
+      !Object.entries(s.record.uses).every(([k,v])=>s.owned.includes(k)&&count(v)))return null
     if(s.record.tamed===undefined)s.record.tamed=0
     if(!count(s.record.tamed)||!Number.isFinite(s.record.seconds)||s.record.seconds<0||
       !oneOf(s.record.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k)))return null
@@ -1193,6 +1225,7 @@ function release(s,i,aim=null){
 }
 function remnants(s,t){
   if(!has(s,'thorns')||t.root)return
+  markGift(s,'thorns')
   s.zones.push({x:t.x,y:t.y,r:2.64,left:4.5})
 }
 function throwRods(s,t,broken,aim=null){
@@ -1263,6 +1296,7 @@ function gainCharge(s,e){
   }
   if(has(s,'forge')){
     for(const t of s.walls)if(t.hp>0&&dist(best,t)<=4.8){
+      markGift(s,'forge',Math.min(65,Math.ceil(t.max-t.hp)))
       t.hp=Math.min(t.max,t.hp+65);trace(s,best,t,'lime')
     }
   }
@@ -1291,8 +1325,8 @@ function hit(s,e,amount,source,kind){
   const a=foe[e.k]
   let damage=amount
   if(s.scouted&&e.age<3.5)damage*=1.15
-  if(e.slow>0&&has(s,'frost'))damage*=1.32
-  if(e.blocked&&has(s,'hedge')&&(kind==='bolt'||kind==='blade'))damage*=1.4
+  if(e.slow>0&&has(s,'frost')){damage*=1.32;markGift(s,'frost')}
+  if(e.blocked&&has(s,'hedge')&&(kind==='bolt'||kind==='blade')){damage*=1.4;markGift(s,'hedge')}
   if(e.k!=='ward'&&s.guards){
     const guard=s.guards.find(g=>g.hp>0&&dist(g,e)<2.52)
     if(guard){
@@ -1325,6 +1359,7 @@ function hit(s,e,amount,source,kind){
     if(has(s,'bloom'))for(const u of s.units)u.cd=0
   }
   if(kind==='blade'&&has(s,'grind')){
+    markGift(s,'grind')
     for(let j=0;j<3;j++)shard(s,e,s.t*2+j*TAU/3,source,11)
   }
 }
@@ -1342,6 +1377,7 @@ function moveHero(s){
     h.y+=dy*Math.min(1,step/d)
     h.aim=Math.atan2(dx,dy)
     if(d<=step&&h.manual&&has(s,'jump')&&h.jump<=0){
+      markGift(s,'jump')
       h.jump=5
       ring(s,h,2.5,formations[s.origin].color)
       for(const e of s.enemies.slice())if(dist(e,h)<2.5){
@@ -1388,7 +1424,7 @@ function strikeBell(s,t,echo=false){
     for(const u of s.towers)if((u.k==='saw'||u.k==='rail')&&dist(t,u)<near){
       near=dist(t,u);best=u
     }
-    if(best){best.cd-=.85;trace(s,t,best,'blue')}
+    if(best){markGift(s,'echo');best.cd-=.85;trace(s,t,best,'blue')}
   }
   if(!echo&&branch(t,2))t.echo=.61
 }
@@ -1521,6 +1557,7 @@ function catchBlade(s,p){
   ring(s,p,.71,'blue',.22)
   soundEvent(s,'catch')
   if(has(s,'relay')){
+    markGift(s,'relay')
     const local=s.enemies.filter(e=>e.hp>0&&dist(e,p)<4.5).sort((a,b)=>dist(a,p)-dist(b,p))
     for(const e of local.slice(0,3))shard(s,p,e,p.base,7,'thread')
   }
@@ -1571,6 +1608,7 @@ function flight(s,p){
     p.x+=p.dx*dt;p.y+=p.dy*dt;p.z=Math.max(.38,p.z+(p.dz||0)*dt)
     if(p.kind==='bolt'&&!p.magnet&&has(s,'magnet')){
       for(const w of s.walls)if(w.hp>0&&(p.y-w.y)*(y-w.y)<=0&&Math.abs(w.x-p.x)<sizeOf('wall',w.l)[0]){
+        markGift(s,'magnet')
         p.magnet=true;p.power*=1.55
         burst(s,p,'blue',3,.42)
         break
@@ -1589,10 +1627,11 @@ function flight(s,p){
       if(branch(p.base,1)){power*=1.25;stun(e,.064)}
       if(has(s,'quiver')){
         const next=closest(s,e,4,'near',e.id)
-        if(next)shard(s,e,next,p.base,power*.64,'thread')
+        if(next){markGift(s,'quiver');shard(s,e,next,p.base,power*.64,'thread')}
       }
     }
     if(blade&&(p.phase==='catch'||p.phase==='back')&&has(s,'reel')){
+      markGift(s,'reel')
       slow(e,1.12,.38)
       if(p.guided)e.push=Math.max(e.push,foe[e.k].boss?.04:.3)
     }
@@ -1652,6 +1691,7 @@ function saplings(s,e){
   if(s.roots.some(t=>t.hp>0&&dist(t,e)<2.2))return
   const parent=s.pods.find(t=>t.roots>0&&t.disable<=0)
   if(parent){
+    markGift(s,'seedbed')
     parent.roots--
     const root={x:e.x,y:e.y-.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
     s.roots.push(root)
@@ -1661,6 +1701,7 @@ function saplings(s,e){
 function reachCore(s,e) {
   const a=foe[e.k]
   if(s.pulse){
+    markGift(s,'tide')
     s.pulse=false
     ring(s,core,4.45,'blue')
     for(const u of s.enemies.slice())if(dist(u,core)<4.45){
@@ -1677,6 +1718,7 @@ function reachCore(s,e) {
   const damage=Math.max(0,a.hit-(shielded?2:0))
   if(shielded){
     s.shield--
+    markGift(s,'shell',a.hit-damage)
     s.record.saved+=a.hit-damage
     ring(s,core,1.8,'white')
   }
@@ -1765,7 +1807,8 @@ function endWave(s,won){
     return
   }
   s.money+=parts;s.record.parts+=parts
-  if(has(s,'repair'))s.hp=Math.min(s.maxHp,s.hp+1)
+  if(interest)markGift(s,'bank',interest)
+  if(has(s,'repair')&&s.hp<s.maxHp){s.hp++;markGift(s,'repair')}
   s.index++
   s.phase=r.night?'gift':'plan'
   s.overrun=false;s.repaired=false
@@ -1780,7 +1823,7 @@ function tick(s) {
   if(s.queue.length&&s.queue[0].at<=s.t){
     const rows={}
     while(s.queue.length&&s.queue[0].at<=s.t)spawnPack(s,s.queue.shift(),rows)
-    if(has(s,'overdrive'))s.heat=1.5
+    if(has(s,'overdrive')){s.heat=1.5;markGift(s,'overdrive')}
     if(s.enemies.some(e=>foe[e.k].boss&&e.age===0))soundEvent(s,'alarm')
   }
   s.guards=s.enemies.filter(e=>e.k==='ward')
@@ -1966,7 +2009,7 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=view.low?Math.min(D,1.25):Math.min(target,Math.sqrt(8294400/(W*H)))
+ const renderScale=view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -2034,23 +2077,67 @@ function flush(pilotBegin=faces.n,pilotLines=lines.n){
   gl.clearColor(...ground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   shadows.draw();faces.draw(pilotBegin);lines.draw()
  }else{
-  // Painter's fallback for browsers with hardware acceleration disabled.
-  flat.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
-  const batch=[]
-  for(const layer of [shadows,faces,lines]){
-   const f=layer.data
-   for(let i=0;i<layer.n;i+=18){
-    const actor=layer===faces&&i>=pilotBegin||layer===lines&&i>=pilotLines
-    batch.push([f,i,f[i+2]+f[i+8]+f[i+14]+(actor?90:0)])
+  flushSoftware(pilotBegin)
+ }
+}
+// Canvas fallback. Interpolate depth over each scanline; sorting whole triangles
+// by their centres can put a character's far sleeve in front of the torso.
+let raster=null
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1
+function pixel(r,g,b){
+ const x=Math.round(255*r),y=Math.round(255*g),z=Math.round(255*b)
+ return littleEndian?0xff000000|z<<16|y<<8|x:x<<24|y<<16|z<<8|255
+}
+function flushSoftware(pilotBegin){
+ const w=canvas.width,h=canvas.height
+ if(!raster||raster.image.width!==w||raster.image.height!==h){
+  const image=flat.createImageData(w,h)
+  raster={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+ }
+ const {image,rgba,depth}=raster
+ rgba.fill(pixel(...ground))
+ depth.fill(-64)
+ const xScale=w/W,yScale=h/H
+ const ghost=pixel(.67,.76,1)
+ function paint(layer,first,end,mode){
+  const data=layer.data
+  for(let index=first;index<end;index+=18){
+   let a=index,b=a+6,c=a+12,tmp
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   if(data[b+1]>data[c+1]){tmp=b;b=c;c=tmp}
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   const xa=data[a]*xScale-.5,xb=data[b]*xScale-.5,xc=data[c]*xScale-.5
+   const ya=data[a+1]*yScale-.5,yb=data[b+1]*yScale-.5,yc=data[c+1]*yScale-.5
+   const start=Math.max(0,Math.ceil(ya)),stop=Math.min(h,Math.ceil(yc))
+   if(stop<=start||Math.max(xa,xb,xc)<0||Math.min(xa,xb,xc)>=w)continue
+   const za=data[a+2],zb=data[b+2],zc=data[c+2]
+   const area=(xb-xa)*(yc-ya)-(xc-xa)*(yb-ya)
+   if(Math.abs(area)<1e-6)continue
+   const dzdx=((zb-za)*(yc-ya)-(zc-za)*(yb-ya))/area
+   const dzdy=((zc-za)*(xb-xa)-(zb-za)*(xc-xa))/area
+   const ac=(xc-xa)/(yc-ya),ab=yb>ya?(xb-xa)/(yb-ya):0,bc=yc>yb?(xc-xb)/(yc-yb):0
+   const color=pixel(data[a+3],data[a+4],data[a+5])
+   for(let row=start;row<stop;row++){
+    const x1=xa+(row-ya)*ac,x2=row<yb?xa+(row-ya)*ab:xb+(row-yb)*bc
+    const x=Math.max(0,Math.ceil(Math.min(x1,x2))),right=Math.min(w,Math.ceil(Math.max(x1,x2)))
+    if(right<=x)continue
+    const from=w*row+x,to=w*row+right
+    if(mode===0){rgba.fill(color,from,to);continue}
+    let z=za+dzdx*(x-xa)+dzdy*(row-ya)
+    for(let k=from;k<to;k++,z+=dzdx){
+     if(mode===2){if(z<depth[k])rgba[k]=ghost}
+     else if(z>=depth[k]-1e-6){depth[k]=z;rgba[k]=color}
+    }
    }
-   layer.n=0
-  }
-  batch.sort((a,b)=>a[2]-b[2])
-  for(const [f,i] of batch){
-   flat.fillStyle='rgb('+[f[i+3],f[i+4],f[i+5]].map(x=>Math.round(x*255)).join(',')+')'
-   flat.beginPath();flat.moveTo(f[i],f[i+1]);flat.lineTo(f[i+6],f[i+7]);flat.lineTo(f[i+12],f[i+13]);flat.fill()
   }
  }
+ paint(shadows,0,shadows.n,0)
+ paint(faces,0,pilotBegin,1)
+ paint(faces,pilotBegin,faces.n,2)
+ paint(faces,pilotBegin,faces.n,1)
+ paint(lines,0,lines.n,1)
+ shadows.n=faces.n=lines.n=0
+ flat.putImageData(image,0,0)
 }
 function edge(a,b,w,tone){
  const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)
@@ -3370,10 +3457,14 @@ function archive(){
   }
   modal('archive','图鉴',html,{wide:true,parent:ui.screen==='field'?'menu':''})
 }
+function giftStatus(k){
+  const n=game.record.uses[k]||0
+  return item(gifts[k].name,gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
+}
 function loadout(){
   const hero=formations[game.origin]
   modal('loadout','本局改装',item(hero.title+' · '+hero.skill,hero.effect)+
-    (game.owned.length?game.owned.map(k=>item(gifts[k].name,gifts[k].desc)).join(''):sub('守住第一天，即可选择第一次改装。'))+
+    (game.owned.length?game.owned.map(giftStatus).join(''):sub('守住第一天，即可选择第一次改装。'))+
     heading('阵地')+'<div class="inventory">'+game.towers.map(t=>'<div class="item">'+icon(t.k)+'<div><h3>'+types[t.k].name+'　'+['Ⅰ','Ⅱ','Ⅲ'][t.l-1]+'</h3><p>'+
     (t.path?types[t.k].branches[t.path-1][0]:types[t.k].level[t.l-1])+'</p></div></div>').join('')+'</div>',{wide:true,parent:'menu'})
 }
@@ -3567,22 +3658,33 @@ function progress(){
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
-function forecast(){
-  const s=game,r=s.info,shop=layout(s),plan=s.phase==='plan'
-  const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
-  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k),s.husks.length?['husk']:[]))]
-  const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
+function forecast(index=game.index){
+  const s=game,shop=layout(s),last=s.info.day*s.info.perDay-1
+  if(!s.scouted||!whole(index,s.index,last))index=s.index
+  const now=index===s.index,r=runInfo(s.mode,index),plan=s.phase==='plan'&&now
+  const packs=now?s.packs:schedule(s.seed,s.mode,index)
+  const visible=packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
+  const seen=[...new Set(visible.map(p=>p.k).concat(now?s.enemies.map(e=>e.k):[],now&&s.husks.length?['husk']:[]))]
+  const detail=visible.filter(p=>!now||plan||p.at>=s.t)
   const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
-  let body=sub(trialClue(s))
-  if(s.packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
-  if(s.packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
+  let body=''
+  if(s.scouted&&last>s.index){
+    body+='<div class="options forecasts">'+Array.from({length:last-s.index+1},(_,i)=>{
+      const k=s.index+i
+      return selectBtn('preview',k,i?'第 '+runInfo(s.mode,k).beat+' 波':'当前波',k===index)
+    }).join('')+'</div>'
+  }
+  body+=now?sub(trialClue(s)):sub('今日第 '+r.beat+' 波　·　预计 '+r.seconds+' 秒后最后一批入场。预览不含主动引敌。')
+  if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
+  if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
     if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
   }
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'
+  else if(s.scouted)body+=sub('来敌已全部入场。')
   body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
   if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
@@ -3604,7 +3706,7 @@ function coreShop(){
   }else html+=sub('战斗结束后可修复浮核和扩建。')
   html+=heading('本局成长')+
     sub(formations[s.origin].title+'　'+formations[s.origin].effect)+
-    (s.owned.length?s.owned.map(k=>item(gifts[k].name,gifts[k].desc)).join(''):sub('守住一天后，从三项改装中选一项带入下一日。'))
+    (s.owned.length?s.owned.map(giftStatus).join(''):sub('守住一天后，从三项改装中选一项带入下一日。'))
   modal('core','浮核工房',html+btn('back','返回战场','solid fill bottom'))
 }
 function giftView(){
@@ -3782,6 +3884,7 @@ function again(){
 Object.assign(actions,{
   core(){clearDrawer();coreShop()},
   forecast(){clearDrawer();forecast()},
+  preview(index){forecast(Number(index))},
   menu(){clearDrawer();openMenu()},
   start,
   speed(){ui.rate=(ui.rate+1)%rates.length;hud()},

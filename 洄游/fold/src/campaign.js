@@ -6,6 +6,9 @@ const fee = (k,l=1) => types[k].cost[l-1]
 const invested = (k,l) => types[k].cost.slice(0,l).reduce((a,b)=>a+b,0)
 const makeTower = (k,x,y,l=1,path=0) => ({k,x,y,l,path})
 const has = (s,key) => s.owned.includes(key)
+function markGift(s,k,n=1){
+  if(n>0)s.record.uses[k]=(s.record.uses[k]||0)+n
+}
 const statsFor = () => ({kills:0,damage:0,blocks:0})
 const branch = (t,p) => t.l===3 && t.path===p
 function rangeOf(t) {
@@ -58,7 +61,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
-    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
+    record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null,rally:null
   }
   prepare(s)
@@ -120,7 +123,7 @@ function scout(s){
   return true
 }
 function risk(s) {
-  if(s.phase!=='plan')return false
+  if(s.phase!=='plan'||s.info.final)return false
   s.overrun=!s.overrun
   prepare(s)
   return true
@@ -145,7 +148,10 @@ function waveData(s){
 function choose(s,key){
   if(s.phase!=='gift'||!offer(s.seed,runInfo(s.mode,s.index).day,s.owned).includes(key))return false
   s.owned.push(key)
-  if(key==='repair')s.hp=Math.min(s.maxHp,s.hp+3)
+  if(key==='repair'){
+    markGift(s,'repair',Math.min(3,s.maxHp-s.hp))
+    s.hp=Math.min(s.maxHp,s.hp+3)
+  }
   s.phase='plan'
   prepare(s)
   return true
@@ -175,6 +181,8 @@ function begin(s){
   s.queue=s.queue.map(p=>huskLanding(s,p))
   s.phase='fight'
   s.heat=has(s,'overdrive')?1.5:0
+  if(s.heat)markGift(s,'overdrive')
+  if(has(s,'bloom'))markGift(s,'bloom',s.pods.length)
   for(const e of s.enemies)trackType(s,e.k)
   s.sounds.push('go')
   return true
@@ -217,6 +225,9 @@ function deserialize(raw){
     for(const k of ['kills','saved','damage','perfect','repelled','catches','walls','extra','parts','bestHit']){
       if(!count(s.record[k]))return null
     }
+    if(s.record.uses===undefined)s.record.uses={}
+    if(!s.record.uses||Array.isArray(s.record.uses)||typeof s.record.uses!=='object'||
+      !Object.entries(s.record.uses).every(([k,v])=>s.owned.includes(k)&&count(v)))return null
     if(s.record.tamed===undefined)s.record.tamed=0
     if(!count(s.record.tamed)||!Number.isFinite(s.record.seconds)||s.record.seconds<0||
       !oneOf(s.record.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k)))return null

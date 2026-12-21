@@ -89,22 +89,33 @@ function progress(){
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
-function forecast(){
-  const s=game,r=s.info,shop=layout(s),plan=s.phase==='plan'
-  const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
-  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k),s.husks.length?['husk']:[]))]
-  const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
+function forecast(index=game.index){
+  const s=game,shop=layout(s),last=s.info.day*s.info.perDay-1
+  if(!s.scouted||!whole(index,s.index,last))index=s.index
+  const now=index===s.index,r=runInfo(s.mode,index),plan=s.phase==='plan'&&now
+  const packs=now?s.packs:schedule(s.seed,s.mode,index)
+  const visible=packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
+  const seen=[...new Set(visible.map(p=>p.k).concat(now?s.enemies.map(e=>e.k):[],now&&s.husks.length?['husk']:[]))]
+  const detail=visible.filter(p=>!now||plan||p.at>=s.t)
   const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
-  let body=sub(trialClue(s))
-  if(s.packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
-  if(s.packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
+  let body=''
+  if(s.scouted&&last>s.index){
+    body+='<div class="options forecasts">'+Array.from({length:last-s.index+1},(_,i)=>{
+      const k=s.index+i
+      return selectBtn('preview',k,i?'第 '+runInfo(s.mode,k).beat+' 波':'当前波',k===index)
+    }).join('')+'</div>'
+  }
+  body+=now?sub(trialClue(s)):sub('今日第 '+r.beat+' 波　·　预计 '+r.seconds+' 秒后最后一批入场。预览不含主动引敌。')
+  if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
+  if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
     if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
   }
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'
+  else if(s.scouted)body+=sub('来敌已全部入场。')
   body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
   if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
@@ -126,7 +137,7 @@ function coreShop(){
   }else html+=sub('战斗结束后可修复浮核和扩建。')
   html+=heading('本局成长')+
     sub(formations[s.origin].title+'　'+formations[s.origin].effect)+
-    (s.owned.length?s.owned.map(k=>item(gifts[k].name,gifts[k].desc)).join(''):sub('守住一天后，从三项改装中选一项带入下一日。'))
+    (s.owned.length?s.owned.map(giftStatus).join(''):sub('守住一天后，从三项改装中选一项带入下一日。'))
   modal('core','浮核工房',html+btn('back','返回战场','solid fill bottom'))
 }
 function giftView(){
@@ -304,6 +315,7 @@ function again(){
 Object.assign(actions,{
   core(){clearDrawer();coreShop()},
   forecast(){clearDrawer();forecast()},
+  preview(index){forecast(Number(index))},
   menu(){clearDrawer();openMenu()},
   start,
   speed(){ui.rate=(ui.rate+1)%rates.length;hud()},

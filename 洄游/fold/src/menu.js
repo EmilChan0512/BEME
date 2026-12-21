@@ -209,10 +209,14 @@ function archive(){
   }
   modal('archive','图鉴',html,{wide:true,parent:ui.screen==='field'?'menu':''})
 }
+function giftStatus(k){
+  const n=game.record.uses[k]||0
+  return item(gifts[k].name,gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
+}
 function loadout(){
   const hero=formations[game.origin]
   modal('loadout','本局改装',item(hero.title+' · '+hero.skill,hero.effect)+
-    (game.owned.length?game.owned.map(k=>item(gifts[k].name,gifts[k].desc)).join(''):sub('守住第一天，即可选择第一次改装。'))+
+    (game.owned.length?game.owned.map(giftStatus).join(''):sub('守住第一天，即可选择第一次改装。'))+
     heading('阵地')+'<div class="inventory">'+game.towers.map(t=>'<div class="item">'+icon(t.k)+'<div><h3>'+types[t.k].name+'　'+['Ⅰ','Ⅱ','Ⅲ'][t.l-1]+'</h3><p>'+
     (t.path?types[t.k].branches[t.path-1][0]:types[t.k].level[t.l-1])+'</p></div></div>').join('')+'</div>',{wide:true,parent:'menu'})
 }

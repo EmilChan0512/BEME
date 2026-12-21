@@ -417,3 +417,18 @@ button.close .icon{width:20px;height:20px}
  .victory #sheet .actions{margin-top:8px}
  .prize{margin:8px 0 4px;gap:8px}
 }
+.giftStat{min-width:93px;text-align:right;color:var(--blue)}
+.giftStat strong{display:block;font-size:18px}
+.giftStat small{font-size:12px}
+@media(max-width:480px){.giftStat{min-width:79px}}
+@media(max-height:430px) and (orientation:landscape){
+ .victory #sheet{padding:12px 15px}
+ .victory #sheet h2{font-size:21px}
+ .victory #sheet .sheetHeader,.victory #sheet .kicker{margin-bottom:3px}
+ .victory #sheet .lead,.victory #sheet .sub{font-size:12px;line-height:1.36;margin:4px 0}
+ .victory #sheet .results,.victory #sheet .prize{margin:5px 0}
+ .victory #sheet .prize{padding:4px 0}
+ .victory #sheet .actions{margin-top:5px}
+ .victory #sheet .actions button{min-height:31px;font-size:13px}
+ .victory #sheet .reportLink{min-height:22px;font-size:13px}
+}

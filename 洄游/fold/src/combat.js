@@ -152,6 +152,7 @@ function release(s,i,aim=null){
 }
 function remnants(s,t){
   if(!has(s,'thorns')||t.root)return
+  markGift(s,'thorns')
   s.zones.push({x:t.x,y:t.y,r:2.64,left:4.5})
 }
 function throwRods(s,t,broken,aim=null){
@@ -222,6 +223,7 @@ function gainCharge(s,e){
   }
   if(has(s,'forge')){
     for(const t of s.walls)if(t.hp>0&&dist(best,t)<=4.8){
+      markGift(s,'forge',Math.min(65,Math.ceil(t.max-t.hp)))
       t.hp=Math.min(t.max,t.hp+65);trace(s,best,t,'lime')
     }
   }
@@ -250,8 +252,8 @@ function hit(s,e,amount,source,kind){
   const a=foe[e.k]
   let damage=amount
   if(s.scouted&&e.age<3.5)damage*=1.15
-  if(e.slow>0&&has(s,'frost'))damage*=1.32
-  if(e.blocked&&has(s,'hedge')&&(kind==='bolt'||kind==='blade'))damage*=1.4
+  if(e.slow>0&&has(s,'frost')){damage*=1.32;markGift(s,'frost')}
+  if(e.blocked&&has(s,'hedge')&&(kind==='bolt'||kind==='blade')){damage*=1.4;markGift(s,'hedge')}
   if(e.k!=='ward'&&s.guards){
     const guard=s.guards.find(g=>g.hp>0&&dist(g,e)<2.52)
     if(guard){
@@ -284,6 +286,7 @@ function hit(s,e,amount,source,kind){
     if(has(s,'bloom'))for(const u of s.units)u.cd=0
   }
   if(kind==='blade'&&has(s,'grind')){
+    markGift(s,'grind')
     for(let j=0;j<3;j++)shard(s,e,s.t*2+j*TAU/3,source,11)
   }
 }
@@ -301,6 +304,7 @@ function moveHero(s){
     h.y+=dy*Math.min(1,step/d)
     h.aim=Math.atan2(dx,dy)
     if(d<=step&&h.manual&&has(s,'jump')&&h.jump<=0){
+      markGift(s,'jump')
       h.jump=5
       ring(s,h,2.5,formations[s.origin].color)
       for(const e of s.enemies.slice())if(dist(e,h)<2.5){
@@ -347,7 +351,7 @@ function strikeBell(s,t,echo=false){
     for(const u of s.towers)if((u.k==='saw'||u.k==='rail')&&dist(t,u)<near){
       near=dist(t,u);best=u
     }
-    if(best){best.cd-=.85;trace(s,t,best,'blue')}
+    if(best){markGift(s,'echo');best.cd-=.85;trace(s,t,best,'blue')}
   }
   if(!echo&&branch(t,2))t.echo=.61
 }
@@ -480,6 +484,7 @@ function catchBlade(s,p){
   ring(s,p,.71,'blue',.22)
   soundEvent(s,'catch')
   if(has(s,'relay')){
+    markGift(s,'relay')
     const local=s.enemies.filter(e=>e.hp>0&&dist(e,p)<4.5).sort((a,b)=>dist(a,p)-dist(b,p))
     for(const e of local.slice(0,3))shard(s,p,e,p.base,7,'thread')
   }
@@ -530,6 +535,7 @@ function flight(s,p){
     p.x+=p.dx*dt;p.y+=p.dy*dt;p.z=Math.max(.38,p.z+(p.dz||0)*dt)
     if(p.kind==='bolt'&&!p.magnet&&has(s,'magnet')){
       for(const w of s.walls)if(w.hp>0&&(p.y-w.y)*(y-w.y)<=0&&Math.abs(w.x-p.x)<sizeOf('wall',w.l)[0]){
+        markGift(s,'magnet')
         p.magnet=true;p.power*=1.55
         burst(s,p,'blue',3,.42)
         break
@@ -548,10 +554,11 @@ function flight(s,p){
       if(branch(p.base,1)){power*=1.25;stun(e,.064)}
       if(has(s,'quiver')){
         const next=closest(s,e,4,'near',e.id)
-        if(next)shard(s,e,next,p.base,power*.64,'thread')
+        if(next){markGift(s,'quiver');shard(s,e,next,p.base,power*.64,'thread')}
       }
     }
     if(blade&&(p.phase==='catch'||p.phase==='back')&&has(s,'reel')){
+      markGift(s,'reel')
       slow(e,1.12,.38)
       if(p.guided)e.push=Math.max(e.push,foe[e.k].boss?.04:.3)
     }
@@ -611,6 +618,7 @@ function saplings(s,e){
   if(s.roots.some(t=>t.hp>0&&dist(t,e)<2.2))return
   const parent=s.pods.find(t=>t.roots>0&&t.disable<=0)
   if(parent){
+    markGift(s,'seedbed')
     parent.roots--
     const root={x:e.x,y:e.y-.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
     s.roots.push(root)
@@ -620,6 +628,7 @@ function saplings(s,e){
 function reachCore(s,e) {
   const a=foe[e.k]
   if(s.pulse){
+    markGift(s,'tide')
     s.pulse=false
     ring(s,core,4.45,'blue')
     for(const u of s.enemies.slice())if(dist(u,core)<4.45){
@@ -636,6 +645,7 @@ function reachCore(s,e) {
   const damage=Math.max(0,a.hit-(shielded?2:0))
   if(shielded){
     s.shield--
+    markGift(s,'shell',a.hit-damage)
     s.record.saved+=a.hit-damage
     ring(s,core,1.8,'white')
   }
@@ -724,7 +734,8 @@ function endWave(s,won){
     return
   }
   s.money+=parts;s.record.parts+=parts
-  if(has(s,'repair'))s.hp=Math.min(s.maxHp,s.hp+1)
+  if(interest)markGift(s,'bank',interest)
+  if(has(s,'repair')&&s.hp<s.maxHp){s.hp++;markGift(s,'repair')}
   s.index++
   s.phase=r.night?'gift':'plan'
   s.overrun=false;s.repaired=false
@@ -739,7 +750,7 @@ function tick(s) {
   if(s.queue.length&&s.queue[0].at<=s.t){
     const rows={}
     while(s.queue.length&&s.queue[0].at<=s.t)spawnPack(s,s.queue.shift(),rows)
-    if(has(s,'overdrive'))s.heat=1.5
+    if(has(s,'overdrive')){s.heat=1.5;markGift(s,'overdrive')}
     if(s.enemies.some(e=>foe[e.k].boss&&e.age===0))soundEvent(s,'alarm')
   }
   s.guards=s.enemies.filter(e=>e.k==='ward')

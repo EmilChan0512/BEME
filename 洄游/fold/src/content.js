@@ -285,3 +285,9 @@ function offer(seed,day,owned) {
   const three=list.find(k=>k!==one&&k!==two&&gifts[k].k!==gifts[two].k)
   return shuffle(random,[one,two,three])
 }
+const giftUnits={
+  grind:'碎刃击破',reel:'回程减速',echo:'提前出手',frost:'增伤命中',hedge:'增伤命中',seedbed:'临时生根',
+  bloom:'增援花瓣兵',quiver:'追加弩箭',magnet:'穿墙弩箭',thorns:'留下减速阵',bank:'额外零件',
+  forge:'修复墙体耐久',jump:'落地震击',tide:'浮核震退',repair:'恢复浮核耐久',overdrive:'热机启动',
+  shell:'抵挡伤害',relay:'接锯联动'
+}
