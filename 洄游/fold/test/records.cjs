@@ -1,0 +1,23 @@
+'use strict'
+const assert = require('node:assert/strict')
+const g=require('./load.cjs')
+const book=g.emptyBook()
+assert.deepEqual(g.parseBook('broken'),book)
+assert(g.unlock(book,'arc'))
+assert(g.unlock(book,'forge'))
+assert(!g.unlock(book,'swarm'))
+const s=g.newRun({seed:2222})
+s.record.seen=['bud','seed','split','drum','dart']
+g.discover(book,s)
+g.discover(book,s)
+assert(g.unlock(book,'swarm'))
+assert.equal(book.seen.length,5)
+assert.equal(g.saveResult(book,s),false)
+s.phase='won';s.index=27;s.record.repelled=28;s.record.perfect=18;s.record.kills=930
+assert(g.saveResult(book,s))
+assert.equal(book.history.length,1)
+assert.equal(book.wins,1)
+assert(g.checkBadges(book).length>=2)
+assert.deepEqual(g.parseBook(JSON.stringify(book)),book)
+assert.deepEqual(g.parseBook(JSON.stringify({...book,seen:['bogus']})),g.emptyBook())
+console.log('见闻、起手解锁、战绩保存与徽记通过')

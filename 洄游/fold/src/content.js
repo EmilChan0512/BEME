@@ -1,0 +1,261 @@
+'use strict'
+
+// Fixed time step. All world distances are expressed in ground units.
+const TAU = Math.PI * 2
+const { sin, cos } = Math
+const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n))
+const mix = (a, b, f) => a + (b-a)*f
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const core = Object.freeze({x:0,y:0})
+const dt = 1/60
+const version = 1
+function seeded(seed) {
+  let x = seed >>> 0
+  return () => {
+    x = (x + 0x6D2B79F5) >>> 0
+    let y = Math.imul(x ^ x >>> 15, 1 | x)
+    y ^= y + Math.imul(y ^ y >>> 7, 61 | y)
+    return ((y ^ y >>> 14) >>> 0) / 4294967296
+  }
+}
+function sample(r, list) { return list[Math.floor(r()*list.length)] }
+function shuffle(r, source) {
+  const a = source.slice()
+  for(let i = a.length-1; i > 0; --i) {
+    const j = Math.floor(r()*(i+1))
+    ;[a[i],a[j]] = [a[j],a[i]]
+  }
+  return a
+}
+const types = {
+  saw: {
+    name:'飞锯塔', cost:[6,6,9], range:5.8, tag:'往返切割',
+    desc:'锯片往返各能命中一次。站在侧翼的接锯手可以把回程拉向自己。',
+    level:['三枚锯片','四枚锯片，回转加快'],
+    branches:[
+      ['回锋','五枚锯片，回程伤害翻倍。'],
+      ['绞盘','飞锯在最远处盘旋，持续切割附近敌人。']
+    ]
+  },
+  wall: {
+    name:'折墙', cost:[3,4,6], range:0, tag:'拦截与齐射',
+    desc:'挡住地面部队。战斗中点墙射出余下的杆，墙受损时会丢掉一部分弹药。下一波复原。',
+    level:['九根杆，耐久 112','十一根杆，耐久 188'],
+    branches:[
+      ['棘面','十三根杆，持续刺伤抵墙的敌人。'],
+      ['弹簧','耐久耗尽时自动齐射。主动发射后可重组一次。']
+    ]
+  },
+  pod: {
+    name:'花舱', cost:[5,5,8], range:5, tag:'追击补漏',
+    desc:'花瓣兵在敌人接近时展开，能越过折墙射击，优先追赶漏过防线的目标。',
+    level:['三名花瓣兵','四名花瓣兵，射速提升'],
+    branches:[
+      ['繁花','六名花瓣兵，多路追击。'],
+      ['连心','花瓣兵的飞针会跳向附近另一个目标。']
+    ]
+  },
+  rail: {
+    name:'双弩塔', cost:[4,5,8], range:7.4, tag:'贯穿重甲',
+    desc:'两条弩臂交替开火，优先瞄准重甲。弩箭能穿透同一条直线上的多个目标。',
+    level:['交替发射','射速和穿甲伤害提升'],
+    branches:[
+      ['钉枪','命中重甲时造成额外伤害，并使它短暂停步。'],
+      ['分弦','每次射出两枚向两侧分开的穿透箭。']
+    ]
+  },
+  bell: {
+    name:'震钟', cost:[5,6,8], range:3.25, tag:'震击减速',
+    desc:'震伤并减速范围内的敌人。把它安在墙后，给飞锯留出下一轮的时间。',
+    level:['减速 48%','减速 60%，缩短间隔'],
+    branches:[
+      ['重锤','扩大震荡范围，并把地面来敌向后推。'],
+      ['余响','主震后再敲一次，能连续拦住两拨敌人。']
+    ]
+  },
+  well: {
+    name:'回收井', cost:[5,5,7], range:3.65, tag:'收集零件',
+    desc:'收集附近敌人的碎片，满后在波末产出零件。每份碎片只归最近的一口井。战时点井可消耗存量震伤周围敌人。',
+    level:['收集 8 份换 1 零件','收集 12 份换 2 零件'],
+    branches:[
+      ['铸模','收集 15 份换 3 零件，扩大收集范围。'],
+      ['复原','集满时修复浮核 1 点，每波一次。仍可换 2 零件。']
+    ]
+  }
+}
+const keys = Object.keys(types)
+const formations = {
+  arc:{
+    name:'回旋', title:'弥', color:'blue', skill:'回环',
+    text:'带一座飞锯塔、一面折墙和一座花舱出发。弥接过的锯片会多切一段。',
+    effect:'引导飞锯时额外造成 35% 伤害。',
+    start:[['saw',-2.55,4.25],['wall',.1,6.35],['pod',2.7,2.1]], parts:8
+  },
+  forge:{
+    name:'铸线', title:'岑', color:'violet', skill:'锐角',
+    text:'双弩与两面折墙守住窄口。移动岑就能带动附近弩臂交叉射击。',
+    effect:'距岑 3.6 格内的双弩攻速提高 28%。',
+    start:[['rail',-.1,3.2],['wall',-2.2,6.6],['wall',2.2,6.6]], parts:11
+  },
+  swarm:{
+    name:'花群', title:'初', color:'lime', skill:'双生',
+    text:'两座花舱跟随震钟展开。初的同伴会从每座花舱额外孵出一名花瓣兵。',
+    effect:'每座花舱额外放出一名花瓣兵。',
+    start:[['pod',-2.65,2.3],['pod',2.65,2.3],['bell',0,4.2]], parts:6
+  }
+}
+const enemies = {
+  bud:   {name:'芽群', hp:25, speed:1.42, hit:1, r:.32, bite:4, tip:'成群推进。让飞锯穿过整队。'},
+  seed:  {name:'幼芽', hp:13, speed:1.83, hit:1, r:.23, bite:3, tip:'从紫壳裂口钻出，跑得很快。'},
+  drum:  {name:'滚筒', hp:257, speed:1.02, hit:3, r:.65, bite:18, heavy:true, tip:'沿直线碾压折墙。双弩优先瞄准它。'},
+  split: {name:'裂壳', hp:65, speed:1.19, hit:2, r:.49, bite:8, tip:'破裂后生出两只幼芽，留意后排。'},
+  dart:  {name:'疾刺', hp:37, speed:1.56, hit:2, r:.33, bite:7, tip:'穿过前线时加速冲刺，震钟可以打断冲刺。'},
+  wing:  {name:'浮翼', hp:48, speed:1.6, hit:2, r:.37, bite:0, air:true, tip:'越过墙体飞行，花瓣兵擅长追击它。'},
+  ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
+  ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
+  crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
+  king:  {name:'铁冕', hp:1880, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
+  nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
+  gale:  {name:'逆风', hp:1670, speed:.68, hit:80, r:.93, bite:27, heavy:true, boss:true, tip:'召来浮翼并释放脉冲，短暂打断最近的塔。分散火力。'}
+}
+const foe = enemies
+const days = ['初醒','裂隙','逆风','共生','重围','回声','审判']
+const chapters = [
+  ['初次碰撞',27,'train'], ['左右试探',40,'wings'], ['滚筒阵',48,'iron'], ['裂壳出巢',55,'eggs'],
+  ['潮头',55,'flood'], ['两路急行',56,'haste'], ['空心甲',60,'eggs'], ['冠轮',65,'elite'],
+  ['越墙',58,'air'], ['交错',61,'wings'], ['冲阵',62,'haste'], ['长翼',70,'air'],
+  ['灯下',62,'ward'], ['两面夹击',64,'wings'], ['撞角',67,'ram'], ['双生',72,'elite'],
+  ['群飞',65,'air'], ['暗涌',68,'eggs'], ['拱卫',70,'ward'], ['满潮',76,'flood'],
+  ['叩门',68,'ram'], ['强袭',71,'haste'], ['旧影',73,'omen'], ['最后的冠轮',79,'elite'],
+  ['余震',70,'omen'], ['列阵',74,'iron'], ['暴风眼',80,'omen'], ['归来者',90,'trial']
+]
+const judgeTypes = [
+  {boss:'king',sign:'地面传来两次沉闷的滚动声。',echo:'白墙上出现了与滚筒同宽的压痕。',kin:'ram',story:'那道最深的压痕，停在最后一块白砖前。'},
+  {boss:'nest',sign:'空壳里还留着细碎的呼吸声。',echo:'每一块剥落的紫壳下，都藏着一对幼芽。',kin:'split',story:'壳里孵出的最后一群幼芽，第一次转身背向了浮核。'},
+  {boss:'gale',sign:'从来没有过风的地方，落下一枚翅片。',echo:'钟声突然中断，头顶有一群东西掠过。',kin:'wing',story:'空中最后一道振翅声散去，花舱重新展开。'}
+]
+function trialInfo(seed) { return sample(seeded(seed ^ 0x1247AC), judgeTypes) }
+function runInfo(mode, index) {
+  const perDay = mode === 'journey' ? 4 : 1
+  const day = 1 + Math.floor(index/perDay)
+  const beat = index%perDay + 1
+  const short = perDay === 1
+  const chapter = short ? [0,5,8,14,18,22,27][index] : index
+  const [name,seconds,style] = chapters[chapter]
+  return {name,day,beat,perDay,chapter,style,short,seconds:short?[18,23,26,31,35,39,49][index]:seconds,
+    night:beat===perDay,final:index+1===perDay*7,total:perDay*7}
+}
+
+// A chapter defines the rhythm. A seeded stream changes routes and escorts,
+// independent of combat, frame rate, or the number of pieces drawn on screen.
+function schedule(seed, mode, index) {
+  const {day,style,chapter,short,seconds,night,final} = runInfo(mode,index)
+  const rand = seeded(seed ^ Math.imul(287017,chapter+1) ^ (short ? 99 : 0))
+  const trial = trialInfo(seed)
+  const wave = []
+  const lane = () => sample(rand,[-3.55,0,3.55])
+  const side = () => rand()>.5 ? 3.55 : -3.55
+  const add = (at,k,x,n=1) => {
+    wave.push({at:Math.max(0,Math.round(at*10)/10), k,x,n})
+  }
+  const styleList = {
+    train:['bud'], wings:['bud','bud','drum'], iron:['drum','drum','bud'],
+    eggs:['split','split','bud'], flood:['bud','bud','bud','split'],
+    haste:['dart','dart','bud'], elite:['drum','bud','split','dart'],
+    air:['wing','wing','dart','bud'], ward:['ward','drum','split','bud'],
+    ram:['ram','ram','drum','dart'], omen:[trial.kin,trial.kin,'bud','drum'],
+    trial:[trial.kin,trial.kin,'ward','drum','bud']
+  }
+  const interval = day===1 ? 4.7 : day<4 ? 4.2 : day<6 ? 3.8 : 3.5
+  const beats = Math.max(4,Math.round(seconds/interval))
+  const mirror = side()
+  const regular = (at,k,x,extra=0) => {
+    const count = {bud:5+Math.floor(day*.72),split:2+Math.floor(day/3),
+      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>5?2:1}
+    add(at,k,x,count[k]+(k==='bud'?extra:0))
+    if(k==='ward') add(at,'bud',x,4+Math.floor(day*.65))
+  }
+  for(let i=0;i<=beats;i++){
+    const at = i===0?0:i===beats?seconds:seconds*i/beats+(rand()-.5)*.72
+    if(chapter===0 && i===0){
+      add(0,'drum',0);add(0,'bud',0,6)
+      add(2.9,'bud',-3.45,4)
+      continue
+    }
+    if(final && i===beats){
+      add(at,trial.boss,0)
+      add(at,trial.kin,mirror,trial.kin==='ram'?1:3)
+      add(at,'bud',-mirror,6)
+      continue
+    }
+    if((style==='elite' || short && (day===3 || day===6)) && (i===beats || !short && day>=4 && i===Math.floor(beats*.45))){
+      add(at,'crown',i===beats ? 0 : mirror)
+      if(day>=4)add(at,'bud',i===beats?mirror:-mirror,6)
+      continue
+    }
+    if(style==='train'){
+      if(i===beats){ add(at,'drum',mirror); add(at,'bud',0,6) }
+      else if(i===2){ add(at,'drum',0);add(at,'bud',0,4) }
+      else add(at,'bud',i===1?mirror:lane(),5+i%3)
+      continue
+    }
+    const forced = i===0 || i===beats || i%4===2
+    let key = forced ? styleList[style][0] : sample(rand,styleList[style])
+    let x = i%2===0 ? mirror : -mirror
+    if(style!=='wings' && style!=='haste')x = i%3===0?0:lane()
+    if(style==='iron')x = [0,mirror,-mirror][i%3]
+    regular(at,key,x,i===beats?2:0)
+    const flank = x===0 ? side() : -x
+    const double = (i===0 && day>1) || i===beats || (day===1 ? i%4===3 : i%3===1)
+      || (day>=4 && i%2===0) || (day>=6 && rand()<.63)
+    if(double){
+      const troop = day===1?'bud':day<3?sample(rand,['bud','split','dart']):
+        sample(rand,['bud','bud','split','drum',day>=4?'ram':'wing','dart'])
+      regular(at, troop, flank)
+    }
+    if(day>=5 && i>0 && (i%5===3 || (night && i===beats-1))) {
+      const third = x===0?-flank:0
+      regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
+    }
+  }
+  return wave.sort((a,b)=>a.at-b.at)
+}
+function moneyFor(mode, index) {
+  const r=runInfo(mode,index)
+  return r.short ? 14 : r.night ? 6 : 3
+}
+function enemyScale(s) {
+  const r=runInfo(s.mode,s.index)
+  return (1 + (r.day-1)*.31+(r.day-1)**2*.023 + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
+}
+
+// Choices are rules that can interact with other towers. Cards are never sold for money.
+const gifts = {
+  grind: {name:'碎刃',k:'saw',desc:'锯片切破敌人时，飞出三片能击穿附近目标的碎刃。'},
+  reel: {name:'牵引',k:'saw',desc:'回程的锯片会拖慢敌人。被接锯手引导的锯片还能击退它们。'},
+  echo: {name:'钟摆',k:'bell',desc:'震钟命中三个敌人时，让最近的飞锯或双弩提前出手。'},
+  frost: {name:'脆壳',k:'bell',desc:'被减速的敌人承受的伤害提高 32%。'},
+  hedge: {name:'倒刺',k:'wall',desc:'墙前的敌人被钉住，受到双弩和锯片的伤害提高 40%。'},
+  seedbed: {name:'生根',k:'pod',desc:'敌人靠近浮核时，每座花舱在其脚下长出一道临时矮墙。每波两次。'},
+  bloom: {name:'伴生',k:'pod',desc:'每座花舱多放出一个花瓣兵。击碎裂壳时，花瓣兵立即补射。'},
+  quiver: {name:'回音箭',k:'rail',desc:'穿过重甲的弩箭会从命中点再飞向另一名敌人。'},
+  magnet: {name:'磁轨',k:'rail',desc:'弩箭穿过己方折墙后变粗，额外造成 55% 伤害。'},
+  thorns: {name:'残响',k:'wall',desc:'折墙被撞碎或射出后，留下短暂的减速阵。'},
+  bank: {name:'复利',k:'well',desc:'每波结束，手中每存 8 个零件就多得 1 个，最多 2 个。'},
+  forge: {name:'再铸',k:'well',desc:'回收井集满时，修复附近的折墙。射出井内碎片后可再次触发。'},
+  jump: {name:'跃迁',k:'pilot',desc:'接锯手移动更快，抵达指定位置时震伤并减速周围敌人。冷却 5 秒。'},
+  tide: {name:'潮汐',k:'core',desc:'每波首次有敌人接近浮核时触发冲击波，震退并伤害敌人。'},
+  repair: {name:'再生',k:'core',desc:'每波结束恢复 1 点耐久。现在立刻恢复 3 点。'},
+  overdrive: {name:'热机',k:'core',desc:'每支新队伍入场后，所有攻击塔在 1.5 秒内加速 30%。'},
+  shell: {name:'钝甲',k:'core',desc:'每波抵挡前两次漏敌造成的各 2 点伤害。无法抵挡审判者。'},
+  relay: {name:'交接',k:'pilot',desc:'接锯手接到锯片后向最近的三个目标发射飞针。'}
+}
+function offer(seed,day,owned) {
+  const pool=Object.keys(gifts).filter(k=>!owned.includes(k))
+  const random=seeded(seed ^ Math.imul(day+2,71245671))
+  const list=shuffle(random,pool)
+  const one=list.find(k=>['core','pilot'].includes(gifts[k].k)) || list[0]
+  const two=list.find(k=>gifts[k].k!==gifts[one].k)
+  const three=list.find(k=>k!==one&&k!==two&&gifts[k].k!==gifts[two].k)
+  return shuffle(random,[one,two,three])
+}
