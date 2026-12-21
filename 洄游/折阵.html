@@ -408,7 +408,14 @@ function unproject(x,y){
 }
 function resize(){
  W=innerWidth;H=innerHeight;D=Math.min(2,Math.max(1,devicePixelRatio))
- for(const c of [canvas,overlay]){c.width=Math.round(W*D);c.height=Math.round(H*D)}
+ // At 1×, a crease can be thinner than one screen pixel. Resolve the world at
+ // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
+ const native=Math.min(2,devicePixelRatio)
+ const target=native<1.6?Math.max(1,2*native):native
+ const renderScale=Math.min(target,Math.sqrt(8294400/(W*H)))
+ canvas.width=Math.max(1,Math.round(W*renderScale))
+ canvas.height=Math.max(1,Math.round(H*renderScale))
+ overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
  ctx.setTransform(D,0,0,D,0,0);camera()
 }
 const flat=gl?null:canvas.getContext('2d')
@@ -458,7 +465,7 @@ function flush(){
   shadows.draw();faces.draw();lines.draw()
  }else{
   // Painter's fallback for browsers with hardware acceleration disabled.
-  flat.setTransform(D,0,0,D,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
+  flat.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
   const batch=[]
   for(const layer of [shadows,faces,lines]){
    const f=layer.data
@@ -475,7 +482,9 @@ function flush(){
 function edge(a,b,w,tone){
  const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)
  if(len<.25)return
- const dx=y*w*.5/len,dy=-x*w*.5/len,d=.016+Math.abs(a[2]-b[2])/len*.45
+ // Bias by a fraction of a screen pixel. A large depth offset exposes hidden
+ // strokes through the pod walls when a nearly end-on edge turns toward us.
+ const dx=y*w*.5/len,dy=-x*w*.5/len,d=.36/S
  const v=[a[0]+dx,a[1]+dy,a[2]+d],u=[b[0]-dx,b[1]-dy,b[2]+d]
  lines.tri(v,u,[a[0]-dx,a[1]-dy,a[2]+d],tone)
  lines.tri(v,u,[b[0]+dx,b[1]+dy,b[2]+d],tone)
@@ -549,7 +558,7 @@ function shape(m,g,w,d,h,color='white',pen=1,shade=true){
   }
  }
  if(pen>0){
-  const width=clamp(S*.018,.76,1.55)*pen
+  const width=clamp(S*.018,.94,1.55)*pen
   for(const [a,b,c,d] of g.edges){
    if(front[c]!==front[d])edge(pts[a],pts[b],width,ink)
    else if(front[c]&&pen>=.68)edge(pts[a],pts[b],width*.67,pen<.92?softEdge:seam)
@@ -589,7 +598,9 @@ function heart(s,t){
 function saw(t,s,time){
  const m=at(t.x,t.y,0)
  box(joint(m,0,0,.13),1.48,1.48,.26,'metal',.94)
- box(joint(m,0,0,1.08),1.47,1.47,1.95,'white',.49)
+ // Join the two frusta at exactly one shared rim instead of crossing their walls.
+ const rim=1.48*.94
+ box(joint(m,0,0,1.1575),rim,rim,1.795,'white',.72/rim)
  box(joint(m,0,0,2.08),.71,.71,.18,'dark')
  for(let i=0;i<4;i++){
   const r=joint(m,0,0,0,i*TAU/4)
