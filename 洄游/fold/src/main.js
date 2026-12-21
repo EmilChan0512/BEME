@@ -10,6 +10,11 @@ function frame(ms){
   const now=lastFrame==null?ms:lastFrame
   const sec=Math.max(0,Math.min(.18,(ms-now)*.001))
   lastFrame=ms
+  if(ui.screen==='review'){
+    reviewFrame(ms,sec)
+    requestAnimationFrame(frame)
+    return
+  }
   const live=ui.screen==='field',s=live?game:cover
   const prefs=settings()
   const active=live&&s.phase==='fight'&&!frozen()
@@ -18,7 +23,7 @@ function frame(ms){
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
-      tick(s)
+      captureStep(s,ui.tape)
       clockDebt-=dt
     }
     animTime=s.t
@@ -34,10 +39,10 @@ function frame(ms){
   }else if(!frozen()&&!prefs.calm)animTime+=sec
   soundtrack(s)
   if(s.sounds.length)s.sounds.length=0
-  const rate=active?(prefs.low?30:60):frozen()?15:30
+  const rate=active?(prefs.low?30:72):frozen()?12:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
   }
   requestAnimationFrame(frame)
 }

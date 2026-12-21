@@ -123,6 +123,12 @@ function signals(s,calm){
   for(const p of s.queue){
     const remaining=p.at-s.t
     if(remaining>3)break
+    if(p.k==='husk'){
+      ctx.setLineDash([3,5])
+      groundRing(p.x,p.y,1.05,'#fff9','#76479722')
+      ctx.setLineDash([])
+      continue
+    }
     const lane=Math.sign(p.x)
     if(marked.has(lane))continue
     marked.add(lane)
@@ -152,6 +158,36 @@ function signals(s,calm){
     }
     ctx.restore()
   }
+}
+function huskLabel(a){
+  const [x,y]=project(a.x,a.y,.83)
+  const dy=Math.max(25,S*1.2)
+  return [x,y,y-dy-10,clamp(x,39,W-39)]
+}
+function huskAt(s,x,y){
+  for(const a of s.husks){
+    const [u,v,line,labelX]=huskLabel(a)
+    if(Math.hypot(u-x,v-y)<Math.max(23,S*.94)||Math.abs(line-y)<17&&Math.abs(x-labelX)<41)return a
+  }
+  return null
+}
+function markHusk(s,a,opt){
+  const [x,y,line,labelX]=huskLabel(a)
+  const t=a.left/a.life,signal=dist({x:s.hero.tx,y:s.hero.ty},a)<1.36&&s.hero.manual
+  const label=signal?'前往中':opt.tips?'点茧收养':'眠茧'
+  ctx.save()
+  ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
+  const w=ctx.measureText(label).width+18
+  ctx.fillStyle=signal?'#102db4':'#4c2869'
+  ctx.fillRect(labelX-w*.5,line-12,w,24)
+  ctx.fillStyle='white'
+  ctx.textAlign='center'
+  ctx.fillText(label,labelX,line+4)
+  ctx.fillStyle='#b4b1c7';ctx.fillRect(labelX-w*.5,line+12,w,3)
+  ctx.fillStyle='#d5fa6c';ctx.fillRect(labelX-w*.5,line+12,w*t,3)
+  ctx.lineWidth=1.55;ctx.strokeStyle='#fff'
+  ctx.beginPath();ctx.arc(x,y,clamp(S*.95,21,59),-TAU/4,-TAU/4+t*TAU);ctx.stroke()
+  ctx.restore()
 }
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
@@ -185,6 +221,7 @@ function worldMarks(s,opt) {
         ctx.globalAlpha=1
       }
     }
+    for(const a of s.husks)markHusk(s,a,opt)
     if(opt.aim)drawAim(s,opt.aim)
     if(s.hero.manual){
       const h=s.hero
@@ -233,9 +270,11 @@ function drawWorld(s,time,opt={}){
   for(const z of s.zones)arcModel(at(z.x,z.y,.05),z.r,.084,'glass',19,1,time*.74)
   for(const u of s.units)blossom(u,time)
   for(const e of s.enemies)foeModel(e,time,s.phase==='fight')
-  pilot(s,time,false,.81,opt.decor)
+  for(const a of s.husks)chrysalis(a,time)
   projectiles(s,time,opt.calm)
-  flush()
+  const pilotBegin=faces.n,pilotLines=lines.n
+  pilot(s,time,false,.81,opt.decor)
+  flush(pilotBegin,pilotLines)
   ctx.save()
   worldMarks(s,opt)
   ctx.restore()

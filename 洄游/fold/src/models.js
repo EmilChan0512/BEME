@@ -121,13 +121,26 @@ function towerModel(t,s,time){
  }
  if(t.disable>0)diamond(joint(m,0,0,2.75,time*3),.43,.6,'violet')
 }
+function chrysalis(a,time){
+ const age=a.life-a.left,k=1-a.left/a.life
+ const size=clamp(age*4.7)
+ const m=scaled(at(a.x,a.y,.6+.1*sin(time*3),time*1.16),size)
+ diamond(joint(m,0,0,.14,time*2.4),.62,.89,'glow')
+ for(let i=0;i<5;i++){
+  const ph=joint(m,0,0,0,TAU*i/5)
+  const f=joint(ph,0,.37+.18*k,.081,0,-.26+.96*k)
+  disc(f,.555,.374,1.28,i%2?'violet':'grape',5,.55)
+  diamond(joint(f,0,.031,.655),.23,.39,'lilac')
+ }
+ arcModel(joint(m,0,0,.22,0,.47),1.034,.058,'white',15,1,-time*2)
+}
 function blossom(u,time){
  const f=u.open,m=at(u.x,u.y,.36+.062*sin(time*4+u.slot),u.aim)
  disc(m,.42,.42,.37,'metal',7,.94,.6)
  for(let j=0;j<5;j++){
   const stem=joint(m,0,0,-.07,j*TAU/5+time*.32)
   const leaf=joint(stem,0,.19+f*.183,.133+f*.026,0,-.14-f*.99)
-  disc(leaf,.28,.245,.5,'white',5,.28,.83)
+  disc(leaf,.28,.245,.5,u.guest&&j%2?'lilac':'white',5,.28,.83)
  }
  disc(joint(m,0,0,.207),.318,.318,.164,u.flash>0?'light':f>.5?'glow':'white',7,.61,.63)
 }

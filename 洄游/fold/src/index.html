@@ -63,6 +63,16 @@
       </div>
     </footer>
   </section>
+  <section id="viewer" hidden aria-label="战斗回放">
+    <div class="bar"><strong id="viewerTitle"></strong><span id="reviewHp"></span>
+      <button class="line" data-act="endReview">退出回放</button></div>
+    <div class="scrub">
+      <button id="reviewPlay" data-act="reviewPlay"></button>
+      <time id="moment"></time>
+      <input aria-label="回放进度" id="seek" type="range" min="0" step="1" value="0">
+      <button id="reviewSpeed" data-act="reviewSpeed"></button>
+    </div>
+  </section>
   <aside id="drawer" hidden aria-label="布防操作"></aside>
 </div>
 <div id="veil" hidden>

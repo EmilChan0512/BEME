@@ -41,7 +41,7 @@ function synth(context) {
   const tunes={
     buy:[67,74],go:[50,57,62],win:[69,74,78],night:[62,69,73,78],
     won:[50,57,62,66,69,74,81],lost:[61,57,52,49],charge:[76,81],gift:[69,73,78,85],
-    open:[74,81],catch:[86],guide:[71]
+    husk:[62,70,81],open:[74,81],catch:[86],guide:[71]
   }
   function play(key,at=context.currentTime){
     const gap=({hit:.083,break:.178,tap:.079,catch:.18,guide:.11,alarm:.74,saw:.18,bell:.3})[key]||.042

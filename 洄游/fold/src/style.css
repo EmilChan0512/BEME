@@ -345,3 +345,50 @@ button.close .icon{width:20px;height:20px}
 }
 .calm *{transition:none!important}
 #field.closed #top,#field.closed footer,#field.closed #boss{visibility:hidden}
+#tip .reportLink{font-size:inherit;height:auto;min-height:36px;white-space:pre-line;line-height:1.47}
+#sheet .reportLink{font-size:14px;color:var(--blue);padding:3px 0;min-height:32px}
+#sheet .contributions .entry{display:flex;gap:14px;align-items:center;line-height:1.45;padding:9px 0;border-top:1px solid var(--grey)}
+#sheet .entry .icon{height:33px;width:33px}
+.entry .amount{width:31%;text-align:right;font-size:12px}
+.entry .amount strong{color:var(--blue);font-size:16px}
+.entry .amount i{display:block;height:4px;margin-top:4px;background:var(--grey)}
+.entry .amount em{display:block;background:var(--blue);height:4px}
+.entry small{color:var(--quiet);font-size:12px}
+#sheet .breaches{max-height:123px}
+.breaches b{margin-left:auto;color:var(--violet)}
+#viewer{position:fixed;inset:0;pointer-events:none}
+#viewer button,#viewer input{pointer-events:auto}
+#viewer .bar{position:absolute;top:var(--top);left:var(--x1);right:var(--x2)}
+#viewerTitle{font-size:18px}
+#reviewHp{font-size:15px;font-weight:600;color:var(--blue)}
+#viewer .line{border-color:var(--ink)}
+#viewer .scrub{position:absolute;bottom:var(--end);left:50%;transform:translateX(-50%);width:min(690px,92vw);background:var(--paper);box-shadow:4px 4px var(--blue);display:flex;align-items:center;gap:12px;padding:4px 7px}
+#viewer .scrub time{font-size:13px;white-space:nowrap}
+#viewer .scrub button{font-size:16px;min-width:42px;padding:3px}
+#seek{flex:1;min-width:0;height:33px;appearance:auto;accent-color:var(--blue);cursor:pointer;touch-action:none}
+@media(max-width:530px),(max-height:480px){
+ #viewer .scrub{gap:4px;padding:1px 4px}
+ #viewerTitle{font-size:14px}
+ #reviewHp{font-size:12px}
+ #viewer .bar .line{padding:4px 7px;font-size:13px}
+ #viewer .scrub time{font-size:12px}
+ #viewer .scrub button{min-width:34px;min-height:36px}
+ #sheet .contributions .entry{gap:9px}
+ #sheet .entry .icon{height:27px;width:27px}
+ #sheet .actions button{padding-inline:8px;font-size:14px}
+}
+@media (max-width:649px) and (orientation:portrait){
+ #drawer{padding:12px;width:min(372px,calc(100vw - 25px))}
+ #drawer .catalog{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin-top:8px}
+ #drawer .catalog button{padding:10px 1px;gap:6px;font-size:14px;min-height:64px;min-width:0}
+ #drawer .catalog button .shape{height:27px;width:27px}
+ #drawer .catalog .price{font-size:13px;gap:2px}
+ #drawer .catalog .price .icon{width:14px;height:14px}
+ #drawer .catalog small{font-size:12px}
+}
+@media(max-width:340px) and (orientation:portrait){
+ #drawer .catalog .price .icon{display:none}
+ #drawer .catalog button .shape{height:23px;width:23px}
+ #drawer .catalog button{gap:4px}
+ #drawer .catalog small{font-size:11px}
+}

@@ -37,7 +37,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
-    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
+    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null
   }
   prepare(s)
@@ -129,9 +129,29 @@ function choose(s,key){
   prepare(s)
   return true
 }
+function huskLanding(s,p){
+  if(p.k!=='husk')return p
+  // Keep the announced flank. A dense front may shift the landing toward its edge.
+  let spot=p,best=-Infinity
+  function consider(x,y){
+    let gap=3
+    for(const t of s.towers){
+      const [w,h]=sizeOf(t.k,t.l)
+      gap=Math.min(gap,Math.hypot(Math.max(0,Math.abs(t.x-x)-w),Math.max(0,Math.abs(t.y-y)-h)))
+    }
+    const score=Math.min(1.24,gap)*3.6-Math.hypot(x-p.x,y-p.y)*.42
+    if(score>best){spot={...p,x,y};best=score}
+  }
+  consider(p.x,p.y)
+  for(const x of [5.25,4.68,3.9,3.4,2.87])for(const y of [4.7,5.3,4.1,6.25,7.34,3.58,7.91]){
+    consider(x*Math.sign(p.x),y)
+  }
+  return spot
+}
 function begin(s){
   if(s.phase!=='plan')return false
   s.checkpoint=serialize(s)
+  s.queue=s.queue.map(p=>huskLanding(s,p))
   s.phase='fight'
   s.heat=has(s,'overdrive')?1.5:0
   for(const e of s.enemies)trackType(s,e.k)
@@ -176,13 +196,23 @@ function deserialize(raw){
     for(const k of ['kills','saved','damage','perfect','repelled','catches','walls','extra','parts','bestHit']){
       if(!count(s.record[k]))return null
     }
-    if(!Number.isFinite(s.record.seconds)||s.record.seconds<0||
+    if(s.record.tamed===undefined)s.record.tamed=0
+    if(!count(s.record.tamed)||!Number.isFinite(s.record.seconds)||s.record.seconds<0||
       !oneOf(s.record.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k)))return null
     if(s.report!==null){
       const m=s.report
       for(const k of ['index','leaks','lostHp','killed','parts','well','bounty','blocks','catches']){
         if(!count(m[k]))return null
       }
+      if(m.tamed!==undefined&&!count(m.tamed))return null
+      if(m.rows!==undefined){
+        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>12||!m.rows.every(t=>
+          typeof t.k==='string'&&Object.hasOwn(types,t.k)&&whole(t.l,1,3)&&
+          (t.l===3?[1,2].includes(t.path):t.path===0)&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&
+          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)))return null
+        if(!Array.isArray(m.impacts)||m.impacts.length>64||!m.impacts.every(a=>typeof a.k==='string'&&
+          Object.hasOwn(foe,a.k)&&['left','right','mid'].includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
+      }else if(m.impacts!==undefined||m.frames!==undefined)return null
       if(m.index>=r.total||!['left','right','mid',''].includes(m.lane)||
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }

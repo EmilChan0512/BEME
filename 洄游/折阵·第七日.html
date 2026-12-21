@@ -353,6 +353,53 @@ button.close .icon{width:20px;height:20px}
 }
 .calm *{transition:none!important}
 #field.closed #top,#field.closed footer,#field.closed #boss{visibility:hidden}
+#tip .reportLink{font-size:inherit;height:auto;min-height:36px;white-space:pre-line;line-height:1.47}
+#sheet .reportLink{font-size:14px;color:var(--blue);padding:3px 0;min-height:32px}
+#sheet .contributions .entry{display:flex;gap:14px;align-items:center;line-height:1.45;padding:9px 0;border-top:1px solid var(--grey)}
+#sheet .entry .icon{height:33px;width:33px}
+.entry .amount{width:31%;text-align:right;font-size:12px}
+.entry .amount strong{color:var(--blue);font-size:16px}
+.entry .amount i{display:block;height:4px;margin-top:4px;background:var(--grey)}
+.entry .amount em{display:block;background:var(--blue);height:4px}
+.entry small{color:var(--quiet);font-size:12px}
+#sheet .breaches{max-height:123px}
+.breaches b{margin-left:auto;color:var(--violet)}
+#viewer{position:fixed;inset:0;pointer-events:none}
+#viewer button,#viewer input{pointer-events:auto}
+#viewer .bar{position:absolute;top:var(--top);left:var(--x1);right:var(--x2)}
+#viewerTitle{font-size:18px}
+#reviewHp{font-size:15px;font-weight:600;color:var(--blue)}
+#viewer .line{border-color:var(--ink)}
+#viewer .scrub{position:absolute;bottom:var(--end);left:50%;transform:translateX(-50%);width:min(690px,92vw);background:var(--paper);box-shadow:4px 4px var(--blue);display:flex;align-items:center;gap:12px;padding:4px 7px}
+#viewer .scrub time{font-size:13px;white-space:nowrap}
+#viewer .scrub button{font-size:16px;min-width:42px;padding:3px}
+#seek{flex:1;min-width:0;height:33px;appearance:auto;accent-color:var(--blue);cursor:pointer;touch-action:none}
+@media(max-width:530px),(max-height:480px){
+ #viewer .scrub{gap:4px;padding:1px 4px}
+ #viewerTitle{font-size:14px}
+ #reviewHp{font-size:12px}
+ #viewer .bar .line{padding:4px 7px;font-size:13px}
+ #viewer .scrub time{font-size:12px}
+ #viewer .scrub button{min-width:34px;min-height:36px}
+ #sheet .contributions .entry{gap:9px}
+ #sheet .entry .icon{height:27px;width:27px}
+ #sheet .actions button{padding-inline:8px;font-size:14px}
+}
+@media (max-width:649px) and (orientation:portrait){
+ #drawer{padding:12px;width:min(372px,calc(100vw - 25px))}
+ #drawer .catalog{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin-top:8px}
+ #drawer .catalog button{padding:10px 1px;gap:6px;font-size:14px;min-height:64px;min-width:0}
+ #drawer .catalog button .shape{height:27px;width:27px}
+ #drawer .catalog .price{font-size:13px;gap:2px}
+ #drawer .catalog .price .icon{width:14px;height:14px}
+ #drawer .catalog small{font-size:12px}
+}
+@media(max-width:340px) and (orientation:portrait){
+ #drawer .catalog .price .icon{display:none}
+ #drawer .catalog button .shape{height:23px;width:23px}
+ #drawer .catalog button{gap:4px}
+ #drawer .catalog small{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -408,6 +455,16 @@ button.close .icon{width:20px;height:20px}
         <button id="bookButton" data-act="forecast" title="观察敌情"></button>
       </div>
     </footer>
+  </section>
+  <section id="viewer" hidden aria-label="战斗回放">
+    <div class="bar"><strong id="viewerTitle"></strong><span id="reviewHp"></span>
+      <button class="line" data-act="endReview">退出回放</button></div>
+    <div class="scrub">
+      <button id="reviewPlay" data-act="reviewPlay"></button>
+      <time id="moment"></time>
+      <input aria-label="回放进度" id="seek" type="range" min="0" step="1" value="0">
+      <button id="reviewSpeed" data-act="reviewSpeed"></button>
+    </div>
   </section>
   <aside id="drawer" hidden aria-label="布防操作"></aside>
 </div>
@@ -526,6 +583,7 @@ const formations = {
 }
 const enemies = {
   bud:   {name:'芽群', hp:25, speed:1.42, hit:1, r:.32, bite:4, tip:'成群推进。让飞锯穿过整队。'},
+  husk:  {name:'眠茧',special:true,tip:'在阵地侧翼醒来。点茧让角色靠近，可收养一名跟随到本波结束的花瓣兵。放任孵化会冒出一群幼芽。'},
   seed:  {name:'幼芽', hp:13, speed:1.83, hit:1, r:.23, bite:3, tip:'从紫壳裂口钻出，跑得很快。'},
   drum:  {name:'滚筒', hp:257, speed:1.02, hit:3, r:.65, bite:18, heavy:true, tip:'沿直线碾压折墙。双弩优先瞄准它。'},
   split: {name:'裂壳', hp:65, speed:1.19, hit:2, r:.49, bite:8, tip:'破裂后生出两只幼芽，留意后排。'},
@@ -638,6 +696,16 @@ function schedule(seed, mode, index) {
       regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
     }
   }
+  // Separate stream for side events. The player's actions never reroll the next wave.
+  if(day>1 && (short?[2,4,5,6,7].includes(day):[5,7,9,12,15,16,18,21,23,25,27].includes(chapter))){
+    const events=seeded(seed^Math.imul(59171,chapter+127))
+    const sign=events()<.5?-1:1
+    const n=day>=4&&!short?2:1
+    for(let i=0;i<n;i++){
+      const at=Math.round(seconds*((i+1)/(n+1)+.11*(events()-.5)))
+      wave.push({k:'husk',at,n:1,x:(i? -sign:sign)*(3.84+.35*events()),y:4.58+1.28*events()})
+    }
+  }
   return wave.sort((a,b)=>a.at-b.at)
 }
 function moneyFor(mode, index) {
@@ -720,7 +788,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
-    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
+    record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null
   }
   prepare(s)
@@ -812,9 +880,29 @@ function choose(s,key){
   prepare(s)
   return true
 }
+function huskLanding(s,p){
+  if(p.k!=='husk')return p
+  // Keep the announced flank. A dense front may shift the landing toward its edge.
+  let spot=p,best=-Infinity
+  function consider(x,y){
+    let gap=3
+    for(const t of s.towers){
+      const [w,h]=sizeOf(t.k,t.l)
+      gap=Math.min(gap,Math.hypot(Math.max(0,Math.abs(t.x-x)-w),Math.max(0,Math.abs(t.y-y)-h)))
+    }
+    const score=Math.min(1.24,gap)*3.6-Math.hypot(x-p.x,y-p.y)*.42
+    if(score>best){spot={...p,x,y};best=score}
+  }
+  consider(p.x,p.y)
+  for(const x of [5.25,4.68,3.9,3.4,2.87])for(const y of [4.7,5.3,4.1,6.25,7.34,3.58,7.91]){
+    consider(x*Math.sign(p.x),y)
+  }
+  return spot
+}
 function begin(s){
   if(s.phase!=='plan')return false
   s.checkpoint=serialize(s)
+  s.queue=s.queue.map(p=>huskLanding(s,p))
   s.phase='fight'
   s.heat=has(s,'overdrive')?1.5:0
   for(const e of s.enemies)trackType(s,e.k)
@@ -859,13 +947,23 @@ function deserialize(raw){
     for(const k of ['kills','saved','damage','perfect','repelled','catches','walls','extra','parts','bestHit']){
       if(!count(s.record[k]))return null
     }
-    if(!Number.isFinite(s.record.seconds)||s.record.seconds<0||
+    if(s.record.tamed===undefined)s.record.tamed=0
+    if(!count(s.record.tamed)||!Number.isFinite(s.record.seconds)||s.record.seconds<0||
       !oneOf(s.record.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k)))return null
     if(s.report!==null){
       const m=s.report
       for(const k of ['index','leaks','lostHp','killed','parts','well','bounty','blocks','catches']){
         if(!count(m[k]))return null
       }
+      if(m.tamed!==undefined&&!count(m.tamed))return null
+      if(m.rows!==undefined){
+        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>12||!m.rows.every(t=>
+          typeof t.k==='string'&&Object.hasOwn(types,t.k)&&whole(t.l,1,3)&&
+          (t.l===3?[1,2].includes(t.path):t.path===0)&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&
+          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)))return null
+        if(!Array.isArray(m.impacts)||m.impacts.length>64||!m.impacts.every(a=>typeof a.k==='string'&&
+          Object.hasOwn(foe,a.k)&&['left','right','mid'].includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
+      }else if(m.impacts!==undefined||m.frames!==undefined)return null
       if(m.index>=r.total||!['left','right','mid',''].includes(m.lane)||
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }
@@ -949,6 +1047,14 @@ function addEnemy(s,k,x,y){
 }
 function spawnPack(s,p,rows){
   const {x,k,n}=p
+  if(k==='husk'){
+    trackType(s,k)
+    const life=s.info.day<4?4.1:3.6
+    s.husks.push({x,y:p.y,left:life,life})
+    soundEvent(s,'husk')
+    ring(s,p,1.12,'violet',.52)
+    return
+  }
   const key=String(x)
   const small=['bud','dart','wing'].includes(k)
   const cols=small?4:k==='split'||k==='ram'?2:1
@@ -965,10 +1071,10 @@ function spawnPack(s,p,rows){
 }
 function prepare(s){
   Object.assign(s,{t:0,id:0,wait:0,pain:0,breaches:0,shield:has(s,'shell')?2:0,pulse:has(s,'tide'),
-    enemies:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
+    impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
     hero:{...home,tx:home.x,ty:home.y,manual:false,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
-    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches},leakMap:{left:0,right:0,mid:0}})
+    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}
   for(const p of s.packs) {
@@ -1283,8 +1389,37 @@ function fire(s,t){
     strikeBell(s,t)
   }
 }
+function wakeHusks(s){
+  const h=s.hero
+  for(let i=s.husks.length-1;i>=0;i--){
+    const a=s.husks[i]
+    if(h.manual&&dist(h,a)<1.36){
+      s.husks.splice(i,1)
+      const base={k:'pod',x:h.x,y:h.y,l:2,path:0,disable:0,stats:statsFor()}
+      s.units.push({base,guest:true,x:a.x,y:a.y,slot:s.record.tamed*2.4+.65,r:1.28,open:1,cd:0,
+        aim:0,flash:.32,rank:0,target:null})
+      s.record.tamed++
+      ring(s,a,1.4,'lime')
+      burst(s,a,'white',8)
+      note(s,a,'花瓣兵 +1')
+      soundEvent(s,'gift')
+    }else if((a.left-=dt)<=0){
+      s.husks.splice(i,1)
+      const n=4+Math.floor(s.info.day/2)
+      for(let j=0;j<n;j++){
+        const theta=TAU*j/n
+        const unit=addEnemy(s,'seed',a.x+.67*cos(theta),a.y+.67*sin(theta))
+        unit.entry=.19
+      }
+      ring(s,a,1.5,'violet')
+      burst(s,a,'grape',10)
+      soundEvent(s,'break')
+    }
+  }
+}
 function patrol(s,u){
   const t=u.base
+  if(u.guest){t.x=s.hero.x;t.y=s.hero.y}
   if(t.disable>0){u.open=Math.max(0,u.open-dt*3);return}
   const e=closest(s,u,4.75,'leak')||closest(s,t,7.45,'leak')
   u.flash-=dt;u.cd-=dt*(s.heat>0?1.3:1)
@@ -1482,6 +1617,7 @@ function reachCore(s,e) {
     ring(s,core,1.8,'white')
   }
   if(damage){
+    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:Math.min(damage,s.hp)})
     s.hp=Math.max(0,s.hp-damage)
     s.leakMap[e.lane]+=damage
     s.breaches++
@@ -1543,8 +1679,11 @@ function endWave(s,won){
   const star=s.towers.slice().sort((a,b)=>b.stats.damage-a.stats.damage)[0]
   const lane=Object.keys(s.leakMap).sort((a,b)=>s.leakMap[b]-s.leakMap[a])[0]
   s.report={
+    frames:Math.round(s.t/dt),impacts:s.impacts.slice(),
+    rows:s.towers.map(t=>({k:t.k,l:t.l,path:t.path,x:t.x,y:t.y,damage:Math.round(t.stats.damage),
+      kills:t.stats.kills,blocks:t.stats.blocks,yield:t.k==='well'?wellYield(t):0})),
     index:s.index,killed:s.record.kills-s.waveStart.kills,leaks:s.breaches,lostHp:Math.max(0,s.waveStart.hp-s.hp),
-    lane:s.breaches?lane:'',catches:s.record.catches-s.waveStart.catches,parts,well,bounty,
+    lane:s.breaches?lane:'',tamed:s.record.tamed-s.waveStart.tamed,catches:s.record.catches-s.waveStart.catches,parts,well,bounty,
     star:star?.stats.damage?star.k:'',blocks:s.towers.reduce((n,t)=>n+t.stats.blocks,0)
   }
   s.record.seconds+=s.t
@@ -1586,6 +1725,7 @@ function tick(s) {
     if(s.hp<=0){endWave(s,false);return}
   }
   moveHero(s)
+  if(s.husks.length)wakeHusks(s)
   for(const t of s.towers)fire(s,t)
   for(const u of s.units)patrol(s,u)
   // Process the original shots once. On-hit projectiles start on the next tick.
@@ -1596,7 +1736,7 @@ function tick(s) {
   if(s.roots.length)s.roots=s.roots.filter(t=>t.hp>0)
   if(s.zones.length)s.zones=s.zones.filter(z=>(z.left-=dt)>0)
   if(s.fx.length)s.fx=s.fx.filter(p=>(p.age+=dt)<p.life)
-  if(!s.enemies.length&&!s.queue.length&&(s.wait+=dt)>.91)endWave(s,true)
+  if(!s.enemies.length&&!s.queue.length&&!s.husks.length&&(s.wait+=dt)>.91)endWave(s,true)
 }
 
 // records.js
@@ -1661,6 +1801,57 @@ function checkBadges(book){
   return badges.filter(a=>a.test(book)).map(a=>a.id)
 }
 
+// replay.js
+'use strict'
+
+// One in-memory wave. A checkpoint, changes to the pilot's destination and the exact
+// tick of each release are sufficient. No pixels, wall clock times or DOM are recorded.
+function openTape(s){
+  const {x,y}=s.hero
+  return {start:s.checkpoint,frames:0,commands:[],manual:false,x,y}
+}
+function commandRelease(s,tape,i,aim=null){
+  if(!release(s,i,aim))return false
+  if(tape)tape.commands.push({at:tape.frames,i,aim:aim?{x:aim.x,y:aim.y}:null})
+  return true
+}
+function captureStep(s,tape){
+  if(!tape||s.phase!=='fight')return tick(s)
+  const h=s.hero
+  if(h.manual!==tape.manual||h.tx!==tape.x||h.ty!==tape.y){
+    tape.commands.push({at:tape.frames,manual:h.manual,x:h.tx,y:h.ty})
+    tape.manual=h.manual
+    tape.x=h.tx;tape.y=h.ty
+  }
+  tick(s)
+  tape.frames++
+}
+function openReplay(tape){
+  const s=deserialize(tape.start)
+  if(!s||!begin(s))throw Error('回放缺少开战记录')
+  s.sounds=[]
+  return {s,frame:0,next:0,tape}
+}
+function seekReplay(v,frame){
+  const target=clamp(Math.round(frame)||0,0,v.tape.frames)
+  if(target<v.frame)Object.assign(v,openReplay(v.tape))
+  const {s,tape}=v
+  while(v.frame<target){
+    // Long seeks only need the last second of particles.
+    s.silent=target-v.frame>65
+    while(tape.commands[v.next]?.at===v.frame){
+      const c=tape.commands[v.next++]
+      if(c.i!=null)release(s,c.i,c.aim)
+      else guide(s,c.manual?c.x:null,c.manual?c.y:null)
+    }
+    tick(s)
+    v.frame++
+  }
+  s.silent=false
+  s.sounds=[]
+  return s
+}
+
 // geometry.js
 'use strict'
 // All meshes share a world-space Z axis. Orthographic camera, one hard planar shadow pass,
@@ -1694,7 +1885,7 @@ function camera(){
  A=cos(theta);B=sin(theta)
  C=mix(.795,.695,clamp((ratio-.56)*1.45));V=Math.sqrt(1-C*C)
  const top=H<480?55:82,foot=H<480?43:72
- const spanX=(ratio<.68?10.14:10.8)*A+(ratio<.68?10.6:13.8)*B,spanY=(10.5*B+13.1*A)*C
+ const spanX=(ratio<.68?11.95:11.5)*A+(ratio<.68?11.85:14.2)*B,spanY=(10.5*B+13.1*A)*C
  scale0=Math.min((W-16)/spanX,(H-top-foot)/(spanY+.22))
  S=scale0*view.zoom
  cx=W*.5+view.x-S*B*5.88
@@ -1718,7 +1909,7 @@ function resize(){
  ctx.setTransform(D,0,0,D,0,0);camera()
 }
 const flat=gl?null:canvas.getContext('2d')
-let program,buffer,dim
+let program,buffer,dim,vertexColor
 if(gl){
  const shader=(type,source)=>{
   const o=gl.createShader(type);gl.shaderSource(o,source);gl.compileShader(o)
@@ -1734,6 +1925,7 @@ if(gl){
  dim=gl.getUniformLocation(program,'wh')
  for(const [attr,off] of [['p',0],['col',12]]){
   const a=gl.getAttribLocation(program,attr)
+  if(attr==='col')vertexColor=a
   gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,off)
  }
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
@@ -1750,25 +1942,43 @@ class Triangles{
   const f=this.data;let n=this.n
   f[n++]=p[0];f[n++]=p[1];f[n++]=p[2];f[n++]=c[0];f[n++]=c[1];f[n++]=c[2];this.n=n
  }
- draw(){
+ draw(pilotBegin=this.n){
   if(!this.n)return
   gl.bufferData(gl.ARRAY_BUFFER,this.data.subarray(0,this.n),gl.DYNAMIC_DRAW)
-  gl.drawArrays(gl.TRIANGLES,0,this.n/6);this.n=0
+  gl.drawArrays(gl.TRIANGLES,0,pilotBegin/6)
+  if(pilotBegin<this.n){
+   // Paint a pale silhouette only where the scene hides the pilot. Test against
+   // the scene depth without writing to it, then draw the visible facets normally.
+   const first=pilotBegin/6,count=(this.n-pilotBegin)/6
+   gl.depthMask(false)
+   gl.depthFunc(gl.GREATER)
+   gl.disableVertexAttribArray(vertexColor)
+   gl.vertexAttrib3f(vertexColor,.67,.76,1)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+   gl.enableVertexAttribArray(vertexColor)
+   gl.depthFunc(gl.LEQUAL)
+   gl.depthMask(true)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+  }
+  this.n=0
  }
 }
 const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
-function flush(){
+function flush(pilotBegin=faces.n,pilotLines=lines.n){
  if(gl){
   gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
   gl.clearColor(...ground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  shadows.draw();faces.draw();lines.draw()
+  shadows.draw();faces.draw(pilotBegin);lines.draw()
  }else{
   // Painter's fallback for browsers with hardware acceleration disabled.
   flat.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
   const batch=[]
   for(const layer of [shadows,faces,lines]){
    const f=layer.data
-   for(let i=0;i<layer.n;i+=18)batch.push([f,i,f[i+2]+f[i+8]+f[i+14]])
+   for(let i=0;i<layer.n;i+=18){
+    const actor=layer===faces&&i>=pilotBegin||layer===lines&&i>=pilotLines
+    batch.push([f,i,f[i+2]+f[i+8]+f[i+14]+(actor?90:0)])
+   }
    layer.n=0
   }
   batch.sort((a,b)=>a[2]-b[2])
@@ -1994,13 +2204,26 @@ function towerModel(t,s,time){
  }
  if(t.disable>0)diamond(joint(m,0,0,2.75,time*3),.43,.6,'violet')
 }
+function chrysalis(a,time){
+ const age=a.life-a.left,k=1-a.left/a.life
+ const size=clamp(age*4.7)
+ const m=scaled(at(a.x,a.y,.6+.1*sin(time*3),time*1.16),size)
+ diamond(joint(m,0,0,.14,time*2.4),.62,.89,'glow')
+ for(let i=0;i<5;i++){
+  const ph=joint(m,0,0,0,TAU*i/5)
+  const f=joint(ph,0,.37+.18*k,.081,0,-.26+.96*k)
+  disc(f,.555,.374,1.28,i%2?'violet':'grape',5,.55)
+  diamond(joint(f,0,.031,.655),.23,.39,'lilac')
+ }
+ arcModel(joint(m,0,0,.22,0,.47),1.034,.058,'white',15,1,-time*2)
+}
 function blossom(u,time){
  const f=u.open,m=at(u.x,u.y,.36+.062*sin(time*4+u.slot),u.aim)
  disc(m,.42,.42,.37,'metal',7,.94,.6)
  for(let j=0;j<5;j++){
   const stem=joint(m,0,0,-.07,j*TAU/5+time*.32)
   const leaf=joint(stem,0,.19+f*.183,.133+f*.026,0,-.14-f*.99)
-  disc(leaf,.28,.245,.5,'white',5,.28,.83)
+  disc(leaf,.28,.245,.5,u.guest&&j%2?'lilac':'white',5,.28,.83)
  }
  disc(joint(m,0,0,.207),.318,.318,.164,u.flash>0?'light':f>.5?'glow':'white',7,.61,.63)
 }
@@ -2390,6 +2613,12 @@ function signals(s,calm){
   for(const p of s.queue){
     const remaining=p.at-s.t
     if(remaining>3)break
+    if(p.k==='husk'){
+      ctx.setLineDash([3,5])
+      groundRing(p.x,p.y,1.05,'#fff9','#76479722')
+      ctx.setLineDash([])
+      continue
+    }
     const lane=Math.sign(p.x)
     if(marked.has(lane))continue
     marked.add(lane)
@@ -2419,6 +2648,36 @@ function signals(s,calm){
     }
     ctx.restore()
   }
+}
+function huskLabel(a){
+  const [x,y]=project(a.x,a.y,.83)
+  const dy=Math.max(25,S*1.2)
+  return [x,y,y-dy-10,clamp(x,39,W-39)]
+}
+function huskAt(s,x,y){
+  for(const a of s.husks){
+    const [u,v,line,labelX]=huskLabel(a)
+    if(Math.hypot(u-x,v-y)<Math.max(23,S*.94)||Math.abs(line-y)<17&&Math.abs(x-labelX)<41)return a
+  }
+  return null
+}
+function markHusk(s,a,opt){
+  const [x,y,line,labelX]=huskLabel(a)
+  const t=a.left/a.life,signal=dist({x:s.hero.tx,y:s.hero.ty},a)<1.36&&s.hero.manual
+  const label=signal?'前往中':opt.tips?'点茧收养':'眠茧'
+  ctx.save()
+  ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
+  const w=ctx.measureText(label).width+18
+  ctx.fillStyle=signal?'#102db4':'#4c2869'
+  ctx.fillRect(labelX-w*.5,line-12,w,24)
+  ctx.fillStyle='white'
+  ctx.textAlign='center'
+  ctx.fillText(label,labelX,line+4)
+  ctx.fillStyle='#b4b1c7';ctx.fillRect(labelX-w*.5,line+12,w,3)
+  ctx.fillStyle='#d5fa6c';ctx.fillRect(labelX-w*.5,line+12,w*t,3)
+  ctx.lineWidth=1.55;ctx.strokeStyle='#fff'
+  ctx.beginPath();ctx.arc(x,y,clamp(S*.95,21,59),-TAU/4,-TAU/4+t*TAU);ctx.stroke()
+  ctx.restore()
 }
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
@@ -2452,6 +2711,7 @@ function worldMarks(s,opt) {
         ctx.globalAlpha=1
       }
     }
+    for(const a of s.husks)markHusk(s,a,opt)
     if(opt.aim)drawAim(s,opt.aim)
     if(s.hero.manual){
       const h=s.hero
@@ -2500,9 +2760,11 @@ function drawWorld(s,time,opt={}){
   for(const z of s.zones)arcModel(at(z.x,z.y,.05),z.r,.084,'glass',19,1,time*.74)
   for(const u of s.units)blossom(u,time)
   for(const e of s.enemies)foeModel(e,time,s.phase==='fight')
-  pilot(s,time,false,.81,opt.decor)
+  for(const a of s.husks)chrysalis(a,time)
   projectiles(s,time,opt.calm)
-  flush()
+  const pilotBegin=faces.n,pilotLines=lines.n
+  pilot(s,time,false,.81,opt.decor)
+  flush(pilotBegin,pilotLines)
   ctx.save()
   worldMarks(s,opt)
   ctx.restore()
@@ -2552,7 +2814,7 @@ function synth(context) {
   const tunes={
     buy:[67,74],go:[50,57,62],win:[69,74,78],night:[62,69,73,78],
     won:[50,57,62,66,69,74,81],lost:[61,57,52,49],charge:[76,81],gift:[69,73,78,85],
-    open:[74,81],catch:[86],guide:[71]
+    husk:[62,70,81],open:[74,81],catch:[86],guide:[71]
   }
   function play(key,at=context.currentTime){
     const gap=({hit:.083,break:.178,tap:.079,catch:.18,guide:.11,alarm:.74,saw:.18,bell:.3})[key]||.042
@@ -2768,7 +3030,7 @@ let game=slot.game || newRun()
 let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
-  screen:'title', modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
+  screen:'title', tape:null, view:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
   paused:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
@@ -2807,6 +3069,8 @@ function syncEffects(){
 function titleView(){
   resetClock()
   ui.screen='title'
+  toast('')
+  ui.tape=null
   ui.paused=false
   clearSheet()
   clearDrawer()
@@ -2857,6 +3121,7 @@ function buildSetup(){
   }
 }
 function modal(key,title,body,opts={}){
+  toast('')
   heldKeys.clear()
   clearGestures()
   if(!ui.modal)ui.previousFocus=document.activeElement
@@ -2884,6 +3149,8 @@ function back(){
   if(parent==='menu')return openMenu()
   if(parent==='settings')return showSettings()
   if(parent==='result')return resultView()
+  if(parent==='gift')return giftView()
+  if(parent==='forecast')return forecast()
   if(parent==='archive')return archive()
   clearSheet()
   if(ui.screen==='field')hud()
@@ -2933,6 +3200,7 @@ function manual(){
     item('布防','点空地建塔，点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','点地面或按方向键移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
+    item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
@@ -2946,8 +3214,8 @@ function archive(){
   if(ui.tab==='enemies'){
     html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种敌人后，开放花群阵容。')
     html+='<div class="inventory">'+Object.entries(foe).map(([k,e])=>
-      b.seen.includes(k)?'<div class="item">'+icon(e.boss?'badge':e.air?'swarm':e.heavy?'forge':'arc')+
-       '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':'撞击伤害 '+e.hit)+'</p></div></div>':
+      b.seen.includes(k)?'<div class="item">'+icon(e.boss?'badge':e.special?'pod':e.air?'swarm':e.heavy?'forge':'arc')+
+       '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':e.special?'可收养':'撞击伤害 '+e.hit)+'</p></div></div>':
        '<div class="item lock">'+icon('lock')+'<h4>'+(e.boss?'未知审判者':'未遇见')+'</h4></div>').join('')+'</div>'
   }else if(ui.tab==='towers'){
     html+='<div class="inventory">'+Object.entries(types).map(([k,t])=>
@@ -3128,7 +3396,9 @@ function hud(){
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  $('tip').textContent=tip
+  if(plan&&s.report?.rows&&tip&&ui.moving==null){
+    $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
+  }else $('tip').textContent=tip
   if(plan){
     const marks=r.short?'':'<div class="lineup">'+Array.from({length:r.perDay},(_,i)=>'<i class="'+(i+1<r.beat?'done':i+1===r.beat?'current':'')+'"></i>').join('')+'</div>'
     const sign=(s.overrun?' · 引敌':'')+(s.scouted?' · 已侦察':'')
@@ -3155,16 +3425,17 @@ function progress(){
   if(settings().warnings&&p&&(s.scouted||time<=3)){
     next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
-  $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):'余敌 '+s.enemies.length)+next
+  $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
 function forecast(){
   const s=game,r=s.info,shop=layout(s),plan=s.phase==='plan'
   const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
-  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k)))]
+  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k),s.husks.length?['husk']:[]))]
   const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
   const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=sub(trialClue(s))
+  if(s.packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
     if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
@@ -3175,8 +3446,8 @@ function forecast(){
   if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
     const m=s.report
-    body+=heading('上一波')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
-      (m.star?types[m.star].name+'造成的伤害最高。':'')+(m.well?'回收井产出 '+m.well+' 个零件。':''))
+    body+=heading('上一波')+reportLink('上波战报')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
+      (m.tamed?'收养 '+m.tamed+' 名花瓣兵。':'')+(m.star?types[m.star].name+'造成的伤害最高。':'')+(m.well?'回收井产出 '+m.well+' 个零件。':''))
   }
   modal('forecast',cnDay(r.day)+' · '+r.name,body+btn('back','返回战场','solid fill bottom'))
 }
@@ -3201,7 +3472,7 @@ function giftView(){
       const a=gifts[k]
       return btn('gift',icon(a.k)+'<strong>'+a.name+'</strong><small>'+a.desc+'</small><b>选择　→</b>','gift',k)
     }).join('')+'</div>'+sub('下一日　·　'+days[r.day-1]+'。'+trialClue(s))
-  modal('gift','选择改装',html,{lock:true,wide:true,kicker:cnDay(r.day-1)+' 守住了　 /　'+s.hp+' 点耐久'})
+  modal('gift','选择改装',html+reportLink(),{lock:true,wide:true,kicker:cnDay(r.day-1)+' 守住了　 /　'+s.hp+' 点耐久'})
 }
 function resultView(){
   const s=game,win=s.phase==='won',r=s.info
@@ -3213,8 +3484,8 @@ function resultView(){
   const html='<p class="lead">'+lead+'</p>'+
     '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
     '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(s.record.seconds)+'</strong></span></div>'+
-    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
-    sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
+    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
+    reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
     '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
     btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
   modal('result',headline,html,{lock:true,kicker:cnDay(r.day)+' · '+r.name+'　 /　'+formations[s.origin].title})
@@ -3258,11 +3529,11 @@ function clearDrawer(){
 function locate(){
   if(!ui.selected)return
   const el=$('drawer'),t=ui.selected.i!=null?game.towers[ui.selected.i]:ui.selected
-  const [x,y]=project(t.x,t.y,.56),w=el.offsetWidth,h=el.offsetHeight
+  const [x,y]=project(t.x,t.y,t.k?.56:0),w=el.offsetWidth,h=el.offsetHeight
   const left=x<W/2?x+S*1.36+15:x-w-S*1.36-15
-  const vert=W<650&&H>530
+  const vert=W<650&&H>W
   el.style.left=clamp(vert?(W-w)/2:left,9,W-w-15)+'px'
-  el.style.top=clamp(vert?(y>H*.5?56:H-h-15):y-h*.46,9,H-h-15)+'px'
+  el.style.top=clamp(vert?(y>H*.5?Math.max(9,Math.min(54,y-h-25)):H-h-15):y-h*.46,9,H-h-15)+'px'
 }
 function showDrawer(selection){
   clearDrawer()
@@ -3316,6 +3587,7 @@ function start(){
     }
     checkpoint()
     begin(game)
+    ui.tape=openTape(game)
     game.sounds.length=0
     playSound('go')
     ui.undo=[];ui.paused=false
@@ -3326,6 +3598,7 @@ function start(){
 }
 function enterField(s){
   game=s
+  ui.tape=null
   ui.screen='field'
   $('intro').hidden=true
   $('field').hidden=false
@@ -3416,6 +3689,149 @@ Object.assign(actions,{
   dismiss(){clearDrawer();hud()}
 })
 
+// review.js
+'use strict'
+
+function canReview(){
+  return !!ui.tape&&game.phase!=='fight'&&game.report?.frames===ui.tape.frames&&ui.tape.frames>1
+}
+function reportLink(label='本波战报'){
+  return game.report?.rows?btn('report',label+'　›','reportLink'):''
+}
+function showReport(parent=''){
+  const m=game.report
+  if(!m?.rows)return
+  const r=runInfo(game.mode,m.index)
+  const loss=game.phase==='lost'
+  const rows=m.rows.slice().sort((a,b)=>b.damage-a.damage||b.blocks-a.blocks)
+  const peak=Math.max(1,...rows.map(t=>t.damage))
+  const barrier=rows.reduce((a,t)=>a+t.blocks,0)
+  let body='<div class="results"><span>击破<strong>'+m.killed+'</strong></span><span>拦截<strong>'+barrier+'</strong></span>'+
+    '<span>损失耐久<strong>'+m.lostHp+'</strong></span><span>战斗时间<strong>'+asClock(m.frames*dt)+'</strong></span></div>'
+  if(canReview()){
+    body+='<div class="actions">'+btn('watch',icon('go')+'回放本波','solid','start')+
+      (m.impacts.length?btn('watch','看首次漏敌','line','leak'):'')+'</div>'
+  }
+  if(m.impacts.length){
+    const at=m.impacts[0]
+    body+=heading((loss?'防线失守':'敌人突破')+'　·　'+m.impacts.length+' 次')+
+      sub('首次在 '+asClock(at.frame*dt)+'，来自'+laneName[at.lane]+'的'+foe[at.k].name+'撞击浮核。')+
+      '<div class="events breaches">'+m.impacts.map(a=>'<div class="row"><time>'+asClock(a.frame*dt)+'</time><strong>'+
+        laneName[a.lane]+'</strong><span>'+foe[a.k].name+'</span><b>−'+a.damage+'</b></div>').join('')+'</div>'
+  }
+  body+=heading('各塔表现')+'<div class="contributions">'
+  for(const t of rows){
+    const tier=t.path?types[t.k].branches[t.path-1][0]:levelName[t.l-1]
+    const stat=t.k==='wall'?'拦截 '+t.blocks+' 次':t.k==='well'?'井中 '+t.yield+' 零件':'击破 '+t.kills
+    body+='<div class="entry">'+icon(t.k)+'<div class="stretch"><h4>'+types[t.k].name+' '+tier+'</h4>'+
+      '<small>'+sideName(t.x)+'　·　'+stat+'</small></div>'+
+      '<div class="amount"><strong>'+t.damage+'</strong> 伤害<i><em style="width:'+t.damage*100/peak+'%"></em></i></div></div>'
+  }
+  const support=m.killed-rows.reduce((n,t)=>n+t.kills,0)
+  body+='</div>'+sub('接锯 '+m.catches+' 枚，收养 '+(m.tamed||0)+' 名花瓣兵。'+(support>0?'角色与浮核等额外击破 '+support+' 个。':''))
+  if(m.parts){
+    const basic=moneyFor(game.mode,m.index)
+    const interest=Math.max(0,m.parts-basic-m.well-m.bounty)
+    body+=heading('获得 '+m.parts+' 零件')+
+      sub('守住本波 +'+basic+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
+  }
+  if(canReview())body+=sub('仅保留最近一波回放。刷新或返回标题后仍可查看战报。')
+  modal('report',loss?'失守战报':r.name+' · 战报',body+btn('back','返回','solid fill bottom'),
+    {parent,kicker:cnDay(r.day)+(r.short?'　/　速战':'　第 '+r.beat+' 波')})
+}
+function updateReview(){
+  const v=ui.view
+  if(!v)return
+  $('seek').value=v.frame
+  $('moment').textContent=asClock(v.frame*dt)+' / '+asClock(v.tape.frames*dt)
+  $('reviewPlay').innerHTML=icon(v.paused?'go':'pause')
+  $('reviewPlay').setAttribute('aria-label',v.paused?'播放':'暂停')
+  $('reviewSpeed').textContent=rates[v.speed]+'×'
+  const leak=v.s.impacts.at(-1)
+  const past=leak&&v.frame-leak.frame<=100
+  $('reviewHp').textContent='浮核 '+v.s.hp+(past?'　'+laneName[leak.lane]+' · '+foe[leak.k].name+' −'+leak.damage:'')
+}
+function beginReview(where){
+  if(!canReview())return
+  const parent=ui.parent
+  clearSheet()
+  clearGestures()
+  $('field').hidden=true
+  $('viewer').hidden=false
+  ui.screen='review'
+  const v=ui.view=Object.assign(openReplay(ui.tape),{
+    parent,speed:0,paused:false,back:{...view},lastUpdate:-100,limit:ui.tape.frames-(game.phase==='lost'?0:1)
+  })
+  $('seek').max=v.limit
+  $('viewerTitle').textContent=cnDay(v.s.info.day)+'　·　回放'
+  if(where==='leak'&&game.report.impacts.length)seekReplay(v,Math.max(0,game.report.impacts[0].frame-155))
+  fit()
+  resetClock()
+  updateReview()
+}
+function stopReview(){
+  if(ui.screen!=='review')return
+  const v=ui.view
+  ui.view=null
+  clearGestures()
+  ui.screen='field'
+  Object.assign(view,v.back)
+  camera()
+  $('field').hidden=false
+  $('viewer').hidden=true
+  resetClock()
+  hud()
+  showReport(v.parent)
+}
+function reviewFrame(ms,sec){
+  const v=ui.view
+  if(!v.paused&&!document.hidden){
+    clockDebt+=sec*rates[v.speed]
+    const n=Math.floor(clockDebt/dt)
+    if(n){
+      clockDebt-=n*dt
+      seekReplay(v,Math.min(v.frame+n,v.limit))
+      if(v.frame===v.limit){v.paused=true;updateReview()}
+    }
+  }
+  if(ms-v.lastUpdate>92){
+    v.lastUpdate=ms
+    if(!v.paused)updateReview()
+  }
+  soundtrack(v.s)
+  if(!document.hidden&&ms-lastDraw>=(v.paused?65:settings().low?32:13)){
+    lastDraw=ms
+    drawWorld(v.s,v.s.t,{decor:settings().decor,warnings:settings().warnings,calm:settings().calm,tips:false})
+  }
+}
+function scrub(frame){
+  const v=ui.view
+  if(!v)return
+  v.paused=true
+  seekReplay(v,clamp(frame,0,v.limit))
+  resetClock()
+  updateReview()
+}
+$('seek').oninput=e=>scrub(+e.currentTarget.value)
+Object.assign(actions,{
+  report(){showReport(ui.modal)},
+  watch:beginReview,
+  endReview:stopReview,
+  reviewPlay(){
+    const v=ui.view
+    if(!v)return
+    if(v.frame>=v.limit)seekReplay(v,0)
+    v.paused=!v.paused
+    resetClock()
+    updateReview()
+  },
+  reviewSpeed(){
+    if(!ui.view)return
+    ui.view.speed=(ui.view.speed+1)%rates.length
+    updateReview()
+  }
+})
+
 // input.js
 'use strict'
 
@@ -3442,11 +3858,13 @@ function tapGround(x,y){
   if(ui.modal||ui.screen!=='field')return
   const [a,b]=unproject(x,y)
   if(game.phase==='fight'){
+    const pod=huskAt(game,x,y)
+    if(pod&&guide(game,pod.x,pod.y)){hud();return}
     const i=targetAt(x,y,true)
     if(i!=null){
       const t=game.towers[i]
       if(ui.paused)return toast('继续战斗后即可发射',1000)
-      if(!release(game,i))toast(t.k==='wall'?'墙杆正在拼合':'没有可用的碎片',900)
+      if(!commandRelease(game,ui.tape,i))toast(t.k==='wall'?'墙杆正在拼合':'没有可用的碎片',900)
       hud()
     }else if(guide(game,a,b))hud()
     else toast('点阵地内的空地移动角色',1000)
@@ -3476,7 +3894,7 @@ function zoom(x,y,k){
   camera();locate()
 }
 const fingers=new Map()
-let drag=null,pinch=0
+let drag=null,pinch=0,canvasUp=null
 function cancelAim(){
   if(!ui.aim)return
   ui.aim=null
@@ -3499,22 +3917,23 @@ function aimAt(i,x,y){
   if(entered)hud()
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(ui.screen!=='field'||ui.modal||e.button!==0)return
+  if(!['field','review'].includes(ui.screen)||ui.modal||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){
-    const i=game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
+    const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
     drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
   }else{cancelAim();drag=null;pinch=0}
 })
 canvas.addEventListener('pointermove',e=>{
-  if(ui.screen!=='field'||ui.modal)return
+  if(!['field','review'].includes(ui.screen)||ui.modal)return
   const x=e.clientX,y=e.clientY
   if(!fingers.size){
+    if(ui.screen==='review'){canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
     ui.cursor=i==null||ui.moving!=null?unproject(x,y):null
-    canvas.style.cursor=i!=null?'pointer':game.phase==='plan'?'crosshair':'grab'
+    canvas.style.cursor=i!=null||huskAt(game,x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
     return
   }
   if(!fingers.has(e.pointerId))return
@@ -3539,11 +3958,12 @@ canvas.addEventListener('pointermove',e=>{
 function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
+  if(e.type==='pointerup')canvasUp={x:e.clientX,y:e.clientY,at:e.timeStamp}
   if(ui.aim){
     const i=ui.aim.i
     if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
       const [x,y]=unproject(e.clientX,e.clientY)
-      if(!release(game,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
+      if(!commandRelease(game,ui.tape,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
     }
     cancelAim()
   }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
@@ -3552,7 +3972,7 @@ function finishPointer(e){
 canvas.onpointercancel=canvas.onpointerup=finishPointer
 canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
-  if(ui.screen!=='field'||ui.modal)return
+  if(!['field','review'].includes(ui.screen)||ui.modal)return
   e.preventDefault()
   if(ui.aim)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
@@ -3585,8 +4005,15 @@ function trapFocus(e){
     e.preventDefault();list[0].focus()
   }
 }
-document.addEventListener('pointerdown',wakeAudio,{capture:true})
+document.addEventListener('pointerdown',()=>{canvasUp=null;wakeAudio()},{capture:true})
 document.addEventListener('click',e=>{
+  // Touch browsers can retarget the compatibility click to a newly opened drawer.
+  // A new physical press clears the guard immediately, even for fast repeated taps.
+  if(canvasUp&&e.detail&&e.timeStamp-canvasUp.at<800&&Math.hypot(canvasUp.x-e.clientX,canvasUp.y-e.clientY)<16){
+    canvasUp=null
+    e.preventDefault()
+    return
+  }
   const el=e.target.closest('button[data-act]')
   if(el&&!el.disabled){
     const a=el.dataset.act
@@ -3612,6 +4039,18 @@ window.addEventListener('keydown',e=>{
   if(ui.modal){
     if(e.key==='Tab')trapFocus(e)
     if(e.key==='Escape'&&!e.repeat)back()
+    return
+  }
+  if(ui.screen==='review'){
+    if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+      e.preventDefault()
+      scrub(ui.view.frame+120*(e.code==='ArrowRight'?1:-1))
+    }
+    if(e.repeat)return
+    if(e.code==='Escape')stopReview()
+    if(e.code==='Space'){e.preventDefault();actions.reviewPlay()}
+    if(e.code==='KeyF')fit()
+    if(e.code==='KeyX')actions.reviewSpeed()
     return
   }
   if(ui.aim){
@@ -3653,6 +4092,7 @@ window.addEventListener('resize',()=>{
 document.addEventListener('visibilitychange',()=>{
   clearGestures()
   resetClock()
+  if(document.hidden&&ui.view){ui.view.paused=true;updateReview()}
   if(document.hidden&&ui.screen==='field'&&game.phase==='fight'){
     ui.paused=true;hud()
   }
@@ -3680,6 +4120,11 @@ function frame(ms){
   const now=lastFrame==null?ms:lastFrame
   const sec=Math.max(0,Math.min(.18,(ms-now)*.001))
   lastFrame=ms
+  if(ui.screen==='review'){
+    reviewFrame(ms,sec)
+    requestAnimationFrame(frame)
+    return
+  }
   const live=ui.screen==='field',s=live?game:cover
   const prefs=settings()
   const active=live&&s.phase==='fight'&&!frozen()
@@ -3688,7 +4133,7 @@ function frame(ms){
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
-      tick(s)
+      captureStep(s,ui.tape)
       clockDebt-=dt
     }
     animTime=s.t
@@ -3704,10 +4149,10 @@ function frame(ms){
   }else if(!frozen()&&!prefs.calm)animTime+=sec
   soundtrack(s)
   if(s.sounds.length)s.sounds.length=0
-  const rate=active?(prefs.low?30:60):frozen()?15:30
+  const rate=active?(prefs.low?30:72):frozen()?12:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
   }
   requestAnimationFrame(frame)
 }

@@ -2,8 +2,8 @@
 // Standalone, deterministic local build. Nothing to fetch, install or run on the player's machine.
 const fs=require('node:fs'),path=require('node:path')
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file),'utf8').replace(/\r\n/g,'\n').trimEnd()
-const scripts=['content','campaign','combat','records','geometry','models','pilot','world',
-  'sound','icons','storage','menu','hud','input','main']
+const scripts=['content','campaign','combat','records','replay','geometry','models','pilot','world',
+  'sound','icons','storage','menu','hud','review','input','main']
 const js=scripts.map(name=>'// '+name+'.js\n'+read(name+'.js')).join('\n\n')
 Function(js)
 if(/<\/script/i.test(js))throw Error('Unexpected script end tag')

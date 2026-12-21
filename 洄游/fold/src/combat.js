@@ -69,6 +69,14 @@ function addEnemy(s,k,x,y){
 }
 function spawnPack(s,p,rows){
   const {x,k,n}=p
+  if(k==='husk'){
+    trackType(s,k)
+    const life=s.info.day<4?4.1:3.6
+    s.husks.push({x,y:p.y,left:life,life})
+    soundEvent(s,'husk')
+    ring(s,p,1.12,'violet',.52)
+    return
+  }
   const key=String(x)
   const small=['bud','dart','wing'].includes(k)
   const cols=small?4:k==='split'||k==='ram'?2:1
@@ -85,10 +93,10 @@ function spawnPack(s,p,rows){
 }
 function prepare(s){
   Object.assign(s,{t:0,id:0,wait:0,pain:0,breaches:0,shield:has(s,'shell')?2:0,pulse:has(s,'tide'),
-    enemies:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
+    impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
     hero:{...home,tx:home.x,ty:home.y,manual:false,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
-    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches},leakMap:{left:0,right:0,mid:0}})
+    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}
   for(const p of s.packs) {
@@ -403,8 +411,37 @@ function fire(s,t){
     strikeBell(s,t)
   }
 }
+function wakeHusks(s){
+  const h=s.hero
+  for(let i=s.husks.length-1;i>=0;i--){
+    const a=s.husks[i]
+    if(h.manual&&dist(h,a)<1.36){
+      s.husks.splice(i,1)
+      const base={k:'pod',x:h.x,y:h.y,l:2,path:0,disable:0,stats:statsFor()}
+      s.units.push({base,guest:true,x:a.x,y:a.y,slot:s.record.tamed*2.4+.65,r:1.28,open:1,cd:0,
+        aim:0,flash:.32,rank:0,target:null})
+      s.record.tamed++
+      ring(s,a,1.4,'lime')
+      burst(s,a,'white',8)
+      note(s,a,'花瓣兵 +1')
+      soundEvent(s,'gift')
+    }else if((a.left-=dt)<=0){
+      s.husks.splice(i,1)
+      const n=4+Math.floor(s.info.day/2)
+      for(let j=0;j<n;j++){
+        const theta=TAU*j/n
+        const unit=addEnemy(s,'seed',a.x+.67*cos(theta),a.y+.67*sin(theta))
+        unit.entry=.19
+      }
+      ring(s,a,1.5,'violet')
+      burst(s,a,'grape',10)
+      soundEvent(s,'break')
+    }
+  }
+}
 function patrol(s,u){
   const t=u.base
+  if(u.guest){t.x=s.hero.x;t.y=s.hero.y}
   if(t.disable>0){u.open=Math.max(0,u.open-dt*3);return}
   const e=closest(s,u,4.75,'leak')||closest(s,t,7.45,'leak')
   u.flash-=dt;u.cd-=dt*(s.heat>0?1.3:1)
@@ -602,6 +639,7 @@ function reachCore(s,e) {
     ring(s,core,1.8,'white')
   }
   if(damage){
+    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:Math.min(damage,s.hp)})
     s.hp=Math.max(0,s.hp-damage)
     s.leakMap[e.lane]+=damage
     s.breaches++
@@ -663,8 +701,11 @@ function endWave(s,won){
   const star=s.towers.slice().sort((a,b)=>b.stats.damage-a.stats.damage)[0]
   const lane=Object.keys(s.leakMap).sort((a,b)=>s.leakMap[b]-s.leakMap[a])[0]
   s.report={
+    frames:Math.round(s.t/dt),impacts:s.impacts.slice(),
+    rows:s.towers.map(t=>({k:t.k,l:t.l,path:t.path,x:t.x,y:t.y,damage:Math.round(t.stats.damage),
+      kills:t.stats.kills,blocks:t.stats.blocks,yield:t.k==='well'?wellYield(t):0})),
     index:s.index,killed:s.record.kills-s.waveStart.kills,leaks:s.breaches,lostHp:Math.max(0,s.waveStart.hp-s.hp),
-    lane:s.breaches?lane:'',catches:s.record.catches-s.waveStart.catches,parts,well,bounty,
+    lane:s.breaches?lane:'',tamed:s.record.tamed-s.waveStart.tamed,catches:s.record.catches-s.waveStart.catches,parts,well,bounty,
     star:star?.stats.damage?star.k:'',blocks:s.towers.reduce((n,t)=>n+t.stats.blocks,0)
   }
   s.record.seconds+=s.t
@@ -706,6 +747,7 @@ function tick(s) {
     if(s.hp<=0){endWave(s,false);return}
   }
   moveHero(s)
+  if(s.husks.length)wakeHusks(s)
   for(const t of s.towers)fire(s,t)
   for(const u of s.units)patrol(s,u)
   // Process the original shots once. On-hit projectiles start on the next tick.
@@ -716,5 +758,5 @@ function tick(s) {
   if(s.roots.length)s.roots=s.roots.filter(t=>t.hp>0)
   if(s.zones.length)s.zones=s.zones.filter(z=>(z.left-=dt)>0)
   if(s.fx.length)s.fx=s.fx.filter(p=>(p.age+=dt)<p.life)
-  if(!s.enemies.length&&!s.queue.length&&(s.wait+=dt)>.91)endWave(s,true)
+  if(!s.enemies.length&&!s.queue.length&&!s.husks.length&&(s.wait+=dt)>.91)endWave(s,true)
 }

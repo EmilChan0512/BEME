@@ -30,7 +30,7 @@ function camera(){
  A=cos(theta);B=sin(theta)
  C=mix(.795,.695,clamp((ratio-.56)*1.45));V=Math.sqrt(1-C*C)
  const top=H<480?55:82,foot=H<480?43:72
- const spanX=(ratio<.68?10.14:10.8)*A+(ratio<.68?10.6:13.8)*B,spanY=(10.5*B+13.1*A)*C
+ const spanX=(ratio<.68?11.95:11.5)*A+(ratio<.68?11.85:14.2)*B,spanY=(10.5*B+13.1*A)*C
  scale0=Math.min((W-16)/spanX,(H-top-foot)/(spanY+.22))
  S=scale0*view.zoom
  cx=W*.5+view.x-S*B*5.88
@@ -54,7 +54,7 @@ function resize(){
  ctx.setTransform(D,0,0,D,0,0);camera()
 }
 const flat=gl?null:canvas.getContext('2d')
-let program,buffer,dim
+let program,buffer,dim,vertexColor
 if(gl){
  const shader=(type,source)=>{
   const o=gl.createShader(type);gl.shaderSource(o,source);gl.compileShader(o)
@@ -70,6 +70,7 @@ if(gl){
  dim=gl.getUniformLocation(program,'wh')
  for(const [attr,off] of [['p',0],['col',12]]){
   const a=gl.getAttribLocation(program,attr)
+  if(attr==='col')vertexColor=a
   gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,off)
  }
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
@@ -86,25 +87,43 @@ class Triangles{
   const f=this.data;let n=this.n
   f[n++]=p[0];f[n++]=p[1];f[n++]=p[2];f[n++]=c[0];f[n++]=c[1];f[n++]=c[2];this.n=n
  }
- draw(){
+ draw(pilotBegin=this.n){
   if(!this.n)return
   gl.bufferData(gl.ARRAY_BUFFER,this.data.subarray(0,this.n),gl.DYNAMIC_DRAW)
-  gl.drawArrays(gl.TRIANGLES,0,this.n/6);this.n=0
+  gl.drawArrays(gl.TRIANGLES,0,pilotBegin/6)
+  if(pilotBegin<this.n){
+   // Paint a pale silhouette only where the scene hides the pilot. Test against
+   // the scene depth without writing to it, then draw the visible facets normally.
+   const first=pilotBegin/6,count=(this.n-pilotBegin)/6
+   gl.depthMask(false)
+   gl.depthFunc(gl.GREATER)
+   gl.disableVertexAttribArray(vertexColor)
+   gl.vertexAttrib3f(vertexColor,.67,.76,1)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+   gl.enableVertexAttribArray(vertexColor)
+   gl.depthFunc(gl.LEQUAL)
+   gl.depthMask(true)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+  }
+  this.n=0
  }
 }
 const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
-function flush(){
+function flush(pilotBegin=faces.n,pilotLines=lines.n){
  if(gl){
   gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
   gl.clearColor(...ground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  shadows.draw();faces.draw();lines.draw()
+  shadows.draw();faces.draw(pilotBegin);lines.draw()
  }else{
   // Painter's fallback for browsers with hardware acceleration disabled.
   flat.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);flat.fillStyle='#afadae';flat.fillRect(0,0,W,H)
   const batch=[]
   for(const layer of [shadows,faces,lines]){
    const f=layer.data
-   for(let i=0;i<layer.n;i+=18)batch.push([f,i,f[i+2]+f[i+8]+f[i+14]])
+   for(let i=0;i<layer.n;i+=18){
+    const actor=layer===faces&&i>=pilotBegin||layer===lines&&i>=pilotLines
+    batch.push([f,i,f[i+2]+f[i+8]+f[i+14]+(actor?90:0)])
+   }
    layer.n=0
   }
   batch.sort((a,b)=>a[2]-b[2])

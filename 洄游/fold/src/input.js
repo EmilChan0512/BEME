@@ -23,11 +23,13 @@ function tapGround(x,y){
   if(ui.modal||ui.screen!=='field')return
   const [a,b]=unproject(x,y)
   if(game.phase==='fight'){
+    const pod=huskAt(game,x,y)
+    if(pod&&guide(game,pod.x,pod.y)){hud();return}
     const i=targetAt(x,y,true)
     if(i!=null){
       const t=game.towers[i]
       if(ui.paused)return toast('继续战斗后即可发射',1000)
-      if(!release(game,i))toast(t.k==='wall'?'墙杆正在拼合':'没有可用的碎片',900)
+      if(!commandRelease(game,ui.tape,i))toast(t.k==='wall'?'墙杆正在拼合':'没有可用的碎片',900)
       hud()
     }else if(guide(game,a,b))hud()
     else toast('点阵地内的空地移动角色',1000)
@@ -57,7 +59,7 @@ function zoom(x,y,k){
   camera();locate()
 }
 const fingers=new Map()
-let drag=null,pinch=0
+let drag=null,pinch=0,canvasUp=null
 function cancelAim(){
   if(!ui.aim)return
   ui.aim=null
@@ -80,22 +82,23 @@ function aimAt(i,x,y){
   if(entered)hud()
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(ui.screen!=='field'||ui.modal||e.button!==0)return
+  if(!['field','review'].includes(ui.screen)||ui.modal||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){
-    const i=game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
+    const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
     drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
   }else{cancelAim();drag=null;pinch=0}
 })
 canvas.addEventListener('pointermove',e=>{
-  if(ui.screen!=='field'||ui.modal)return
+  if(!['field','review'].includes(ui.screen)||ui.modal)return
   const x=e.clientX,y=e.clientY
   if(!fingers.size){
+    if(ui.screen==='review'){canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
     ui.cursor=i==null||ui.moving!=null?unproject(x,y):null
-    canvas.style.cursor=i!=null?'pointer':game.phase==='plan'?'crosshair':'grab'
+    canvas.style.cursor=i!=null||huskAt(game,x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
     return
   }
   if(!fingers.has(e.pointerId))return
@@ -120,11 +123,12 @@ canvas.addEventListener('pointermove',e=>{
 function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
+  if(e.type==='pointerup')canvasUp={x:e.clientX,y:e.clientY,at:e.timeStamp}
   if(ui.aim){
     const i=ui.aim.i
     if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
       const [x,y]=unproject(e.clientX,e.clientY)
-      if(!release(game,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
+      if(!commandRelease(game,ui.tape,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
     }
     cancelAim()
   }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
@@ -133,7 +137,7 @@ function finishPointer(e){
 canvas.onpointercancel=canvas.onpointerup=finishPointer
 canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
-  if(ui.screen!=='field'||ui.modal)return
+  if(!['field','review'].includes(ui.screen)||ui.modal)return
   e.preventDefault()
   if(ui.aim)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
@@ -166,8 +170,15 @@ function trapFocus(e){
     e.preventDefault();list[0].focus()
   }
 }
-document.addEventListener('pointerdown',wakeAudio,{capture:true})
+document.addEventListener('pointerdown',()=>{canvasUp=null;wakeAudio()},{capture:true})
 document.addEventListener('click',e=>{
+  // Touch browsers can retarget the compatibility click to a newly opened drawer.
+  // A new physical press clears the guard immediately, even for fast repeated taps.
+  if(canvasUp&&e.detail&&e.timeStamp-canvasUp.at<800&&Math.hypot(canvasUp.x-e.clientX,canvasUp.y-e.clientY)<16){
+    canvasUp=null
+    e.preventDefault()
+    return
+  }
   const el=e.target.closest('button[data-act]')
   if(el&&!el.disabled){
     const a=el.dataset.act
@@ -193,6 +204,18 @@ window.addEventListener('keydown',e=>{
   if(ui.modal){
     if(e.key==='Tab')trapFocus(e)
     if(e.key==='Escape'&&!e.repeat)back()
+    return
+  }
+  if(ui.screen==='review'){
+    if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+      e.preventDefault()
+      scrub(ui.view.frame+120*(e.code==='ArrowRight'?1:-1))
+    }
+    if(e.repeat)return
+    if(e.code==='Escape')stopReview()
+    if(e.code==='Space'){e.preventDefault();actions.reviewPlay()}
+    if(e.code==='KeyF')fit()
+    if(e.code==='KeyX')actions.reviewSpeed()
     return
   }
   if(ui.aim){
@@ -234,6 +257,7 @@ window.addEventListener('resize',()=>{
 document.addEventListener('visibilitychange',()=>{
   clearGestures()
   resetClock()
+  if(document.hidden&&ui.view){ui.view.paused=true;updateReview()}
   if(document.hidden&&ui.screen==='field'&&game.phase==='fight'){
     ui.paused=true;hud()
   }

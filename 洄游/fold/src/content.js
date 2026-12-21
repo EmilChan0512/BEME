@@ -106,6 +106,7 @@ const formations = {
 }
 const enemies = {
   bud:   {name:'芽群', hp:25, speed:1.42, hit:1, r:.32, bite:4, tip:'成群推进。让飞锯穿过整队。'},
+  husk:  {name:'眠茧',special:true,tip:'在阵地侧翼醒来。点茧让角色靠近，可收养一名跟随到本波结束的花瓣兵。放任孵化会冒出一群幼芽。'},
   seed:  {name:'幼芽', hp:13, speed:1.83, hit:1, r:.23, bite:3, tip:'从紫壳裂口钻出，跑得很快。'},
   drum:  {name:'滚筒', hp:257, speed:1.02, hit:3, r:.65, bite:18, heavy:true, tip:'沿直线碾压折墙。双弩优先瞄准它。'},
   split: {name:'裂壳', hp:65, speed:1.19, hit:2, r:.49, bite:8, tip:'破裂后生出两只幼芽，留意后排。'},
@@ -216,6 +217,16 @@ function schedule(seed, mode, index) {
     if(day>=5 && i>0 && (i%5===3 || (night && i===beats-1))) {
       const third = x===0?-flank:0
       regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
+    }
+  }
+  // Separate stream for side events. The player's actions never reroll the next wave.
+  if(day>1 && (short?[2,4,5,6,7].includes(day):[5,7,9,12,15,16,18,21,23,25,27].includes(chapter))){
+    const events=seeded(seed^Math.imul(59171,chapter+127))
+    const sign=events()<.5?-1:1
+    const n=day>=4&&!short?2:1
+    for(let i=0;i<n;i++){
+      const at=Math.round(seconds*((i+1)/(n+1)+.11*(events()-.5)))
+      wave.push({k:'husk',at,n:1,x:(i? -sign:sign)*(3.84+.35*events()),y:4.58+1.28*events()})
     }
   }
   return wave.sort((a,b)=>a.at-b.at)

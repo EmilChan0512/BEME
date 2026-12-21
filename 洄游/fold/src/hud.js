@@ -56,7 +56,9 @@ function hud(){
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  $('tip').textContent=tip
+  if(plan&&s.report?.rows&&tip&&ui.moving==null){
+    $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
+  }else $('tip').textContent=tip
   if(plan){
     const marks=r.short?'':'<div class="lineup">'+Array.from({length:r.perDay},(_,i)=>'<i class="'+(i+1<r.beat?'done':i+1===r.beat?'current':'')+'"></i>').join('')+'</div>'
     const sign=(s.overrun?' · 引敌':'')+(s.scouted?' · 已侦察':'')
@@ -83,16 +85,17 @@ function progress(){
   if(settings().warnings&&p&&(s.scouted||time<=3)){
     next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
-  $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):'余敌 '+s.enemies.length)+next
+  $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
 function forecast(){
   const s=game,r=s.info,shop=layout(s),plan=s.phase==='plan'
   const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
-  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k)))]
+  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k),s.husks.length?['husk']:[]))]
   const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
   const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=sub(trialClue(s))
+  if(s.packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
     if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
@@ -103,8 +106,8 @@ function forecast(){
   if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
     const m=s.report
-    body+=heading('上一波')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
-      (m.star?types[m.star].name+'造成的伤害最高。':'')+(m.well?'回收井产出 '+m.well+' 个零件。':''))
+    body+=heading('上一波')+reportLink('上波战报')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
+      (m.tamed?'收养 '+m.tamed+' 名花瓣兵。':'')+(m.star?types[m.star].name+'造成的伤害最高。':'')+(m.well?'回收井产出 '+m.well+' 个零件。':''))
   }
   modal('forecast',cnDay(r.day)+' · '+r.name,body+btn('back','返回战场','solid fill bottom'))
 }
@@ -129,7 +132,7 @@ function giftView(){
       const a=gifts[k]
       return btn('gift',icon(a.k)+'<strong>'+a.name+'</strong><small>'+a.desc+'</small><b>选择　→</b>','gift',k)
     }).join('')+'</div>'+sub('下一日　·　'+days[r.day-1]+'。'+trialClue(s))
-  modal('gift','选择改装',html,{lock:true,wide:true,kicker:cnDay(r.day-1)+' 守住了　 /　'+s.hp+' 点耐久'})
+  modal('gift','选择改装',html+reportLink(),{lock:true,wide:true,kicker:cnDay(r.day-1)+' 守住了　 /　'+s.hp+' 点耐久'})
 }
 function resultView(){
   const s=game,win=s.phase==='won',r=s.info
@@ -141,8 +144,8 @@ function resultView(){
   const html='<p class="lead">'+lead+'</p>'+
     '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
     '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(s.record.seconds)+'</strong></span></div>'+
-    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
-    sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
+    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
+    reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
     '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
     btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
   modal('result',headline,html,{lock:true,kicker:cnDay(r.day)+' · '+r.name+'　 /　'+formations[s.origin].title})
@@ -186,11 +189,11 @@ function clearDrawer(){
 function locate(){
   if(!ui.selected)return
   const el=$('drawer'),t=ui.selected.i!=null?game.towers[ui.selected.i]:ui.selected
-  const [x,y]=project(t.x,t.y,.56),w=el.offsetWidth,h=el.offsetHeight
+  const [x,y]=project(t.x,t.y,t.k?.56:0),w=el.offsetWidth,h=el.offsetHeight
   const left=x<W/2?x+S*1.36+15:x-w-S*1.36-15
-  const vert=W<650&&H>530
+  const vert=W<650&&H>W
   el.style.left=clamp(vert?(W-w)/2:left,9,W-w-15)+'px'
-  el.style.top=clamp(vert?(y>H*.5?56:H-h-15):y-h*.46,9,H-h-15)+'px'
+  el.style.top=clamp(vert?(y>H*.5?Math.max(9,Math.min(54,y-h-25)):H-h-15):y-h*.46,9,H-h-15)+'px'
 }
 function showDrawer(selection){
   clearDrawer()
@@ -244,6 +247,7 @@ function start(){
     }
     checkpoint()
     begin(game)
+    ui.tape=openTape(game)
     game.sounds.length=0
     playSound('go')
     ui.undo=[];ui.paused=false
@@ -254,6 +258,7 @@ function start(){
 }
 function enterField(s){
   game=s
+  ui.tape=null
   ui.screen='field'
   $('intro').hidden=true
   $('field').hidden=false
