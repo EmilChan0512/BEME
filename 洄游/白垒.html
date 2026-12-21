@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>洄游 · 白垒</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#303030;--blue:#506f85;--blueDeep:#344f64;--muted:#656768;--rule:#d1d4d6}
+body{margin:0;overflow:hidden;user-select:none;overscroll-behavior:none;background:white;color:var(--ink);font:15px/1.45 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;appearance:none;background:white;border:1px solid transparent;border-radius:2px;min-height:38px;min-width:36px;padding:3px 8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.43}
+button:enabled:hover,.choice[aria-pressed=true]{color:var(--blueDeep);background:#edf3f6}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+.main{background:var(--blue);color:white;border-color:var(--blue);font-weight:600;padding:4px 17px}
+.main:enabled:hover{background:var(--blueDeep);color:white}
+.plain{border-color:var(--ink)}
+.icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#hud{position:fixed;top:max(13px,env(safe-area-inset-top));left:3vw;right:3vw;z-index:3;display:flex;align-items:center;justify-content:space-between}
+#stock,#tools,.line,.actions,.cost,.name{display:flex;align-items:center}
+#stock{gap:clamp(15px,2vw,34px);font-weight:600;font-size:16px}
+#stock small{font-weight:400;color:var(--muted);font-size:13px}
+#stock strong{white-space:nowrap}
+#stock .icon{width:22px;height:22px}
+#hp{font-weight:600;padding:1px 2px;color:var(--blueDeep)}
+#funds{gap:6px;color:#684f21;white-space:nowrap}
+#tools{gap:4px}
+#speed{font-weight:600}
+#start{margin-left:10px;min-width:98px}
+#intro{position:fixed;top:max(64px,calc(env(safe-area-inset-top) + 50px));width:100%;text-align:center;pointer-events:none;z-index:2}
+#tip{display:inline;font-size:15px;font-weight:550;letter-spacing:.02em;background:#fff}
+#tip2{font-size:13px;color:var(--muted);margin-top:4px;white-space:pre-line}
+#stage{position:absolute;inset:106px 0 25px;overflow:hidden;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%;cursor:grab}
+#sites,#gates{position:absolute;inset:0;pointer-events:none}
+.site,.gate{position:absolute;transform:translate(-50%,-50%);padding:0;pointer-events:auto}
+.site{background:none;min-height:0;min-width:0;border:0;touch-action:none}
+.site:enabled:hover{background:transparent}
+.gate{background:transparent;gap:4px;font-size:14px;align-items:center;padding:4px 6px;min-height:33px}
+.gate[aria-pressed=true]{color:var(--blueDeep);font-weight:600}
+.gate .icon{width:15px;height:16px}
+.gate span{border-bottom:1px solid currentColor}
+.gate small{font-size:12px;color:#595b5e;font-weight:400}
+#foot{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:13px;color:#606265;pointer-events:none}
+#home{position:fixed;left:15px;bottom:10px;z-index:2}
+#panel{position:fixed;top:95px;bottom:10px;right:18px;width:310px;overflow:auto;padding:10px 14px 16px;border-left:1px solid var(--rule);background:white;z-index:4}
+body.edit #stage,body.edit #intro,body.edit #foot{right:328px;width:auto}
+body.edit #intro{left:0}
+.line{justify-content:space-between;gap:8px}
+.line h2{font-size:17px;margin:0;letter-spacing:.045em}
+#blueprints{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0 13px}
+.choice{padding:3px 5px 4px 1px;gap:4px;min-height:60px;justify-content:flex-start;font-size:14px;text-align:left}
+.choice canvas{width:54px;height:56px}
+.choice[aria-pressed=true]{border-color:var(--blue)}
+.choice b{display:block;font-weight:550}
+.cost{font-size:13px;color:#6c5122;gap:4px}
+.cost::before{content:"";display:inline-block;width:9px;height:9px;background:#edce8d;border:1px solid #75603a;border-radius:50%}
+.choice.short .cost{color:#826a55;text-decoration:line-through}
+#spec{padding:11px 0;border-top:1px solid var(--rule)}
+#name{font-size:16px}
+#desc,#facts,#reason{margin:6px 0 0;font-size:13px;color:#575a5d}
+#facts{color:var(--blueDeep);white-space:pre-line;font-weight:600}
+#reason{color:#775220}
+.actions{gap:10px}
+.actions button{flex:1}
+dialog{width:min(412px,94vw);padding:21px 23px;background:white;color:inherit;border:1px solid var(--ink);border-radius:2px;max-height:92vh}
+dialog::backdrop{background:rgba(50,59,66,.17)}
+dialog h2{margin:0 0 12px;font-size:20px}
+dialog p{margin:9px 0;font-size:14px;line-height:1.65}
+dialog .actions{margin-top:17px}
+@media(max-width:960px),(max-height:570px){
+  #hud{left:2%;right:2%;top:max(5px,env(safe-area-inset-top))}
+  #stock{gap:12px;font-size:15px}
+  #tools{gap:0}#tools button{padding:2px 6px}
+  #start{margin-left:6px;min-width:70px}
+  #intro{top:calc(max(5px,env(safe-area-inset-top)) + 44px)}
+  #tip{font-size:14px}#tip2{font-size:12px;margin-top:2px}
+  #stage{top:94px;bottom:21px}
+  .gate{font-size:13px;gap:3px;min-height:30px;padding:1px 2px}
+  #panel{width:269px;right:6px;top:54px;bottom:0;padding:2px 9px 8px}
+  body.edit #stage,body.edit #intro,body.edit #foot{right:275px}
+  .choice{gap:2px;font-size:13px;min-height:51px}
+  .choice canvas{width:45px;height:47px}
+  #foot{bottom:4px;font-size:12px}
+}
+@media(max-width:690px) and (orientation:portrait),(max-width:540px){
+  #stock{gap:7px;font-size:14px}
+  #stock strong{font-size:14px}
+  #stock small{font-size:11px}
+  #stock .icon{width:17px;height:17px}
+  #tools button{min-width:29px;padding:2px 4px}
+  #tools .icon{width:16px}
+  #tools #start{min-width:55px;font-size:14px;min-height:34px;margin-left:3px}
+  #tools #start .icon{display:none}
+  #funds,#hp{gap:3px}
+  #intro{padding:0 7px}
+  #stage{top:109px;bottom:44px}
+  #foot{bottom:max(14px,env(safe-area-inset-bottom))}
+  body.edit #stage{top:51px;right:0;bottom:var(--tray)}
+  body.edit #intro,body.edit #foot{display:none}
+  #panel{top:auto;bottom:0;left:0;right:0;width:100%;max-height:49dvh;padding:0 12px max(10px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--rule)}
+  #panel h2{font-size:15px}
+  #blueprints{grid-template-columns:repeat(4,1fr);gap:2px;margin:1px 0 5px}
+  .choice{padding:0;min-height:52px;gap:1px;justify-content:center;font-size:12px}
+  .choice canvas{width:35px;height:38px}
+  .cost{font-size:11px}
+  #spec{padding:6px 0}
+  #desc,#facts,#reason{margin-top:2px;font-size:12px}
+  #name{font-size:14px}
+  .gate{font-size:12px;min-height:34px}
+  .gate small{display:none}
+  #home{left:5px;bottom:0}
+}
+@media(max-width:400px){
+  #stock small{display:none}#stock{gap:4px}
+  #tools button{min-width:27px;padding:2px 3px}
+  #tip{font-size:13px}
+  .choice canvas{width:29px;height:33px}
+  #stock strong{font-size:13px}
+}
+@media(max-width:360px){
+  #tools #help{display:none}
+  #tools #start{min-width:47px}
+  #panel{padding-inline:5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #hud{top:0}#intro{top:37px}#tip{font-size:12px}
+  #tip2,#foot{display:none}
+  #stage{top:58px;bottom:2px}
+  #panel{top:39px;width:244px}
+  body.edit #stage,body.edit #intro{right:250px}
+  .gate{font-size:11px}.gate small{display:none}
+  .choice{min-height:40px;padding:0}
+  .choice canvas{width:37px;height:39px}
+  #blueprints{gap:1px;margin:0}
+}
+</style>
+</head>
+<body>
+<header id="hud">
+ <div id="stock">
+  <strong><span id="counter">第 1 波</span><small> / 15</small></strong>
+  <div class="line" id="funds" title="金币"><svg class="icon" viewBox="0 0 24 24" style="stroke:#6c5532;fill:#efd392"><circle cx="12" cy="12" r="9"/><path d="M12 7 16 12 12 17 8 12Z" style="fill:#fff6e1;stroke-width:1.2"/></svg><span id="cash"></span></div>
+  <button id="hp" title="城堡耐久与修复"><svg class="icon" viewBox="0 0 24 24"><path d="M3 4H7V8H10V4H14V8H17V4H21V15L12 21 3 15Z" fill="#dfebf1"/></svg><span id="health"></span></button>
+ </div>
+ <div id="tools">
+  <button id="undo" title="撤回布防 (Z)" aria-label="撤回"><svg class="icon" viewBox="0 0 24 24"><path d="M9 5 3 11 9 17M3 11H15A6 6 0 0 1 21 17V19"/></svg></button>
+  <button id="speed" title="倍速 (F)">1×</button>
+  <button id="restart" title="重开" aria-label="重开"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4V11H11M4 11A8 8 0 1 1 5 17"/></svg></button>
+  <button id="help" title="玩法" aria-label="玩法"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9A3 3 0 1 1 14 11L12 13V14M12 17V17.1"/></svg></button>
+  <button id="start" class="main">开战</button>
+ </div>
+</header>
+<div id="intro"><div id="tip" role="status"></div><div id="tip2"></div></div>
+<div id="stage">
+ <canvas id="field" aria-label="白垒战场，点加号建造，点击建筑升级，点击来敌方向调动守军，拖动平移"></canvas>
+ <div id="sites"></div>
+ <div id="gates"></div>
+</div>
+<div id="foot"></div>
+<button id="home" hidden>归位</button>
+<aside id="panel" hidden>
+ <div class="line"><h2 id="spot"></h2><button id="close" aria-label="关闭">✕</button></div>
+ <div id="blueprints"></div>
+ <div id="spec"><b id="name"></b><p id="desc"></p><p id="facts"></p><p id="reason"></p></div>
+ <div class="actions"><button class="main" id="buy"></button><button id="sell" class="plain"></button></div>
+</aside>
+<dialog id="dialog"><h2 id="title"></h2><div id="words"></div><div class="actions" id="options"></div></dialog>
+<script id="siege">
+// 从西、北、东三面围攻。每一路有内外两组地基，阵地以真实距离互相支援。
+const STEP=1/30,TAU=2*Math.PI,center={x:0,y:0}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const gates=['西口','北口','东口'],dirs=[[-Math.sqrt(.75),.5],[0,-1],[Math.sqrt(.75),.5]]
+function along(l,d,side=0){
+  const [x,y]=dirs[l]
+  return {x:x*d-y*side,y:y*d+x*side}
+}
+const pads=dirs.flatMap((_,lane)=>[0,1,2,3].map(j=>{
+  const d=j<2?144:283
+  return {...along(lane,d,j%2?76:-76),lane,d}
+}))
+const types={
+  bow:{name:'连弩塔',price:[4,5,8],range:[181,203,224],cd:[.55,.44,.32],power:[3,5,7],detail:'快射，优先瞄准最靠近城堡的敌人。'},
+  saw:{name:'回旋刃',price:[6,7,10],range:[184,209,240],cd:[2.65,2.2,1.85],power:[4,7,11],detail:'锯片离轨切入，飞出和返回都能切开敌群。'},
+  bomb:{name:'臼炮塔',price:[7,8,11],range:[233,256,285],cd:[2.55,2.2,1.84],power:[9,15,23],detail:'抛射炮弹轰击密集区域，能被小兵拦下的敌人更容易命中。'},
+  ice:{name:'霜棱塔',price:[5,6,9],range:[149,170,194],cd:[1.75,1.56,1.35],power:[1,2,4],detail:'脉冲减速范围内所有敌人。适合与臼炮协防。'},
+  ray:{name:'贯星塔',price:[8,9,12],range:[265,285,321],cd:[2.08,1.8,1.48],power:[13,21,32],detail:'追踪最强目标，射线穿透并无视护甲。'},
+  camp:{name:'兵营',price:[6,6,9],range:[120,129,136],power:[2,3,5],detail:'士兵出营拦截，阵亡后下一波补齐。'},
+  wall:{name:'折墙',price:[4,5,7],range:[96,105,120],power:[42,77,122],detail:'迎敌时横拦整路，受击反刺。下一波自动修好。'},
+  mill:{name:'铸币所',price:[6,8,12],range:[0,0,0],power:[2,4,7],detail:'每波守住后额外产金。全城限建一座。'}
+}
+const foes={
+  p:{name:'步卒',hp:9,speed:43,hit:2,loss:1},
+  t:{name:'突骑',hp:7,speed:86,hit:2,loss:2},
+  a:{name:'盾兵',hp:18,speed:34,hit:4,loss:3,armor:2},
+  r:{name:'攻城槌',hp:41,speed:29,hit:11,loss:5,armor:1},
+  b:{name:'重将',hp:108,speed:27,hit:9,loss:8,armor:2},
+  k:{name:'黑王',hp:540,speed:24,hit:16,loss:20,armor:3}
+}
+// 每一项是同一批的到达顺序，布防时显示的兵种和数量从此表直接生成。
+const waves=[
+ ['pppppp','','ppp'],
+ ['tttt','ppppppp',''],
+ ['ppppp','ttt','ppppppp'],
+ ['aaapp','pppppppp','tttttt'],
+ ['pppppttt','ppbpppp','aapp'],
+ ['ttttttt','aaaa','pppppppppp'],
+ ['papapap','ttttttttt','pprppaa'],
+ ['pprpppr','pppppppppppp','ttaattaa'],
+ ['taataata','ptppprptpp','aarppaar'],
+ ['ppabappp','ttttatttta','pppbpppaa'],
+ ['rrrrpp','aaatttaaatt','pppppppppppppp'],
+ ['ttttattttaa','pprprpparr','aaapppttttaa'],
+ ['paaaraaar','pprbpppraa','ttttaatttttaa'],
+ ['ppbppprpaa','ttaattaattra','aarrppaabpp'],
+ ['pptarapptara','pppaakppaarrpp','apprattapprat']
+]
+function plan(s){
+  const list=[]
+  waves[s.wave-1].forEach((seq,lane)=>{
+    let time=.35+.22*lane
+    for(let n=0;n<seq.length;n++){
+      const key=seq[n]
+      list.push({key,lane,at:time,n})
+      time+=key==='t'?.45:key==='p'?.58:key==='a'?.94:1.35
+    }
+  })
+  return list.sort((a,b)=>a.at-b.at)
+}
+function town(){
+  return {wave:1,hp:20,gold:14,flag:0,buildings:Array(12).fill(null),phase:'plan',undo:[],last:null,
+    t:0,units:[],troops:[],shots:[],fx:[],walls:[],queue:[],actions:[],kills:0,totalKills:0}
+}
+function ledger(s){
+  return {wave:s.wave,hp:s.hp,gold:s.gold,flag:s.flag,totalKills:s.totalKills,buildings:s.buildings.map(b=>b&&{key:b.key,level:b.level})}
+}
+function pack(s){return JSON.stringify(s.checkpoint||ledger(s))}
+function restore(raw){
+  try{
+    const v=JSON.parse(raw)
+    const ok=(n,lim,low=0)=>Number.isInteger(n)&&n>=low&&n<=lim
+    if(!ok(v.wave,15,1)||!ok(v.hp,20,1)||!ok(v.gold,999)||!ok(v.flag,2)||!ok(v.totalKills,1024)
+      ||!Array.isArray(v.buildings)||v.buildings.length!==12||v.buildings.filter(b=>b?.key==='mill').length>1
+      ||v.buildings.some(b=>b!==null&&(!Object.hasOwn(types,b.key)||!ok(b.level,3,1))))return null
+    return Object.assign(town(),ledger(v))
+  }catch{return null}
+}
+function record(s){
+  s.undo.push(ledger(s))
+  if(s.undo.length>60)s.undo.shift()
+}
+function undo(s){
+  if(s.phase!=='plan'||!s.undo.length)return false
+  Object.assign(s,s.undo.pop());return true
+}
+function build(s,i,key){
+  if(s.phase!=='plan'||!pads[i]||s.buildings[i]!==null||!Object.hasOwn(types,key))return false
+  if(key==='mill'&&s.buildings.some(b=>b?.key==='mill'))return false
+  const cost=types[key].price[0];if(s.gold<cost)return false
+  record(s);s.gold-=cost;s.buildings[i]={key,level:1};return true
+}
+function upgrade(s,i){
+  const b=s.buildings[i]
+  if(s.phase!=='plan'||!b||b.level>=3)return false
+  const cost=types[b.key].price[b.level];if(s.gold<cost)return false
+  record(s);s.gold-=cost;b.level++;return true
+}
+function refund(b){return Math.floor(types[b.key].price.slice(0,b.level).reduce((a,b)=>a+b,0)*.7)}
+function sell(s,i){
+  const b=s.buildings[i]
+  if(s.phase!=='plan'||!b)return false
+  record(s);s.gold+=refund(b);s.buildings[i]=null;return true
+}
+function repair(s){
+  if(s.phase!=='plan'||s.hp===20||s.gold<3)return false
+  record(s);s.gold-=3;s.hp=Math.min(s.hp+5,20);return true
+}
+function flag(s,lane){
+  if(s.phase!=='plan'||lane===s.flag||!dirs[lane])return false
+  record(s);s.flag=lane;return true
+}
+function guards(s){
+  const result=[]
+  function company(lane,d,n,level,post){
+    for(let j=0;j<n;j++){
+      const rest=along(lane,d-24*Math.floor(j/3),(j%3-1)*28+(n===2?14:0))
+      const max=post===-1?13:12+6*level
+      result.push({...rest,rest,lane,hp:max,max,cool:j*.07,flash:0,post,level,face:Math.atan2(dirs[lane][1],dirs[lane][0])})
+    }
+  }
+  company(s.flag,193,3,1,-1)
+  s.buildings.forEach((b,i)=>{if(b?.key==='camp')company(pads[i].lane,pads[i].d+17,b.level+1,b.level,i)})
+  return result
+}
+function begin(s){
+  if(s.phase!=='plan')return false
+  s.checkpoint=ledger(s)
+  s.phase='fight';s.t=0;s.queue=plan(s);s.total=s.queue.length;s.kills=0
+  s.troops=guards(s);s.units=[];s.shots=[];s.fx=[];s.walls=[];s.undo=[];s.actions=Array(12).fill(0)
+  s.keepCool=.3
+  s.buildings.forEach((b,i)=>{
+    if(!b)return
+    b.cool=i%3*.08;b.kick=0;b.face=Math.atan2(pads[i].y,pads[i].x)
+    if(b.key==='wall'){
+      const max=types.wall.power[b.level-1],p=pads[i],parallel=s.walls.some(w=>w.lane===p.lane&&w.d===p.d)
+      s.walls.push({...along(p.lane,p.d+(parallel?30:0)),d:p.d+(parallel?30:0),lane:p.lane,open:0,max,hp:max,post:i,level:b.level,flash:0})
+    }
+  })
+  return true
+}
+function effect(s,type,p,extra={}){s.fx.push({type,x:p.x,y:p.y,t:s.t,...extra})}
+function enemy(s,a){
+  const type=foes[a.key],base=Math.ceil(type.hp*(1+(s.wave-1)*.073))
+  const factor=a.key==='k'?.56:a.key==='b'?(s.wave<10?.78:1.32):1+Math.max(0,s.wave-5)*.096
+  const max=Math.ceil(base*factor)
+  const side=(a.n%3-1)*24,d=451
+  return {...along(a.lane,d,side),key:a.key,lane:a.lane,max,hp:max,d,side,slow:0,cd:0,flash:0}
+}
+function hurt(s,u,dmg,trueHit=false){
+  if(u.hp<=0)return
+  u.hp=Math.max(0,u.hp-(trueHit?dmg:Math.max(1,dmg-(foes[u.key].armor||0))))
+  u.flash=.11
+  if(!u.hp){s.kills++;effect(s,'break',u)}
+}
+function move(u,target,speed){
+  const d=dist(u,target)
+  const f=Math.min(1,speed*STEP/(d||1))
+  u.x+=(target.x-u.x)*f;u.y+=(target.y-u.y)*f
+  if(d>3)u.face=Math.atan2(target.y-u.y,target.x-u.x)
+}
+function distanceToLine(p,a,b){
+  const dx=b.x-a.x,dy=b.y-a.y
+  const k=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1)
+  return Math.hypot(p.x-a.x-k*dx,p.y-a.y-k*dy)
+}
+function volley(s,i,b){
+  const p=pads[i],a=types[b.key],l=b.level-1,R=a.range[l],power=a.power[l]
+  b.cool-=STEP;b.kick=Math.max(0,b.kick-STEP*4)
+  if(!a.cd)return
+  const near=s.units.filter(u=>u.hp>0&&dist(u,p)<=R)
+  if(!near.length)return
+  near.sort((u,v)=>u.d-v.d)
+  if(b.key==='ray')near.sort((u,v)=>v.max-u.max)
+  if(b.key==='bomb'){
+    const score=u=>near.filter(v=>dist(u,v)<66).length
+    near.sort((u,v)=>score(v)-score(u))
+  }
+  const t=near[0]
+  b.face=Math.atan2(t.y-p.y,t.x-p.x)
+  if(b.cool>0)return
+  b.cool=a.cd[l];b.kick=1;s.actions[i]++
+  const end={x:p.x+R*Math.cos(b.face),y:p.y+R*Math.sin(b.face)}
+  if(b.key==='ice'){
+    effect(s,'frost',p,{r:R})
+    for(const u of near){u.slow=Math.max(u.slow,1.36+l*.12);hurt(s,u,power,true)}
+  }else if(b.key==='ray'){
+    effect(s,'laser',p,{to:end})
+    for(const u of near)if(u===t||distanceToLine(u,p,end)<20+l*5)hurt(s,u,power,true)
+  }else if(b.key==='saw'){
+    s.shots.push({kind:'saw',post:i,x:p.x,y:p.y,origin:p,end,t:0,hit:new Set(),power,r:35+5*l})
+  }else if(b.key==='bomb'){
+    const distAhead=t.blocked?0:(t.slow>0?.52:1)*foes[t.key].speed*.44
+    const target=along(t.lane,Math.max(38,t.d-distAhead),t.side)
+    s.shots.push({kind:'bomb',post:i,x:p.x,y:p.y,origin:p,end:target,t:0,power,r:72+l*10})
+  }else{
+    effect(s,'bolt',p,{to:{x:t.x,y:t.y}})
+    hurt(s,t,power)
+  }
+}
+function projectiles(s){
+  for(const a of s.shots){
+    const last={x:a.x,y:a.y},prev=a.t
+    a.t=Math.min(1,a.t+STEP/(a.kind==='bomb'?.55:1.18))
+    const travel=a.kind==='bomb'?a.t:Math.sin(a.t*Math.PI)
+    a.x=a.origin.x+(a.end.x-a.origin.x)*travel
+    a.y=a.origin.y+(a.end.y-a.origin.y)*travel
+    if(a.kind==='saw'){
+      if(prev<.5&&a.t>=.5)a.hit.clear()
+      for(const u of s.units)if(u.hp>0&&!a.hit.has(u)&&distanceToLine(u,last,a)<a.r){
+        a.hit.add(u);hurt(s,u,a.power)
+      }
+    }else if(a.t>=1){
+      effect(s,'impact',a,{r:a.r})
+      for(const u of s.units)if(u.hp&&dist(u,a)<a.r)hurt(s,u,a.power)
+    }
+  }
+  s.shots=s.shots.filter(a=>a.t<1)
+}
+function defenders(s){
+  s.keepCool-=STEP
+  const close=s.units.filter(u=>u.hp>0&&u.d<125).sort((a,b)=>a.d-b.d)[0]
+  if(close&&s.keepCool<=0){
+    hurt(s,close,3);s.keepCool=.91;effect(s,'bolt',center,{to:{x:close.x,y:close.y},keep:true})
+  }
+  for(const g of s.troops){
+    if(!g.hp)continue
+    g.cool-=STEP;g.flash-=STEP
+    const t=s.units.filter(u=>u.hp&&u.lane===g.lane&&dist(g.rest,u)<(g.post<0?120:types.camp.range[g.level-1])).sort((a,b)=>dist(a,g)-dist(b,g))[0]
+    if(!t){move(g,g.rest,90);continue}
+    if(dist(g,t)>28)move(g,t,113)
+    else if(g.cool<=0){
+      g.face=Math.atan2(t.y-g.y,t.x-g.x);g.cool=.77
+      if(g.post>=0)s.actions[g.post]++
+      hurt(s,t,types.camp.power[g.level-1]);effect(s,'slash',t)
+    }
+  }
+  for(const w of s.walls){
+    if(!w.hp)continue
+    const danger=s.units.some(u=>u.hp&&u.lane===w.lane&&u.d>=w.d&&u.d-w.d<128)
+    w.open=clamp(w.open+(danger?3:-1.9)*STEP,0,1);w.flash-=STEP
+  }
+}
+function invade(s){
+  for(const u of s.units){
+    if(!u.hp)continue
+    u.flash-=STEP;u.cd-=STEP;u.slow-=STEP
+    const kind=foes[u.key]
+    const wall=s.walls.find(w=>w.hp&&w.lane===u.lane&&u.d>w.d&&u.d-w.d<23)
+    const guard=s.troops.filter(g=>g.hp&&g.lane===u.lane&&dist(u,g)<37).sort((a,b)=>dist(u,a)-dist(u,b))[0]
+    const target=wall||guard
+    u.blocked=!!target
+    if(target){
+      if(u.cd<=0){
+        target.hp=Math.max(0,target.hp-kind.hit);target.flash=.16;u.cd=1
+        effect(s,'slash',target,{dark:true})
+        if(wall){s.actions[wall.post]++;hurt(s,u,wall.level+1,true)}
+        if(!target.hp)effect(s,'break',target,{ally:true})
+      }
+      continue
+    }
+    u.d-=kind.speed*(u.slow>0?.47:1)*STEP
+    Object.assign(u,along(u.lane,u.d,u.side*Math.min(1,u.d/110)))
+    if(u.d<45){
+      s.hp=Math.max(0,s.hp-kind.loss);u.hp=0
+      effect(s,'loss',center,{loss:kind.loss})
+      if(!s.hp)break
+    }
+  }
+}
+function finish(s){
+  const market=s.buildings.find(b=>b?.key==='mill')
+  const bonus=market?types.mill.power[market.level-1]:0
+  if(market)s.actions[s.buildings.indexOf(market)]=bonus
+  const income=5+Math.floor(s.kills/4)+bonus
+  s.last={income,market:bonus,actions:s.actions,kills:s.kills,total:s.total,lost:s.checkpoint.hp-s.hp}
+  s.totalKills+=s.kills;s.gold+=income
+  if(s.wave===waves.length){s.phase='won';return}
+  s.phase='plan';s.wave++;s.checkpoint=null
+  s.buildings=ledger(s).buildings
+  s.units=[];s.troops=[];s.walls=[];s.shots=[];s.fx=[];s.t=0
+}
+function tick(s){
+  if(s.phase!=='fight')return
+  s.t+=STEP;s.fx=s.fx.filter(e=>s.t-e.t<.85)
+  while(s.queue.length&&s.queue[0].at<=s.t)s.units.push(enemy(s,s.queue.shift()))
+  s.buildings.forEach((b,i)=>{if(b)volley(s,i,b)})
+  projectiles(s);defenders(s);invade(s)
+  s.units=s.units.filter(u=>u.hp>0)
+  if(!s.hp)s.phase='lost'
+  else if(!s.queue.length&&!s.units.length)finish(s)
+}
+</script>
+<script id="view">
+const $=id=>document.getElementById(id)
+const field=$('field'),screenCtx=field.getContext('2d')
+let ctx=screenCtx
+const ink='#303030',shade='#d4d5d6'
+const white=['#fff','#f4f4f4','#bbbfc2','#dedede']
+const blue=['#e6eff5','#bed0db','#506f85','#90aaba']
+const stone=['#e6e7e8','#b8bcbf','#6d7174','#979a9c']
+const dark=['#535557','#414243','#1c1d1e','#303030']
+const gold=['#fff1d0','#f0d696','#9c7740','#d3a85b']
+let zoom,scaleX,scaleY,cx,cy,w,h,pixel,time=0,offset={x:0,y:0}
+const proj=p=>[cx+p.x*scaleX,cy+p.y*scaleY]
+const aim=angle=>Math.atan2(Math.sin(angle)*scaleY,Math.cos(angle)*scaleX)
+const motion=!matchMedia('(prefers-reduced-motion:reduce)').matches
+function polygon(points,color,line=ink,weight=1){
+  ctx.beginPath()
+  for(const p of points)ctx.lineTo(p[0],p[1])
+  if(color){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+  if(line){ctx.lineWidth=weight;ctx.strokeStyle=line;ctx.stroke()}
+}
+function place(x,y){
+  ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom)
+}
+function ring(r,z,n=4,angle=.28){
+  return Array.from({length:n},(_,i)=>{
+    const a=angle+i*TAU/n
+    return [Math.cos(a)*r,Math.sin(a)*r*.66-z]
+  })
+}
+// 正交投影下的棱柱及投影。所有物体共用一束斜光。
+function solid(r1,r2,z,h,p=white,n=4,angle=.28){
+  const bottom=ring(r1,z,n,angle),top=ring(r2,z+h,n,angle)
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    if(bottom[i][0]<bottom[j][0])continue
+    const normal=Math.cos(angle+(i+.5)*TAU/n)
+    polygon([bottom[i],bottom[j],top[j],top[i]],normal>.29?p[2]:normal<-.27?p[1]:p[3],ink,.85)
+  }
+  polygon(top,p[0],ink,.95)
+}
+function shadow(w,h,offset=0){
+  polygon([[-w,-4],[w,1],[w*.52,9],[-w*.56,9],
+    [-h*.4-w*.62,3-h*.16],[-h*.45-w*.62,-h*.23],
+    [-h-w*.43,-h*.41+offset],[-h,-h*.48+offset],[-h+w*.51,-h*.43+offset],
+    [-h*.41+w*.5,-h*.26],[-h*.33+w*.64,-h*.24]],shade,null)
+}
+function diamond(x,y,r,p,angle=0){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+  const a=[0,-r*1.33],b=[-r,0],c=[0,r*1.12],d=[r,0],m=[r*.12,r*.21]
+  polygon([a,b,c,d],p[3])
+  polygon([a,b,m],p[0],null)
+  polygon([a,d,m],p[1],null)
+  polygon([m,c,d],p[2],null)
+  polygon([a,b,c,d,a],null,ink,1.05)
+  polygon([b,m,d],null,ink,.65)
+  ctx.restore()
+}
+
+function at(x,y,fn){
+  ctx.save();ctx.translate(x,y);fn();ctx.restore()
+}
+function flagShape(x,y,h,scale=1){
+  at(x,y,()=>{
+    ctx.scale(scale,scale)
+    polygon([[0,0],[0,-h]],null,ink,1.6)
+    const v=motion?Math.sin(time*3)*2:0
+    polygon([[0,-h],[21,-h+2+v],[15,-h+8+v],[21,-h+14+v],[0,-h+12]],blue[2],ink,1)
+    polygon([[3,-h+3],[10,-h+6],[3,-h+10]],blue[0],null)
+  })
+}
+function keep(){
+  solid(61,59,0,7,white,6,.05)
+  solid(53,48,7,13,blue,6,.05)
+  solid(46,42,20,15,white,6,.05)
+  for(const side of [-1,1])at(side*34,-8,()=>{
+    solid(17,15,16,28,white);solid(18,18,44,6,blue)
+    solid(18,1,50,17,blue)
+  })
+  solid(28,26,30,26,white)
+  solid(29,29,56,6,blue)
+  solid(31,2,62,25,blue)
+  flagShape(0,-86,24,.93)
+  for(const side of [-1,1])at(side*31,16,()=>{
+    solid(15,14,9,27,white)
+    solid(17,17,36,6,blue)
+    solid(16,1,42,14,blue)
+  })
+  polygon([[-10,23],[-10,7],[0,1],[10,7],[10,23],[0,27]],blue[2],ink,1.1)
+  polygon([[0,2],[0,25]],null,white[2],1)
+}
+function blade(x,y,r,rotation){
+  at(x,y,()=>{
+    ctx.rotate(rotation)
+    const points=[]
+    for(let i=0;i<10;i++){
+      const a=i*TAU/10
+      points.push([r*Math.cos(a),r*Math.sin(a)],[r*.69*Math.cos(a+.31),r*.69*Math.sin(a+.31)])
+    }
+    polygon(points,white[0],ink,1.15)
+    solid(r*.5,r*.47,0,1,blue,8)
+    diamond(0,0,3.2,blue)
+  })
+}
+function drawTower(b,dir,kick=0,flying=false,icon=false){
+  const l=b.level,key=b.key,z=6*(l-1)
+  solid(36,34,0,6,white,6,.05)
+  solid(31,30,6,5,blue,6,.05)
+  for(let i=0;i<l-1;i++){
+    solid(28,28,11+i*6,4,white,6,.05);solid(29,29,15+i*6,2,blue,6,.05)
+  }
+  const height=11+z
+  if(key==='wall'){
+    for(let j=-1;j<=1;j++)at(j*15,j*3,()=>{
+      solid(11,9,height,27-j*5,white)
+      solid(10,10,height+27-j*5,6,blue)
+    })
+  }else if(key==='camp'){
+    solid(27,25,height,20,white)
+    solid(29,28,height+20,5,blue)
+    for(const j of [-1,1])at(j*14,j*3,()=>{
+      solid(11,10,height+24,14,white)
+      solid(11,10,height+38,4,blue)
+    })
+    flagShape(-2,-height-25,38)
+    polygon([[-8,-height+10],[-8,-height-3],[1,-height-9],[7,-height-6],[7,-height+12]],blue[2])
+  }else if(key==='mill'){
+    solid(28,26,height,19,white)
+    solid(31,25,height+19,8,blue)
+    solid(23,20,height+27,6,white)
+    for(const [x,y,n] of [[-9,-5,3],[9,0,5],[-7,6,2]])at(x,y,()=>{
+      for(let j=0;j<n;j++)solid(10,10,height+33+3*j,3,gold,7)
+    })
+  }else if(key==='ice'){
+    solid(25,19,height,24,white,6)
+    solid(22,22,height+24,5,blue,6)
+    for(let j=0;j<4;j++){
+      const a=j*TAU/4+time*.45
+      diamond(Math.cos(a)*19,-height-35+Math.sin(a)*10,4,blue)
+    }
+    diamond(0,-height-47+Math.sin(time*2)*2,14+kick*3,blue)
+  }else if(key==='bomb'){
+    solid(28,24,height,19,white,8)
+    solid(24,24,height+19,5,blue,8)
+    const x=Math.cos(dir),y=Math.sin(dir)
+    const origin=ring(16,height+26,8),tip=ring(13,height+46-kick*9,8).map(p=>[p[0]+x*14,p[1]+y*11])
+    for(let j=0;j<8;j++){
+      const n=(j+1)%8
+      if(origin[j][0]<origin[n][0])continue
+      polygon([origin[j],origin[n],tip[n],tip[j]],stone[j===0?2:3])
+    }
+    at(x*14,y*11,()=>{
+      solid(16,16,height+44-kick*9,5,blue,8)
+      solid(11,11,height+49-kick*9,1,dark,8)
+    })
+  }else if(key==='saw'){
+    solid(24,18,height,26,white)
+    solid(19,19,height+26,6,blue)
+    solid(9,7,height+32,10,white)
+    const a=icon?-.95:time*2
+    if(!flying)blade(Math.cos(a)*21,-height-40+Math.sin(a)*10,18,time*2.7)
+  }else{
+    const h=height+(key==='bow'?31:46)
+    solid(25,15,height,h-height,white)
+    solid(19,19,h,6,blue)
+    if(key==='bow'){
+      at(0,-h-9,()=>{
+        ctx.rotate(dir)
+        const spread=icon?18:10+kick*16
+        polygon([[-17,-4],[19,-4],[24,0],[19,4],[-17,4]],blue[1])
+        polygon([[-12,0],[6,-spread],[6,spread],[-12,0]],null,ink,1.1)
+        polygon([[3,-spread-4],[11,-6],[11,6],[3,spread+4],[0,spread+3],[5,0],[0,-spread-3]],white[0])
+        polygon([[-14,0],[24,0]],null,ink,1.8)
+      })
+    }else{
+      for(const side of [-1,1])at(side*(11+kick*4),0,()=>solid(7,4,h+6,23,white))
+      diamond(0,-h-22,9+kick*4,blue)
+    }
+  }
+  if(!icon)for(let i=0;i<l;i++)diamond((i-(l-1)/2)*10,16,3.7,blue)
+}
+function soldier(g){
+  const d=aim(g.face)
+  const reach=g.cool>.55?32:20
+  polygon([[0,-15],[Math.cos(d)*reach,-15+Math.sin(d)*reach]],null,ink,2.2)
+  diamond(Math.cos(d)*reach,-15+Math.sin(d)*reach,4,blue,d+Math.PI/2)
+  solid(11,10,0,11,blue)
+  solid(14,14,11,14,g.flash>0?white:blue)
+  polygon([[-8,-17],[0,-14],[8,-16]],null,ink,1.5)
+}
+function invader(key,lane,flash=0,slow=0){
+  const style=flash>0?stone:dark
+  const angle=aim(Math.atan2(-dirs[lane][1],-dirs[lane][0]))
+  if(key==='t'){
+    at(0,-12,()=>{
+      ctx.rotate(angle)
+      polygon([[-14,-12],[22,0],[-14,12],[-7,0]],style[3])
+      polygon([[-14,-12],[22,0],[-7,0]],style[0],null)
+      polygon([[-12,-6],[-27,-6],[-19,-1]],dark[3],null)
+    })
+  }else if(key==='r'){
+    solid(22,20,0,15,style)
+    at(0,-19,()=>{
+      ctx.rotate(angle)
+      polygon([[-19,-7],[16,-7],[31,0],[16,7],[-19,7]],dark[3])
+      polygon([[-19,-7],[16,-7],[31,0],[-19,0]],style[0])
+      polygon([[11,-8],[11,8]],null,white[1],3)
+    })
+  }else if(key==='b'||key==='k'){
+    solid(31,26,0,22,style,6)
+    solid(27,25,22,5,stone,6)
+    solid(23,23,27,14,style,6)
+    for(const side of [-1,1])at(side*22,-23,()=>{
+      polygon([[-10*side,2],[12*side,-26],[11*side,8],[1*side,14]],style[3])
+    })
+    diamond(0,-35,7,key==='k'?gold:white)
+    if(key==='k')for(let i=-1;i<=1;i++)diamond(i*12,-55+Math.abs(i)*6,7,dark)
+  }else{
+    solid(14,13,0,14,style,6)
+    if(key==='a'){
+      solid(16,14,14,8,style,6)
+      at(Math.cos(angle)*11,-12+Math.sin(angle)*10,()=>{
+        polygon([[-11,-10],[0,-15],[11,-10],[10,7],[0,14],[-10,7]],stone[2])
+        polygon([[0,-14],[0,11]],null,white[0],2)
+      })
+    }
+  }
+  if(slow>0)polygon([[-12,3],[0,9],[12,3]],null,blue[2],3)
+}
+function circle(p,r,c,alpha=1,dash=false,fill=false){
+  const [x,y]=proj(p)
+  ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=c;ctx.lineWidth=1.2
+  if(dash)ctx.setLineDash([5,5])
+  ctx.beginPath();ctx.ellipse(x,y,r*scaleX,r*scaleY,0,0,TAU);ctx.stroke()
+  if(fill){ctx.globalAlpha=.075;ctx.fillStyle=c;ctx.fill()}
+  ctx.restore()
+}
+function wallLine(p,f,width){
+  const side=p.d===pads[p.post].d?1:.94
+  const sign=p.post%2?1:-1
+  const a=proj(along(p.lane,p.d,sign*width*side)),b=proj(along(p.lane,p.d,-sign*width*side))
+  const point=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-z*zoom]
+  for(let j=0;j<9;j++){
+    const t=(j+.5)/9
+    const v=f*9-j
+    const k=clamp(v,0,1)
+    if(!k)break
+    const q=point(t,0)
+    place(...q);solid(11,10,0,k*31,white);solid(11,10,k*31,5,blue);ctx.restore()
+  }
+}
+function health(hp,max,dy,len=32){
+  if(hp>=max||hp<=0)return
+  ctx.fillStyle='#d4d5d6';ctx.fillRect(-len/2,dy,len,3)
+  ctx.fillStyle=ink;ctx.fillRect(-len/2,dy,len*hp/max,3)
+}
+function effects(s){
+  for(const f of s.fx){
+    const a=s.t-f.t,[x,y]=proj(f)
+    if(f.type==='impact'||f.type==='frost'){
+      const k=clamp(a/.48,0,1)
+      circle(f,f.r*(1-(1-k)**3),f.type==='impact'?ink:blue[2],1-k,false,true)
+    }
+    ctx.save()
+    if(f.type==='bolt'||f.type==='laser'){
+      const [tx,ty]=proj(f.to)
+      const line=[[x,y-zoom*(f.keep?67:f.type==='bolt'?53:79)],[tx,ty-zoom*14]]
+      ctx.globalAlpha=clamp(1-a*(f.type==='bolt'?6:3.4),0,1)
+      polygon(line,null,blue[2],(f.type==='bolt'?2.3:6)*zoom)
+      if(f.type==='laser')polygon(line,null,white[0],1.6*zoom)
+    }else if(f.type==='loss'){
+      ctx.globalAlpha=clamp(1-a,0,1);ctx.fillStyle=ink;ctx.font='bold 18px sans-serif';ctx.fillText('−'+f.loss,x+20,y-zoom*(55+a*45))
+    }else if(f.type==='break'||f.type==='slash'||f.type==='impact'){
+      place(x,y);ctx.globalAlpha=clamp(1-2.4*a,0,1)
+      for(let i=0;i<7;i++){
+        const r=(f.type==='impact'?95:54)*Math.sqrt(a)
+        const dx=Math.cos(i*3.8)*r,dy=Math.sin(i*3.8)*r*.65-9-42*a+136*a*a
+        polygon([[dx-4,dy],[dx,dy-6],[dx+3,dy+2]],f.ally?blue[2]:dark[i%4],null)
+      }
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  for(const a of s.shots){
+    place(...proj(a))
+    if(a.kind==='saw')blade(0,-17-32*Math.abs(2*a.t-1),19,time*12)
+    else diamond(0,-14-30*(1-a.t)-90*Math.sin(a.t*Math.PI),9,dark)
+    ctx.restore()
+  }
+}
+function draw(){
+  const s=game,planMode=s.phase==='plan'
+  ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,w,h)
+  ctx.lineJoin='round';ctx.lineCap='round'
+  const id=selection??hover,active=id!=null&&pads[id]
+  if(active){
+    const b=s.buildings[id]||{key:blueprint,level:1}
+    const r=types[b.key].range[b.level-1]
+    if(r>0&&b.key!=='wall')circle(b.key==='camp'?along(active.lane,active.d+17):active,r,blue[2],.77,true,true)
+    if(b.key==='wall')wallLine({...active,post:id},1,69)
+  }
+  const objects=[]
+  function put(p,r,height,fn){
+    const [x,y]=proj(p)
+    objects.push({x,y,r,height,fn})
+  }
+  if(planMode){
+    for(let lane=0;lane<3;lane++){
+      const enemies=waves[s.wave-1][lane]
+      if(!enemies)continue
+      const p=along(lane,362),q=along(lane,247)
+      ctx.save();ctx.setLineDash([3,6]);polygon([proj(p),proj(q)],null,'#929394',1.1);ctx.restore()
+      place(...proj(q));ctx.rotate(aim(Math.atan2(-dirs[lane][1],-dirs[lane][0])))
+      polygon([[-10,-6],[0,0],[-10,6]],null,'#606163',1.6);ctx.restore()
+      const pack=[...enemies].sort((a,b)=>foes[b].hp-foes[a].hp)
+      for(let j=0;j<Math.min(lane===1?5:6,pack.length);j++){
+        const boss='bk'.includes(pack[j])
+        const pos=lane===1?along(lane,377+(j%2)*13,[0,41,-41,79,-79][j]):
+          along(lane,j<3?365:399,[0,35,-35,-17,18,51][j])
+        const size=boss?.78:.79
+        put(pos,boss?24:10,boss?35:20,()=>{ctx.scale(size,size);invader(pack[j],lane)})
+      }
+    }
+  }
+  pads.forEach((p,i)=>{
+    const b=s.buildings[i]
+    if(!b){
+      if(!planMode)return
+      if(selection===i){
+        put(p,28,53,()=>{ctx.globalAlpha=.58;drawTower({key:blueprint,level:1},aim(Math.atan2(p.y,p.x)))})
+      }else{
+        place(...proj(p))
+        const a=hover===i
+        polygon(ring(30,-4,6),a?blue[1]:'#f1f2f3','#acb0b2',1)
+        polygon(ring(30,0,6),a?blue[0]:'#fcfcfc',a?blue[2]:'#999da0',1.25)
+        polygon([[-9,-1],[9,-1]],null,a?ink:'#7c858a',2)
+        polygon([[0,-10],[0,8]],null,a?ink:'#7c858a',2)
+        ctx.restore()
+      }
+    }else{
+      const face=b.face??Math.atan2(p.y,p.x)
+      put(p,32,52,()=>drawTower(b,aim(face),b.kick||0,s.shots.some(a=>a.post===i)))
+    }
+  })
+  put(center,54,86,()=>{keep();health(s.hp,20,45,55)})
+  for(const g of planMode?garrison:s.troops)if(g.hp)put(g,13,24,()=>{soldier(g);health(g.hp,g.max,15,23)})
+  for(const u of s.units)put(u,u.max>100?27:13,u.max>100?43:20,()=>{
+    invader(u.key,u.lane,u.flash,u.slow);health(u.hp,u.max,u.max>100?25:18,u.max>100?57:25)
+  })
+  for(const wall of s.walls)if(wall.hp&&wall.open)wallLine(wall,wall.open,69)
+  objects.sort((a,b)=>a.y-b.y)
+  for(const o of objects){place(o.x,o.y);shadow(o.r,o.height);ctx.restore()}
+  for(const o of objects){place(o.x,o.y);o.fn();ctx.restore()}
+  effects(s)
+}
+function thumbnail(c,key){
+  c.width=120;c.height=124;ctx=c.getContext('2d')
+  ctx.setTransform(1.02,0,0,1.02,60,96);ctx.lineJoin='round';ctx.lineCap='round'
+  drawTower({key,level:1},-.48,0,false,true)
+  ctx=screenCtx
+}
+const storeName='huiyou.whitekeep.1'
+function loadTown(){
+  try{return restore(localStorage.getItem(storeName))||town()}catch{return town()}
+}
+let game=loadTown(),selection=null,hover=null,blueprint='bow',garrison=guards(game)
+let pause=false,rate=1,acc=0,last=performance.now(),drag=null,ignore=false,notice='',until=0
+const stage=$('stage'),slots=[],labels=[],choices=[],panel=$('panel')
+function save(){
+  try{localStorage.setItem(storeName,pack(game))}catch{$('foot').textContent='浏览器限制了自动保存。关闭页面会丢失进度。'}
+}
+function nameAt(i){return gates[pads[i].lane]+' · '+(pads[i].d<200?'内侧':'外侧')}
+function set(id,t){if($(id).textContent!==String(t))$(id).textContent=t}
+function position(){
+  cx=w/2+offset.x;cy=h*.595+offset.y
+  const eligible=game.phase==='plan'
+  slots.forEach((b,i)=>{
+    const [x,y]=proj(pads[i]||center),has=i===12||game.buildings[i]||i===selection
+    const size=Math.max(33,(i===12?90:60)*zoom)
+    Object.assign(b.style,{left:x+'px',top:(y-(has?16:0)*zoom)+'px',width:size+'px',height:(has?size*1.18:size)+'px'})
+    b.hidden=!eligible
+  })
+  labels.forEach((b,lane)=>{
+    const [x,y]=proj(along(lane,lane===1?430:434))
+    const margin=b.offsetWidth/2+4
+    b.style.left=clamp(x,margin,w-margin)+'px'
+    b.style.top=clamp(y+(lane===1?-22:Math.max(40,53*zoom)),18,h-18)+'px'
+    b.style.visibility=Math.abs(x-w/2)<w*.58&&Math.abs(y-h/2)<h*.55?'visible':'hidden'
+  })
+}
+function resize(){
+  const r=stage.getBoundingClientRect()
+  w=r.width;h=r.height
+  if(!w||!h)return
+  pixel=Math.min(3,devicePixelRatio||1)
+  field.width=Math.round(w*pixel);field.height=Math.round(h*pixel)
+  scaleX=Math.min(w/954,h/529)
+  scaleY=Math.min(h/877,scaleX*(h>w?1.64:.9))
+  zoom=Math.max(.45,Math.min(scaleX*1.26,scaleY*1.35,Math.sqrt(scaleX*scaleY)*1.11))
+  position();draw()
+}
+function resetCamera(){
+  offset={x:0,y:0};$('home').hidden=true
+}
+function message(t,seconds=2){notice=t;until=performance.now()+seconds*1000;hud()}
+function hud(){
+  const s=game,planning=s.phase==='plan'
+  set('cash',s.gold);set('health',s.hp+'/20');set('counter','第 '+s.wave+' 波')
+  $('undo').disabled=!planning||!s.undo.length
+  $('hp').disabled=!planning
+  $('start').disabled=!planning&&s.phase!=='fight'
+  set('start',planning?'开战':pause?'继续':'暂停')
+  const incoming=waves[s.wave-1]
+  const leader=incoming.findIndex(seq=>seq.includes('k')||seq.includes('b'))
+  let hint='',sub=''
+  if(planning){
+    if(selection!==null){
+      const key=s.buildings[selection]?.key||blueprint
+      hint=selection===12?'城堡':s.buildings[selection]?'选择升级或拆除':key==='mill'?'每波结束结算额外收入':key==='wall'?'预览折墙展开的位置':key==='camp'?'蓝色虚线内为驻兵拦截区':'蓝色虚线内为射程预览'
+      sub='布防期间可撤回操作'
+    }else{
+      hint=s.wave===1?'点 ＋ 建造，守住城堡 15 波':s.last?'上一波击退 '+s.last.kills+' / '+s.last.total+'　·　收入 '+s.last.income+' 金'+(s.last.market?'（铸币 +'+s.last.market+'）':'')+(s.last.lost?'　·　城堡 −'+s.last.lost:'　·　城堡无伤'):'第 '+s.wave+' 波布防'
+      sub=leader>=0?(s.wave===15?'黑王从北口来，突破即失守':'重将来袭 · '+incoming.map((v,i)=>v.includes('b')?gates[i]:'').filter(Boolean).join('、')+'，注意穿甲和拦截'):
+        '点来敌标记调动守军　·　'+gates[s.flag]+'驻守 3 人'
+    }
+  }else if(s.phase==='fight'){
+    hint=pause?'已暂停':'击退 '+s.kills+' / '+s.total+'　·　待入场 '+s.queue.length
+    sub=s.units.some(u=>u.key==='k')?'黑王耐久 '+s.units.find(u=>u.key==='k').hp:''
+  }
+  set('tip',performance.now()<until&&planning?notice:hint);set('tip2',sub)
+  if(planning&&selection===null)set('foot',s.wave===1?'白垒　·　旗帜标记驻军方向，金币可留到下一波':'点建筑升级或拆除　·　点城堡修复')
+  else set('foot',planning?'':'按空格暂停 · F 切换倍速')
+}
+function refresh(){
+  const s=game,planning=s.phase==='plan'
+  if(planning)garrison=guards(s)
+  labels.forEach((b,i)=>{
+    const seq=waves[s.wave-1][i],names=[]
+    for(const [k,f] of Object.entries(foes)){
+      const n=[...seq].filter(a=>a===k).length
+      if(n)names.push(f.name+'×'+n)
+    }
+    b.hidden=!planning||!seq.length
+    b.setAttribute('aria-pressed',String(s.flag===i))
+    b.querySelector('span').textContent=gates[i]+' '+seq.length
+    b.querySelector('small').textContent=names.map(t=>t.split('×')[0]).join('·')
+    b.title=names.join('　')+'　点击派驻守军'
+  })
+  slots.forEach((btn,i)=>{
+    const b=s.buildings[i]
+    btn.setAttribute('aria-label',i===12?'修复城堡':nameAt(i)+' '+(b?types[b.key].name+' '+b.level+' 级':'空地'))
+  })
+  hud();resize()
+}
+function report(b){
+  const a=types[b.key],l=b.level-1
+  switch(b.key){
+    case 'mill':return '每波 +'+a.power[l]+' 金'
+    case 'wall':return '耐久 '+a.power[l]+' · 反刺 '+(l+2)
+    case 'camp':return (l+2)+' 人 · 每人耐久 '+(18+6*l)+' · 伤害 '+a.power[l]
+    default:return '伤害 '+a.power[l]+' · 射程 '+a.range[l]+' · 间隔 '+a.cd[l]+' 秒'
+  }
+}
+function showPanel(){
+  const i=selection,s=game,show=i!==null
+  panel.hidden=!show
+  document.body.classList.toggle('edit',show)
+  if(!show){refresh();return}
+  const b=s.buildings[i],castle=i===12,key=b?.key||blueprint
+  const a=types[key],cost=castle?3:a.price[b?.level||0]
+  const unique=!castle&&!b&&key==='mill'&&s.buildings.some(u=>u?.key==='mill')
+  $('blueprints').hidden=!!b||castle
+  $('sell').hidden=!b
+  set('spot',castle?'城堡 · '+s.hp+' / 20':nameAt(i))
+  for(const choice of choices){
+    choice.setAttribute('aria-pressed',String(choice.dataset.key===key))
+    choice.classList.toggle('short',s.gold<types[choice.dataset.key].price[0])
+  }
+  const blocked=unique||castle&&s.hp===20||!cost||s.gold<cost
+  set('name',castle?'修复城堡':a.name+(b?'　'+b.level+' 级':''))
+  set('desc',castle?'敌人越过防线会损伤城堡。城堡会自动射击附近的敌人。':a.detail)
+  set('facts',castle?'花 3 金恢复 5 耐久，最多 20':
+    report(b||{key,level:1})+(b&&b.level<3?'\n升级后　'+report({key,level:b.level+1}):''))
+  set('reason',unique?'全城只能建一座':s.gold<cost&&!(castle&&s.hp===20)?'还缺 '+(cost-s.gold)+' 金':'')
+  $('reason').hidden=!$('reason').textContent
+  set('buy',!cost?'已满级':castle&&s.hp===20?'完好':(castle?'修复':b?'升级':'建造')+' · '+cost+' 金')
+  $('buy').disabled=blocked
+  if(b)set('sell','拆除 +'+refund(b))
+  document.body.style.setProperty('--tray',panel.offsetHeight+'px')
+  refresh()
+}
+function select(i){
+  if(game.phase!=='plan')return
+  selection=selection===i?null:i;hover=null;until=0
+  if(selection!==null){blueprint='bow';panel.scrollTop=0}
+  showPanel()
+}
+function change(ok,t){
+  if(!ok)return
+  selection=hover=null;save();showPanel()
+  if(t)message(t)
+}
+$('buy').onclick=()=>{
+  const i=selection
+  if(i==null)return
+  const b=game.buildings[i]
+  change(i===12?repair(game):b?upgrade(game,i):build(game,i,blueprint),
+    i===12?'城堡修复完成':b?types[b.key].name+' 升至 '+b.level+' 级':types[blueprint].name+' 已建成',1)
+}
+$('sell').onclick=()=>change(sell(game,selection),'已拆除，金币已退回')
+$('close').onclick=()=>select(null)
+$('hp').onclick=()=>select(12)
+$('undo').onclick=()=>change(undo(game),'已撤回')
+$('home').onclick=()=>{resetCamera();resize()}
+for(let i=0;i<=12;i++){
+  const b=document.createElement('button')
+  b.className='site';b.onclick=()=>{if(!ignore)select(i)}
+  b.onpointerenter=e=>{if(e.pointerType==='mouse')hover=i}
+  b.onpointerleave=()=>hover=null
+  $('sites').append(b);slots.push(b)
+}
+for(const [key,a] of Object.entries(types)){
+  const b=document.createElement('button');b.className='choice';b.dataset.key=key
+  b.innerHTML='<canvas></canvas><span><b>'+a.name+'</b><span class="cost">'+a.price[0]+'</span></span>'
+  b.onclick=()=>{blueprint=key;showPanel()}
+  $('blueprints').append(b);choices.push(b)
+  thumbnail(b.firstChild,key)
+}
+for(let i=0;i<3;i++){
+  const b=document.createElement('button')
+  b.className='gate'
+  b.innerHTML='<svg class="icon" viewBox="0 0 20 20"><path d="M4 18V2L17 5 13 9 17 12 4 10Z" fill="currentColor"/></svg><span></span><small></small>'
+  b.onclick=()=>{
+    change(flag(game,i))
+    message(gates[i]+'驻守 3 人 · '+b.title.split('　点击')[0],3)
+  }
+  $('gates').append(b);labels.push(b)
+}
+function dialog(title,lines,options){
+  set('title',title)
+  $('words').replaceChildren();$('options').replaceChildren()
+  for(const t of lines){
+    const p=document.createElement('p');p.textContent=t;$('words').append(p)
+  }
+  for(const [label,fn,primary] of options){
+    const b=document.createElement('button');b.className=primary?'main':'plain'
+    b.textContent=label;b.onclick=()=>{$('dialog').close();fn?.()}
+    $('options').append(b)
+  }
+  $('dialog').showModal()
+}
+function fresh(s=town()){
+  game=s;selection=hover=null;pause=false;until=0;acc=0;resetCamera();save();showPanel()
+}
+function endGame(){
+  const s=game,won=s.phase==='won'
+  try{if(won)localStorage.removeItem(storeName)}catch{}
+  const which=s.buildings.map((b,i)=>b?{b,i,n:s.actions[i]}:null).filter(v=>v&&v.b.key!=='mill').sort((a,b)=>b.n-a.n)[0]
+  dialog(won?'白垒守住了':'第 '+s.wave+' 波 · 城堡失守',[
+    won?'黑王倒下，城堡还剩 '+s.hp+' 点耐久。15 波共击退 '+s.totalKills+' 名敌人。':
+      '本波击退 '+s.kills+' / '+s.total+' 名敌人。可以带着开战前的布防和金币重试。',
+    which?nameAt(which.i)+'的'+types[which.b.key].name+'本波行动 '+which.n+' 次。':'先点空地建一座防御塔，再把三名守军调到压力最大的一路。'
+  ],won?[['重新开始',()=>fresh(),true]]:[['重新开始',()=>fresh()],['重试本波',()=>fresh(restore(pack(s))),true]])
+}
+$('dialog').oncancel=e=>{if(['lost','won'].includes(game.phase))e.preventDefault()}
+function start(){
+  if(game.phase==='plan'){
+    selection=hover=null
+    resetCamera();save();begin(game);pause=false;acc=0;until=0
+    showPanel()
+  }else if(game.phase==='fight'){pause=!pause;hud()}
+  last=performance.now()
+}
+$('start').onclick=start
+$('speed').onclick=()=>{rate=rate===8?1:rate*2;set('speed',rate+'×')}
+$('restart').onclick=()=>dialog('重新开始？',['当前布防和波次将被替换。'],[['取消'],['重开',()=>fresh(),true]])
+$('help').onclick=()=>dialog('白垒 · 守过 15 波',[
+  '点 ＋ 选建筑，查看射程和价格，再建造。点已有建筑可升级到三级，拆除返还七成投入。开战前可反复撤回。',
+  '旗旁数字是来敌总数。点某一路派三名守军，兵营还能增加常驻小队。折墙展开时会拦住整路，战后自动恢复。',
+  '步卒成群，突骑冲得快，盾兵有护甲，攻城槌擅长拆墙。最后一波黑王若进入城堡，城堡立即失守。',
+  '每波固定 5 金，每击退 4 人再加 1 金，另算铸币所。点城堡可修复。自动保存布防，战斗中刷新会回到本波开始。',
+  '空格开战或暂停，F 倍速，Z 撤回，Home 归位。'
+],[['继续',null,true]])
+stage.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||e.target.closest('.gate'))return
+  ignore=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:{...offset},el:e.target}
+  drag.el.setPointerCapture(e.pointerId)
+}
+stage.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!ignore&&Math.hypot(dx,dy)<7)return
+  ignore=true
+  offset={x:clamp(drag.start.x+dx,-w*.46,w*.46),y:clamp(drag.start.y+dy,-h*.46,h*.46)}
+  $('home').hidden=false;position()
+}
+stage.onpointerup=stage.onpointercancel=()=>{drag=null}
+field.onclick=()=>{if(!ignore&&selection!=null)select(null)}
+window.addEventListener('keyup',e=>{if(e.code==='Space'&&!$('dialog').open)e.preventDefault()})
+window.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('dialog').open)return
+  if(e.code==='Escape')select(null)
+  if(e.code==='Space'){e.preventDefault();document.activeElement.blur();start()}
+  if(e.code==='KeyF')$('speed').click()
+  if(e.code==='KeyZ')$('undo').click()
+  if(e.code==='Home')$('home').click()
+  if(e.key==='?')$('help').click()
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&game.phase==='fight'){pause=true;hud()}
+  drag=null;last=performance.now()
+})
+function loop(now){
+  const elapsed=clamp((now-last)/1000,0,.2);last=now
+  if(!document.hidden&&!pause&&!$('dialog').open){
+    if(motion)time+=elapsed
+    if(game.phase==='fight'){
+      acc+=elapsed*rate
+      while(acc>=STEP&&game.phase==='fight'){tick(game);acc-=STEP}
+      if(game.phase!=='fight'){
+        resetCamera();refresh()
+        if(game.phase==='plan')save()
+        else endGame()
+      }else hud()
+    }
+  }
+  if(until&&now>until){until=0;hud()}
+  draw();requestAnimationFrame(loop)
+}
+new ResizeObserver(resize).observe(stage)
+new ResizeObserver(()=>{document.body.style.setProperty('--tray',panel.offsetHeight+'px')}).observe(panel)
+refresh()
+requestAnimationFrame(loop)
+</script>
+</body>
+</html>
