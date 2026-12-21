@@ -1,7 +1,7 @@
 'use strict'
 
 // Simulation owns the meaningful positions. The renderer only interpolates pose and effects.
-const home = {x:1.38,y:1.23}
+const home = {x:2.06,y:-.2}
 function soundEvent(s,name) {
   if(!s.silent && s.sounds.length<28 && !s.sounds.includes(name))s.sounds.push(name)
 }

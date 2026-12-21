@@ -1,0 +1,209 @@
+'use strict'
+
+const heldKeys=new Set()
+function targetAt(x,y,activeOnly=false){
+  let best=null,d=Infinity
+  const test=(i,X,Y,z,radius)=>{
+    const [u,v]=project(X,Y,z)
+    const r=Math.hypot(x-u,y-v)
+    if(r<Math.max(15,S*radius)&&r<d){d=r;best=i}
+  }
+  game.towers.forEach((t,i)=>{
+    if(activeOnly&&!(t.k==='wall'&&t.hp>0||t.k==='well'))return
+    if(t.k==='wall'){
+      for(let j=-t.l-3;j<=t.l+3;j++)for(const z of [.15,.68,1.27])test(i,t.x+j*.392,t.y,z,.4)
+    }else{
+      for(const z of [.18,.77,1.29,1.82])test(i,t.x,t.y,z,.715)
+      if(t.k==='saw'||t.k==='rail')test(i,t.x,t.y,2.2,.54)
+    }
+  })
+  return best
+}
+function tapGround(x,y){
+  if(ui.modal||ui.screen!=='field')return
+  const [a,b]=unproject(x,y)
+  if(game.phase==='fight'){
+    const i=targetAt(x,y,true)
+    if(i!=null){
+      const t=game.towers[i]
+      if(ui.paused)return toast('继续战斗后即可发射',1000)
+      if(!release(game,i))toast(t.k==='wall'?'墙杆正在拼合':'没有可用的碎片',900)
+      hud()
+    }else if(guide(game,a,b))hud()
+    else toast('点阵地内的空地移动角色',1000)
+    return
+  }
+  if(game.phase!=='plan')return
+  const i=targetAt(x,y)
+  if(ui.moving!=null){
+    if(i===ui.moving){actions.dismiss();return}
+    if(!change(()=>move(game,ui.moving,a,b)))toast('留些间距，换块空地',950)
+  }else if(i!=null)showDrawer({i})
+  else if(ui.selected)actions.dismiss()
+  else if(Math.hypot(a,b)<1.44)coreShop()
+  else if(room(game,a,b,'rail')||room(game,a,b,'wall'))showDrawer({x:a,y:b})
+  else if(b>7.95||b<.2||Math.abs(a)>5.6)toast('在浮核与来敌之间布防',1200)
+  else toast('这里放不下，换块空地',1000)
+}
+function fit(){
+  Object.assign(view,{x:0,y:0,zoom:1})
+  camera();locate()
+}
+function zoom(x,y,k){
+  const f=clamp(view.zoom*k,.71,2.74)/view.zoom
+  view.x+=(x-W/2-view.x)*(1-f)
+  view.y+=(y-H/2-view.y)*(1-f)
+  view.zoom*=f
+  camera();locate()
+}
+const fingers=new Map()
+let drag=null,pinch=0
+canvas.addEventListener('pointerdown',e=>{
+  if(ui.screen!=='field'||ui.modal||e.button!==0)return
+  canvas.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,[e.clientX,e.clientY])
+  if(fingers.size===1){
+    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false}
+  }else{drag=null;pinch=0}
+})
+canvas.addEventListener('pointermove',e=>{
+  if(ui.screen!=='field'||ui.modal)return
+  const x=e.clientX,y=e.clientY
+  if(!fingers.size){
+    const i=targetAt(x,y,game.phase==='fight')
+    ui.cursor=i==null||ui.moving!=null?unproject(x,y):null
+    canvas.style.cursor=i!=null?'pointer':game.phase==='plan'?'crosshair':'grab'
+    return
+  }
+  if(!fingers.has(e.pointerId))return
+  fingers.set(e.pointerId,[x,y])
+  ui.cursor=null
+  if(fingers.size===2){
+    const [[u,v],[a,b]]=[...fingers.values()],len=Math.hypot(a-u,b-v)
+    if(pinch&&len)zoom((a+u)/2,(b+v)/2,len/pinch)
+    pinch=len
+  }else if(drag){
+    const dx=x-drag.x,dy=y-drag.y
+    if(drag.moved||Math.hypot(dx,dy)>7){
+      drag.moved=true
+      canvas.style.cursor='grabbing'
+      view.x=clamp(drag.ox+dx,-W*view.zoom,W*view.zoom)
+      view.y=clamp(drag.oy+dy,-H*view.zoom,H*view.zoom)
+      camera();locate()
+    }
+  }
+})
+function finishPointer(e){
+  if(!fingers.has(e.pointerId))return
+  fingers.delete(e.pointerId)
+  if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
+  drag=null;ui.cursor=null;pinch=0
+}
+canvas.onpointercancel=canvas.onpointerup=finishPointer
+canvas.onpointerleave=()=>ui.cursor=null
+canvas.onwheel=e=>{
+  if(ui.screen!=='field'||ui.modal)return
+  e.preventDefault()
+  zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
+}
+canvas.oncontextmenu=e=>{
+  e.preventDefault()
+  if(ui.screen!=='field'||ui.modal)return
+  if(game.phase==='fight')actions.recall()
+  else actions.dismiss()
+}
+function keyboardPilot(dtSeconds){
+  if(!heldKeys.size||ui.screen!=='field'||game.phase!=='fight'||frozen())return
+  const active=(a,b)=>Number(heldKeys.has(a)||heldKeys.has(b))
+  const x=active('KeyD','ArrowRight')-active('KeyA','ArrowLeft')
+  const y=active('KeyS','ArrowDown')-active('KeyW','ArrowUp')
+  if(!x&&!y)return
+  const h=game.hero
+  if(!h.manual){h.manual=true;hud()}
+  const step=Math.max(.13,Math.min(1,dtSeconds*7))/Math.hypot(x,y)
+  h.tx=clamp(h.x+(A*x+B*y)*step,-6,6)
+  h.ty=clamp(h.y+(B*x-A*y)*step,-.2,10.3)
+}
+function trapFocus(e){
+  const list=[...$('sheet').querySelectorAll('button:enabled,input:not([hidden])')]
+  if(!list.length)return
+  if(e.shiftKey&&[list[0],$('sheet')].includes(document.activeElement)){
+    e.preventDefault();list.at(-1).focus()
+  }else if(!e.shiftKey&&document.activeElement===list.at(-1)){
+    e.preventDefault();list[0].focus()
+  }
+}
+document.addEventListener('pointerdown',wakeAudio,{capture:true})
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button[data-act]')
+  if(el&&!el.disabled){
+    const a=el.dataset.act
+    if(actions[a]){
+      if(!['start','mute','build','upgrade','gift','repair','expand','play','overwrite','retry'].includes(a))playSound('ui')
+      actions[a](el.dataset.arg)
+    }
+  }else if(e.target===$('veil'))back()
+})
+document.addEventListener('input',e=>{
+  const key=e.target.dataset.audio
+  if(key==='volume'||key==='music'){
+    settings()[key]=Number(e.target.value)
+    audioEngine?.levels(settings())
+  }
+})
+document.addEventListener('change',e=>{
+  if(e.target.dataset.audio){playSound('ui');writeSlot()}
+})
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  wakeAudio()
+  if(ui.modal){
+    if(e.key==='Tab')trapFocus(e)
+    if(e.key==='Escape'&&!e.repeat)back()
+    return
+  }
+  if(ui.screen==='setup'){
+    if(e.code==='Escape')titleView()
+    if(e.key==='Enter'&&e.target.id==='seed')actions.play()
+    return
+  }
+  if(ui.screen!=='field')return
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowRight','ArrowDown'].includes(e.code)){
+    if(game.phase==='fight'){e.preventDefault();heldKeys.add(e.code)}
+    return
+  }
+  if(e.repeat)return
+  switch(e.code){
+    case 'Space':e.preventDefault();start();break
+    case 'Escape':ui.moving!=null||ui.selected?actions.dismiss():actions.menu();break
+    case 'KeyF':fit();break
+    case 'KeyZ':actions.undo();break
+    case 'KeyX':actions.speed();break
+    case 'KeyR':actions.recall();break
+    case 'KeyI':actions.forecast();break
+    case 'KeyB':actions.core();break
+    case 'Equal':zoom(W*.5,H*.5,1.16);break
+    case 'Minus':zoom(W*.5,H*.5,.86);break
+  }
+})
+window.addEventListener('keyup',e=>heldKeys.delete(e.code))
+window.addEventListener('blur',()=>heldKeys.clear())
+window.addEventListener('resize',()=>{
+  resize();fit()
+  if(ui.screen==='field')hud()
+})
+document.addEventListener('visibilitychange',()=>{
+  resetClock()
+  if(document.hidden&&ui.screen==='field'&&game.phase==='fight'){
+    ui.paused=true;hud()
+  }
+  heldKeys.clear()
+  audioEngine?.levels(settings(),document.hidden)
+})
+canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  if(ui.screen==='field')checkpoint()
+  ui.paused=true
+  toast('图形设备已暂停，恢复后将从最近布防重新载入。',9000)
+})
+canvas.addEventListener('webglcontextrestored',()=>location.reload())

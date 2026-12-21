@@ -1,0 +1,338 @@
+'use strict'
+
+const laneName={left:'左翼',mid:'中路',right:'右翼'}
+const sideName=x=>laneName[x<-1.7?'left':x>1.7?'right':'mid']
+const levelName=['Ⅰ','Ⅱ','Ⅲ']
+function lastSummary(r){
+  if(!r)return ''
+  return (r.leaks?r.lane?laneName[r.lane]+'漏过 '+r.leaks+' 个':'漏过 '+r.leaks+' 个':'完整守住')+'　+'+r.parts+' 零件'
+}
+function trialClue(s){
+  const {trial,info,intel}=s
+  if(info.final||info.day===7)return '审判者 · '+foe[trial.boss].name+'。'+foe[trial.boss].tip
+  if(intel.length>=2)return trial.echo+'　'+foe[trial.boss].tip
+  if(info.day>=5)return trial.echo
+  if(info.day>=3||intel.length)return trial.sign
+  return '前线暂时安静。侦察可以提前找到第七日的线索。'
+}
+function hud(){
+  if(ui.screen!=='field')return
+  const s=game,r=s.info,plan=s.phase==='plan',fight=s.phase==='fight'
+  $('wave').innerHTML='<strong>'+cnDay(r.day)+'</strong><span class="mark">/  七日</span><span class="name">'+r.name+'</span>'
+  $('purse').innerHTML='<span class="hp'+(s.hp<6?' low':'')+'">'+icon('core')+s.hp+'</span><span>'+icon('part')+s.money+'</span>'
+  $('menu').innerHTML=icon('menu')
+  $('speed').textContent=rates[ui.rate]+'×'
+  $('start').innerHTML=icon(plan||ui.paused?'go':'pause')+(plan?'开战':ui.paused?'继续':'暂停')
+  $('start').disabled=!plan&&!fight||ui.moving!=null
+  $('coreButton').innerHTML=icon('part')+'<span>工房</span>'
+  $('coreButton').setAttribute('aria-label','工房')
+  $('bookButton').innerHTML=icon('eye')+'<span>敌情</span>'
+  $('bookButton').setAttribute('aria-label','敌情')
+  $('undo').innerHTML=icon('undo')
+  $('undo').hidden=!plan||!ui.undo.length
+  $('recall').innerHTML=icon('pilot')+'<span>归位</span>'
+  $('recall').hidden=!fight||!s.hero.manual
+  $('recall').setAttribute('aria-label','归位')
+  $('fit').innerHTML=icon('fit')
+  $('paused').hidden=!fight||!ui.paused
+  let tip=''
+  const phone=W<740
+  if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
+  else if(ui.selected)tip=''
+  else if(settings().tips&&plan){
+    if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装'
+    else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
+    else tip=lastSummary(s.report)
+  }else if(settings().tips&&fight){
+    if(ui.paused)tip='暂停中也能指定角色位置'
+    else if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
+    else if(s.index===0)tip=phone?'点地面接管角色\n点墙射出墙杆':'点地面移动角色，引导飞锯回程　 /　点墙射出剩余墙杆'
+    else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
+    else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
+  }
+  $('tip').textContent=tip
+  if(plan){
+    const marks=r.short?'':'<div class="lineup">'+Array.from({length:r.perDay},(_,i)=>'<i class="'+(i+1<r.beat?'done':i+1===r.beat?'current':'')+'"></i>').join('')+'</div>'
+    const sign=(s.overrun?' · 引敌':'')+(s.scouted?' · 已侦察':'')
+    const label=(r.short?'速战':r.beat+' / '+r.perDay+' 波')+'　'+(W>1000?days[r.day-1]:r.name)+sign+'　›'
+    $('strip').innerHTML=marks+btn('forecast',label)
+  }else if(fight){
+    $('strip').innerHTML='<div class="stagebar"><b id="progress"></b></div><button id="arrival" data-act="forecast"></button>'
+  }else $('strip').innerHTML=''
+  progress()
+}
+function progress(){
+  const s=game
+  const boss=s.enemies.find(e=>foe[e.k].boss)
+  $('boss').hidden=!boss
+  if(boss){
+    $('boss').innerHTML=foe[boss.k].name+'<div><b style="width:'+clamp(boss.hp/boss.max*100,0,100)+'%"></b></div>'
+  }
+  if(s.phase!=='fight'||!$('progress'))return
+  $('progress').style.width=Math.min(100,100*s.t/s.info.seconds)+'%'
+  const p=s.queue[0]
+  const time=p?Math.ceil(p.at-s.t):0
+  const brief=W<740
+  let next=''
+  if(p&&(s.scouted||time<=3)){
+    next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
+  }
+  $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):'余敌 '+s.enemies.length)+next
+}
+function forecast(){
+  const s=game,r=s.info,shop=layout(s),plan=s.phase==='plan'
+  const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
+  const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k)))]
+  const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
+  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':'')+'</div>').join('')
+  const extra=r.short?3:1
+  let body=sub(trialClue(s))
+  if(plan){
+    body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
+    if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
+  }
+  body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
+  if(events)body+='<div class="events">'+events+'</div>'
+  body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
+  if(!s.scouted)body+=sub('后续增援将在入场前三秒预警。')
+  if(s.report&&plan){
+    const m=s.report
+    body+=heading('上一波')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
+      (m.star?types[m.star].name+'造成的伤害最高。':'')+(m.well?'回收井产出 '+m.well+' 个零件。':''))
+  }
+  modal('forecast',cnDay(r.day)+' · '+r.name,body+btn('back','返回战场','solid fill bottom'))
+}
+function coreShop(){
+  const s=game,l=layout(s),plan=s.phase==='plan'
+  let html='<div class="results"><span>浮核耐久<strong>'+s.hp+' / '+s.maxHp+'</strong></span><span>零件<strong>'+s.money+'</strong></span><span>建筑<strong>'+s.towers.length+' / '+l.cap+'</strong></span></div>'
+  if(plan){
+    html+=item('修复浮核',s.repaired?'本波已修复。':'恢复 3 点耐久，每波一次。',btn('repair','修复 '+price(3),'line','',s.repaired||s.hp>=s.maxHp||s.money<3))
+    html+=item('扩建阵地',l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。',l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
+    html+=sub('回收返还全部投入。最多放置两口回收井。')
+    if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
+  }else html+=sub('战斗结束后可修复浮核和扩建。')
+  html+=heading('本局成长')+
+    sub(formations[s.origin].title+'　'+formations[s.origin].effect)+
+    (s.owned.length?s.owned.map(k=>item(gifts[k].name,gifts[k].desc)).join(''):sub('守住一天后，从三项改装中选一项带入下一日。'))
+  modal('core','浮核工房',html+btn('back','返回战场','solid fill bottom'))
+}
+function giftView(){
+  const s=game,r=s.info,cards=offer(s.seed,r.day,s.owned)
+  const html=sub('带一项改装进入下一天，本局持续生效。守住本波获得 '+s.report.parts+' 个零件。')+
+    '<div class="grid">'+cards.map(k=>{
+      const a=gifts[k]
+      return btn('gift',icon(a.k)+'<strong>'+a.name+'</strong><small>'+a.desc+'</small><b>选择　→</b>','gift',k)
+    }).join('')+'</div>'+sub('下一日　·　'+days[r.day-1]+'。'+trialClue(s))
+  modal('gift','选择改装',html,{lock:true,wide:true,kicker:cnDay(r.day-1)+' 守住了　 /　'+s.hp+' 点耐久'})
+}
+function resultView(){
+  const s=game,win=s.phase==='won',r=s.info
+  let headline=win?'第八日':'浮核破碎'
+  const m=s.report
+  const defeat=(m?.lane?laneName[m.lane]+'失守。':'')+
+    (r.final?foe[s.trial.boss].tip:'可以把后排火力向漏敌方向挪一点，给接锯手留出回程。')
+  const lead=win?s.trial.story+' 这是浮核记住的第一个明天。':defeat
+  const html='<p class="lead">'+lead+'</p>'+
+    '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
+    '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(s.record.seconds)+'</strong></span></div>'+
+    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
+    sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
+    '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
+    btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
+  modal('result',headline,html,{lock:true,kicker:cnDay(r.day)+' · '+r.name+'　 /　'+formations[s.origin].title})
+}
+function settle(){
+  if(!slot.reported&&saveResult(slot.book,game))slot.reported=true
+}
+function phaseChange(){
+  ui.paused=false;ui.undo=[]
+  clearDrawer()
+  if(game.phase==='won'||game.phase==='lost'&&!game.retries)settle()
+  const locked=!unlock(slot.book,'swarm')
+  checkpoint()
+  hud()
+  if(game.phase==='gift')giftView()
+  else if(game.phase==='won'||game.phase==='lost')resultView()
+  else if(game.report)toast(lastSummary(game.report),1550)
+  if(locked&&unlock(slot.book,'swarm'))toast('已解锁花群开局',2350)
+}
+function change(fn){
+  const raw=serialize(game)
+  if(!fn())return false
+  ui.undo.push(raw)
+  if(ui.undo.length>36)ui.undo.shift()
+  clearDrawer()
+  playSound('buy')
+  checkpoint()
+  hud()
+  return true
+}
+
+function clearDrawer(){
+  ui.cursor=null
+  ui.selected=null
+  ui.moving=null
+  ui.hoverType=null
+  $('drawer').hidden=true
+  $('drawer').innerHTML=''
+}
+function locate(){
+  if(!ui.selected)return
+  const el=$('drawer'),t=ui.selected.i!=null?game.towers[ui.selected.i]:ui.selected
+  const [x,y]=project(t.x,t.y,.56),w=el.offsetWidth,h=el.offsetHeight
+  const left=x<W/2?x+S*1.36+15:x-w-S*1.36-15
+  const vert=W<650&&H>530
+  el.style.left=clamp(vert?(W-w)/2:left,9,W-w-15)+'px'
+  el.style.top=clamp(vert?(y>H*.5?56:H-h-15):y-h*.46,9,H-h-15)+'px'
+}
+function showDrawer(selection){
+  clearDrawer()
+  ui.selected=selection
+  const t=game.towers[selection.i]
+  const title=t?types[t.k].name+'　'+levelName[t.l-1]:'建造　'+game.towers.length+' / '+layout(game).cap
+  let html='<div class="bar"><h2>'+title+'</h2>'+closeBtn('dismiss')+'</div>'
+  if(t){
+    const v=types[t.k]
+    html+='<p>'+v.desc+'</p><p class="accent">'+(t.path?v.branches[t.path-1].join(' · '):v.level[t.l-1])+'</p>'+
+      '<div class="bar actions">'+btn('relocate',icon('pin')+'迁移')+btn('sell','回收 +'+invested(t.k,t.l))+'</div>'
+    if(t.l<3){
+      const cost=fee(t.k,t.l+1),poor=game.money<cost,space=room(game,t.x,t.y,t.k,selection.i,t.l+1)
+      if(!space)html+=sub('两侧空间不足。迁移后才能加宽。')
+      else if(t.l===1){
+        html+=btn('upgrade','升级　'+v.level[1]+' · '+cost,'solid fill',0,poor)
+      }else{
+        html+='<h4>选择专精</h4>'+v.branches.map(([name,desc],i)=>btn('upgrade',
+          '<span><strong>'+name+'</strong><small>'+desc+'</small></span>'+price(cost),'fork',i+1,poor)).join('')
+      }
+      if(poor)html+=sub('升级还差 '+(cost-game.money)+' 个零件。')
+    }
+  }else{
+    const l=layout(game),full=game.towers.length>=l.cap
+    if(full)html+=btn('core','建筑已满 · 去工房扩建','solid fill bottom')
+    else html+='<div class="catalog">'+keys.map(k=>{
+      const def=types[k],cost=def.cost[0]
+      const space=room(game,selection.x,selection.y,k)
+      const limit=k==='well'&&game.wells.length>=2
+      const desc=!space?'这里放不下':limit?'已达两口上限':def.tag
+      return btn('build',icon(k)+'<div><b>'+def.name+'</b><small>'+desc+'</small></div>'+price(cost),'',k,game.money<cost||!space||limit)
+    }).join('')+'</div>'
+    if(!full&&game.money<3)html+=sub('零件不足。守住下一波，或回收已有建筑。')
+  }
+  const el=$('drawer')
+  el.hidden=false;el.innerHTML=html
+  for(const b of el.querySelectorAll('[data-act="build"]')){
+    b.onpointerenter=b.onfocus=()=>ui.hoverType=b.dataset.arg
+    b.onpointerleave=b.onblur=()=>ui.hoverType=null
+  }
+  locate()
+  hud()
+}
+function start(){
+  if(ui.modal||ui.moving!=null||ui.screen!=='field')return
+  clearDrawer()
+  if(game.phase==='plan'){
+    if(!game.towers.length){
+      toast('请先在浮核附近建一座塔。')
+      return
+    }
+    checkpoint()
+    begin(game)
+    game.sounds.length=0
+    playSound('go')
+    ui.undo=[];ui.paused=false
+    resetClock()
+    toast('')
+  }else if(game.phase==='fight')ui.paused=!ui.paused
+  hud()
+}
+function enterField(s){
+  game=s
+  ui.screen='field'
+  $('intro').hidden=true
+  $('field').hidden=false
+  ui.undo=[];ui.paused=false
+  clearSheet()
+  clearDrawer()
+  fit()
+  resetClock()
+  hud()
+  if(s.phase==='gift')giftView()
+  if(['won','lost'].includes(s.phase))resultView()
+}
+function endToTitle(){
+  settle()
+  slot.game=null
+  writeSlot()
+  titleView()
+}
+function askEnd(playAgain){
+  const s=game
+  if(s.phase==='lost'&&s.retries>0)
+    return modal('endChoice','放弃剩余回溯？',sub('本局将以失守结束，并计入战绩。')+
+      '<div class="actions">'+btn('back','返回战报','line')+btn(playAgain?'againConfirmed':'endConfirmed','确认结束','solid')+'</div>',{parent:'result'})
+  if(playAgain)again()
+  else endToTitle()
+}
+function again(){
+  const {mode,origin,seed,danger}=game
+  settle()
+  startRun({mode,origin,seed,danger})
+}
+Object.assign(actions,{
+  core(){clearDrawer();coreShop()},
+  forecast(){clearDrawer();forecast()},
+  menu(){clearDrawer();openMenu()},
+  start,
+  speed(){ui.rate=(ui.rate+1)%rates.length;hud()},
+  fit(){fit()},
+  recall(){if(guide(game,null,null))hud()},
+  retry(){
+    const next=retry(game)
+    if(!next)return toast('这次回溯不可用。')
+    slot.reported=false
+    enterField(next)
+    checkpoint()
+    toast('回到开战前　·　剩余 '+game.retries+' 次')
+  },
+  replay(){askEnd(true)},
+  finish(){askEnd(false)},
+  againConfirmed:again,endConfirmed:endToTitle,
+  gift(key){
+    if(choose(game,key)){
+      playSound('gift')
+      clearSheet()
+      checkpoint()
+      hud()
+      toast('获得改装　·　'+gifts[key].name)
+    }
+  },
+  build(k){
+    const t=ui.selected
+    if(t&&!change(()=>build(game,t.x,t.y,k)))toast('这里暂时无法建造。')
+  },
+  undo(){
+    if(game.phase!=='plan'||!ui.undo.length)return
+    game=deserialize(ui.undo.pop())
+    clearDrawer()
+    checkpoint()
+    hud()
+    toast('已撤销',760)
+  },
+  repair(){
+    if(change(()=>repair(game))){coreShop();toast('浮核已修复',1000)}
+  },
+  expand(){
+    if(change(()=>expand(game))){coreShop();toast('建筑上限 +1',1000)}
+  },
+  scout(){if(change(()=>scout(game)))forecast()},
+  risk(){if(change(()=>risk(game)))forecast()},
+  sell(){change(()=>sell(game,ui.selected.i))},
+  upgrade(branch){change(()=>upgrade(game,ui.selected.i,+branch))},
+  relocate(){
+    const i=ui.selected.i
+    clearDrawer()
+    ui.moving=i
+    hud()
+  },
+  dismiss(){clearDrawer();hud()}
+})
