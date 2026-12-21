@@ -8,7 +8,8 @@
 <style>
 *{box-sizing:border-box}
 body{background:#b9b9bd;color:#23252a;font:15px/1.4 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;overflow:hidden;user-select:none;font-variant-numeric:tabular-nums}
-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:manipulation}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.dragging{cursor:grabbing}
 header,header>div,button{display:flex;align-items:center}
 header{position:fixed;top:max(12px,env(safe-area-inset-top));left:3.4%;right:2.6%;justify-content:space-between;pointer-events:none}
 header>div{gap:20px}
@@ -16,6 +17,7 @@ strong{font-size:14px;letter-spacing:.06em}
 #nutrient{display:flex;gap:7px;align-items:center}
 #nutrient svg{width:17px;height:20px}
 #tools{gap:4px;pointer-events:auto}
+#speed{font-weight:600}
 button{appearance:none;justify-content:center;font:inherit;background:none;color:inherit;outline-offset:1px;border:none;cursor:pointer;min-height:42px;min-width:42px;padding:0 8px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button svg{width:19px;height:19px}
 button:focus-visible{outline:2px solid #173f3d}
@@ -99,7 +101,7 @@ dialog p{font-size:14px;margin:5px 0}
 }
 @media(max-width:375px){
   header>div{gap:6px}
-  #tools button{min-width:33px}
+  #tools button{min-width:32px;padding:0 4px}
   #nutrient svg{width:13px}
   #day small{display:none}
   #options .desc{max-width:36vw}
@@ -121,12 +123,14 @@ dialog p{font-size:14px;margin:5px 0}
 </style>
 </head>
 <body>
-<canvas id="field" aria-label="青绿方块采集金色养分，陶红敌群靠近时方块展开成塔，菱形卫士自动迎击。"></canvas>
+<canvas id="field" aria-label="可拖动地图，按 Home 还原视角。青绿方块采集金色养分，陶红敌群靠近时方块展开成塔，菱形卫士自动迎击。"></canvas>
 <header>
  <div><strong id="day">DAY <span id="date">1</span><small> / 7</small></strong><span id="time">05:00</span>
   <span id="nutrient" title="养分"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 4</span></span>
  </div>
  <div id="tools">
+  <button id="recenter" hidden aria-label="还原视角" title="还原视角 (Home)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15M12 7L16 12L12 17L8 12Z"/></svg></button>
+  <button id="speed" title="切换倍速 (F)">1×</button>
   <button id="map" title="本能脑图 (B)" aria-label="本能脑图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6 12 12 19 5M12 12 6 19M12 12 19 18"/><g fill="#b9b9bd"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="5" r="2.3"/><circle cx="6" cy="19" r="2.3"/><circle cx="19" cy="18" r="2.3"/><circle cx="12" cy="12" r="3.1"/></g></svg>脑图</button>
   <button id="pause" title="暂停" aria-label="暂停">
    <svg viewBox="0 0 20 20" fill="currentColor"><path id="symbol" d="M5 3H8V17H5ZM12 3H15V17H12Z"/></svg>
@@ -643,8 +647,10 @@ const clay=['#ffb39c','#e47a5f','#ae4839','#cb5944']
 const gold=['#fff1b1','#f6c55f','#bd7c26','#df9f38']
 const dark=['#676972','#535762','#373b45','#454954']
 const ink='#343842', cast='#81838e'
-let width,height,pixel,portrait,zoom,physical,center,mid
+let width,height,pixel,portrait,zoom,physical,center,mid,sideCenter,framing
+let manual=null,drag=null
 function resize(){
+  stopDrag()
   width=field.clientWidth;height=field.clientHeight
   pixel=Math.min(3,devicePixelRatio||1)
   field.width=Math.round(width*pixel);field.height=Math.round(height*pixel)
@@ -655,8 +661,9 @@ function camera(s){
   const margin=height<=540?109:portrait?168:153
   const top=s.prompt||s.result?Math.max(margin,$('decision').getBoundingClientRect().bottom+10):margin
   const space=Math.max(40,height-top-22)
-  const t=clamp((s.visibility-782)/260,0,1)
-  center=424+145*t
+  const t=framing=manual?.framing??clamp((s.visibility-782)/260,0,1)
+  center=manual?.x??424+145*t
+  sideCenter=manual?.y??0
   mid=top+space*.5
   physical=portrait?Math.min(width/510,space/(830+220*t)):Math.min(width/(914+175*t),space/512)
   zoom=Math.min(2.5,physical*(portrait?1.06:width<900?1.04:1))
@@ -664,9 +671,43 @@ function camera(s){
   ctx.lineJoin='round';ctx.lineCap='round'
 }
 function project(p){
-  return portrait?[width/2+p.y*physical,mid-(p.x-center)*physical]:
-    [width/2+(p.x-center)*physical,mid+p.y*physical]
+  return portrait?[width/2+(p.y-sideCenter)*physical,mid-(p.x-center)*physical]:
+    [width/2+(p.x-center)*physical,mid+(p.y-sideCenter)*physical]
 }
+// 镜头只改变投影。侦察和遮挡始终读取模拟中的世界坐标。
+function stopDrag(){
+  if(drag&&field.hasPointerCapture(drag.id))field.releasePointerCapture(drag.id)
+  drag=null
+  field.classList.remove('dragging')
+}
+function recenter(){
+  stopDrag()
+  manual=null
+  $('recenter').hidden=true
+  draw(game)
+}
+field.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||drag||!physical||modal())return
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+  if(e.isTrusted)field.setPointerCapture(e.pointerId)
+  field.classList.add('dragging')
+})
+field.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id||modal())return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return
+  drag.moved=true
+  drag.x=e.clientX;drag.y=e.clientY
+  manual={x:clamp(center+(portrait?dy:-dx)/physical,-340,RIVAL.x+420),
+    y:clamp(sideCenter-(portrait?dx:dy)/physical,-610,610),framing}
+  $('recenter').hidden=false
+  draw(game)
+})
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  field.addEventListener(type,e=>{if(drag?.id===e.pointerId)stopDrag()})
+}
+window.addEventListener('blur',stopDrag)
+$('recenter').onclick=recenter
 function polygon(points,color,line=ink,weight=1){
   ctx.beginPath()
   for(const p of points)ctx.lineTo(p[0],p[1])
@@ -863,6 +904,19 @@ function effects(s){
 function draw(s){
   camera(s)
   ctx.clearRect(0,0,width,height)
+  ctx.save()
+  if(manual){
+    const top=(s.prompt||s.result?$('decision'):$('feedback')).getBoundingClientRect().bottom
+    const inset=Math.max($('tools').getBoundingClientRect().bottom,top)+5
+    if(!s.seen){
+      const [x,y]=project({x:s.visibility,y:0})
+      const fog=portrait?ctx.createLinearGradient(0,y+28,0,y-54):ctx.createLinearGradient(x-28,0,x+54,0)
+      fog.addColorStop(0,'rgba(58,59,64,0)')
+      fog.addColorStop(1,'rgba(58,59,64,.12)')
+      ctx.fillStyle=fog;ctx.fillRect(0,0,width,height)
+    }
+    ctx.beginPath();ctx.rect(0,inset,width,height);ctx.clip()
+  }
   const objects=[]
   function put(p,w,h,render,alpha=1){
     if(alpha<=0)return
@@ -893,8 +947,27 @@ function draw(s){
     ctx.restore()
   }
   if(!s.result)effects(s)
+  ctx.restore()
 }
 const SAVE='huiyou.seven.hy1'
+const rates=[1,2,4,8],speedKey='huiyou.dev.rate'
+let rate=1
+try{
+  const pref=Number(localStorage.getItem(speedKey))
+  if(rates.includes(pref))rate=pref
+}catch{}
+function speedLabel(){
+  setText($('speed'),rate+'×')
+  $('speed').setAttribute('aria-label','当前 '+rate+' 倍速，点按切换')
+}
+function changeSpeed(){
+  if(game.result||modal())return
+  rate=rates[(rates.indexOf(rate)+1)%rates.length]
+  speedLabel()
+  try{localStorage.setItem(speedKey,String(rate))}catch{}
+}
+$('speed').onclick=changeSpeed
+speedLabel()
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 let lastStored=null
 function restore(){
@@ -984,6 +1057,7 @@ function promptUI(s){
   $('question').classList.toggle('big',done)
   $('pause').hidden=!!s.prompt||done
   $('reset').hidden=done
+  $('speed').hidden=done
   $('options').replaceChildren()
   if(done){
     recap(s)
@@ -1043,6 +1117,7 @@ function update(){
 }
 function refresh(replace=false){
   last=performance.now();accum=0
+  if(replace){stopDrag();manual=null;$('recenter').hidden=true}
   update();draw(game);save(replace)
 }
 function restart(seed,legacy=''){
@@ -1197,6 +1272,8 @@ document.addEventListener('keydown',e=>{
     return
   }
   if(modal())return
+  if(e.code==='KeyF'){e.preventDefault();changeSpeed();return}
+  if(e.code==='Home'){e.preventDefault();recenter();return}
   if(e.code==='Space'&&!game.prompt&&!game.result){e.preventDefault();pauseGame()}
   if(game.prompt&&['1','2','3'].includes(e.key))choose(Number(e.key)-1)
 })
@@ -1210,7 +1287,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>save())
 function loop(now){
   if(!document.hidden&&!paused&&!modal()&&!game.prompt&&!game.result){
-    accum+=clamp((now-last)/1000,0,.25)
+    accum+=clamp((now-last)/1000,0,.25)*rate
     if(accum>=STEP){
       let checkpoint=false
       while(accum>=STEP&&!game.prompt&&!game.result){
