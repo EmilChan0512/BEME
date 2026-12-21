@@ -462,6 +462,41 @@ button.close .icon{width:20px;height:20px}
 #sheet .pages{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 @media(max-width:640px){#sheet .pages{grid-template-columns:1fr}}
 @media(max-width:370px){#sheet .options{gap:4px}#sheet .options button{padding-inline:3px}}
+
+#viewer .scrub #practice{font-size:14px;padding-inline:13px}
+@media(max-width:580px){
+ #viewer .scrub #practice{position:absolute;right:0;bottom:calc(100% + 9px);font-size:13px}
+ #viewer .bar{gap:4px}
+ #reviewHp{text-align:center}
+ #viewerTitle{white-space:nowrap}
+}
+#sheet .practiceScore{display:grid;grid-template-columns:1fr repeat(2,minmax(72px,1fr));padding:10px 0;border-top:1px solid var(--grey);font-size:14px}
+#sheet .practiceScore b{text-align:right}
+#sheet .practiceScore b:last-child{color:var(--blue)}
+
+#sheet .lessons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 22px}
+#sheet .lessons button{white-space:normal;text-align:left;gap:13px;padding:12px;background:white;color:var(--blue);border:1px solid #b4b9ce}
+#sheet .lessons button:hover{border-color:var(--blue);background:var(--light)}
+#sheet .lessons button span{flex:1}
+#sheet .lessons button small{display:block;color:var(--quiet);font-weight:400;margin-top:3px}
+#sheet .lessons .icon:first-child{width:35px;height:35px}
+@media(max-width:650px){#sheet .lessons{grid-template-columns:1fr;gap:6px}}
+
+#sheet canvas{position:static;display:block;inset:auto;background:var(--floor);height:auto;width:100%}
+#sheet .modelThumb{display:block;flex:0 0 78px;width:78px;height:78px;padding:0;min-height:0;overflow:hidden}
+#sheet .modelThumb canvas{touch-action:pan-y}
+#sheet .modelThumb:hover{outline:2px solid var(--blue);outline-offset:2px}
+#sheet #sculpt{cursor:grab;touch-action:none;object-fit:contain;max-height:43dvh}
+#sheet #sculpt:active{cursor:grabbing}
+#sheet .orbit button{font-size:24px;padding:0;line-height:1}
+#sheet .orbit .sub{font-size:12px}
+@media(max-width:370px){
+ #sheet .inventory .item{gap:10px}
+ #sheet .modelThumb{flex-basis:62px;width:62px;height:62px}
+}
+
+#sheet .inventory .price .icon{height:18px;width:18px}
+#sheet .orbit button:last-child .icon{transform:scaleX(-1)}
 </style>
 </head>
 <body>
@@ -526,6 +561,7 @@ button.close .icon{width:20px;height:20px}
       <time id="moment"></time>
       <input aria-label="回放进度" id="seek" type="range" min="0" step="1" value="0">
       <button id="reviewSpeed" data-act="reviewSpeed"></button>
+      <button id="practice" data-act="practice" class="solid">从这里试守</button>
     </div>
   </section>
   <aside id="drawer" hidden aria-label="布防操作"></aside>
@@ -2154,16 +2190,18 @@ function pixel(r,g,b){
  const x=Math.round(255*r),y=Math.round(255*g),z=Math.round(255*b)
  return littleEndian?0xff000000|z<<16|y<<8|x:x<<24|y<<16|z<<8|255
 }
-function flushSoftware(pilotBegin){
- const w=canvas.width,h=canvas.height
- if(!raster||raster.image.width!==w||raster.image.height!==h){
-  const image=flat.createImageData(w,h)
-  raster={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+function flushSoftware(pilotBegin,target=flat,width=W,height=H,surface=null){
+ const w=target.canvas.width,h=target.canvas.height
+ if(target===flat)surface=raster
+ if(!surface||surface.image.width!==w||surface.image.height!==h){
+  const image=target.createImageData(w,h)
+  surface={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+  if(target===flat)raster=surface
  }
- const {image,rgba,depth}=raster
+ const {image,rgba,depth}=surface
  rgba.fill(pixel(...ground))
  depth.fill(-64)
- const xScale=w/W,yScale=h/H
+ const xScale=w/width,yScale=h/height
  const ghost=pixel(.67,.76,1)
  function paint(layer,first,end,mode){
   const data=layer.data
@@ -2203,7 +2241,8 @@ function flushSoftware(pilotBegin){
  paint(faces,pilotBegin,faces.n,1)
  paint(lines,0,lines.n,1)
  shadows.n=faces.n=lines.n=0
- flat.putImageData(image,0,0)
+ target.putImageData(image,0,0)
+ return surface
 }
 function edge(a,b,w,tone){
  const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)
@@ -2529,7 +2568,14 @@ function foeModel(e,time,battle){
   }
   diamond(joint(m,0,-.32,.02),.48,.47,'glow')
  }else{
-  const r=k==='seed'?.72:1,col=flash?'light':'lime'
+  const r=1,col=flash?'light':'lime'
+  if(k==='seed'){
+   // A freshly split bud still carries a shard of the violet shell.
+   disc(joint(m,0,0,-.046),.6,.61,.42,col,5,.73,.83)
+   disc(joint(m,0,.12,.17,0,-.46,.14*stride),.29,.49,.32,flash?'light':'grape',5,.13)
+   diamond(joint(m,0,-.245,-.015),.18,.22,'glow')
+   return
+  }
   disc(m,.77*r,.81*r,.6*r,col,6,.6,.87)
   for(let j of [-1,1]){
    const wing=joint(m,j*.31*r,-.09*r,.065,0,.46+j*stride*.18,-j*.32)
@@ -3235,7 +3281,10 @@ function icon(key){
 }
 const esc = raw=>String(raw).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const pad=n=>String(n).padStart(2,'0')
-const asClock=seconds=>pad(Math.floor(seconds/60))+'∶'+pad(Math.floor(seconds%60))
+const asClock=seconds=>{
+  const wholeSeconds=Math.floor(seconds+1e-7)
+  return pad(Math.floor(wholeSeconds/60))+'∶'+pad(wholeSeconds%60)
+}
 const cnDay=n=>'第'+'一二三四五六七'[n-1]+'日'
 const modeName=m=>m==='journey'?'七日长局':'七日速战'
 function btn(act,html,css='',arg='',disabled=false,title=''){
@@ -3319,7 +3368,7 @@ let game=slot.game || newRun()
 let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
-  screen:'title', tape:null, view:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
+  screen:'title', tape:null, view:null, practice:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
   paused:false, stationing:false, zone:false, placing:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
@@ -3343,6 +3392,7 @@ function writeSlot(){
   }
 }
 function checkpoint(){
+  if(ui.practice)return
   slot.game=game
   discover(slot.book,game)
   writeSlot()
@@ -3451,18 +3501,25 @@ function clearSheet(){
 }
 function back(){
   const parent=ui.parent
-  if(ui.modal==='gift'||ui.modal==='result')return
+  if(ui.modal==='gift'||ui.modal==='result'||ui.modal==='practiceEnd')return
   if(parent==='menu')return openMenu()
   if(parent==='settings')return showSettings()
   if(parent==='result')return resultView()
   if(parent==='gift')return giftView()
   if(parent==='forecast')return forecast()
-  if(parent==='archive')return archive()
+  if(parent==='archive'){
+    const pos=ui.exhibit?.pos||0
+    archive()
+    $('sheet').scrollTop=pos
+    ui.exhibit=null
+    return
+  }
   clearSheet()
   if(ui.screen==='field')hud()
   else if(ui.screen==='title')titleView()
 }
 function openMenu(){
+  if(ui.practice)return practiceMenu()
   const resume=game.phase==='plan'?'返回布防':'返回战场'
   modal('menu',cnDay(game.info.day)+'　'+game.info.name,
     sub(modeName(game.mode)+(game.danger?' · 险境':'')+'　种子 '+game.seed+'　剩余回溯 '+game.retries+' 次')+
@@ -3503,12 +3560,17 @@ function showSettings(){
 function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
+    (ui.screen==='title'?heading('试守残局　·　能救回来吗？')+
+      sub('从一次失守前接管，试着撑到最后。可以反复尝试，不影响存档。')+
+      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='wall'?'wall':'saw')+
+        '<span><strong>'+l.title+'</strong><small>'+l.skill+'</small></span>'+icon('arrow'),'line',k)).join('')+'</div>':'')+
     item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
+    item('试守','打开本波战报，回放到想改变的一刻，点「从这里试守」。可以反复练习射墙、收养和接锯。试守不改原战果，也不消耗回溯。')+
     item('遗传','通关后，选过的改装会记入图鉴里的手记。开始新局时，可以用 '+legacyFee+' 个开局零件换一项已收录的改装。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
     sub('常规长局可回溯三次，速战一次。险境没有回溯。审判者受到的减速较弱，冲入浮核时会直接摧毁它。'),
@@ -3534,14 +3596,14 @@ function archive(){
   let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩'],['journal','手记']]
     .map(([k,n])=>selectBtn('tab',k,n,k===ui.tab)).join('')+'</div>'
   if(ui.tab==='enemies'){
-    html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种敌人后，开放花群阵容。')
+    html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种后开放花群阵容。点模型可旋转查看。')
     html+='<div class="inventory">'+Object.entries(foe).map(([k,e])=>
-      b.seen.includes(k)?'<div class="item">'+icon(e.boss?'badge':e.special?'pod':e.air?'swarm':e.heavy?'forge':'arc')+
+      b.seen.includes(k)?'<div class="item">'+modelThumb(k)+
        '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':e.special?'可收养':'撞击伤害 '+e.hit)+'</p></div></div>':
        '<div class="item lock">'+icon('lock')+'<h4>'+(e.boss?'未知审判者':'未遇见')+'</h4></div>').join('')+'</div>'
   }else if(ui.tab==='towers'){
-    html+='<div class="inventory">'+Object.entries(types).map(([k,t])=>
-      '<div class="item">'+icon(k)+'<div><h3>'+t.name+'　'+price(t.cost[0])+'</h3><p>'+t.desc+'</p>'+
+    html+=sub('点击缩略图可旋转查看建筑。')+'<div class="inventory">'+Object.entries(types).map(([k,t])=>
+      '<div class="item">'+modelThumb(k)+'<div><h3>'+t.name+'　'+price(t.cost[0])+'</h3><p>'+t.desc+'</p>'+
       t.branches.map(a=>'<p><b>'+a[0]+'</b>　'+a[1]+'</p>').join('')+'</div></div>').join('')+'</div>'
   }else if(ui.tab==='marks'){
     html+=sub('已点亮 '+marks.length+' / '+badges.length+' 枚徽记。')+'<div class="inventory">'+badges.map(a=>
@@ -3555,6 +3617,7 @@ function archive(){
       cnDay(runInfo(r.mode,r.index).day)+'　击破 '+r.kills+'　'+asClock(r.seconds)+'　种子 '+r.seed)).join(''):sub('第一局结束后，这里会留下记录。')
   }
   modal('archive','图鉴',html,{wide:true,parent:ui.screen==='field'?'menu':''})
+  renderThumbs()
 }
 function giftStatus(k){
   const n=game.record.uses[k]||0
@@ -3696,6 +3759,9 @@ function hud(){
   const s=game,r=s.info,plan=s.phase==='plan',fight=s.phase==='fight'
   $('field').classList.toggle('closed',!plan&&!fight)
   $('wave').innerHTML='<strong>'+cnDay(r.day)+'</strong><span class="mark">/  七日</span><span class="name">'+r.name+'</span>'
+  $('wave').dataset.act=ui.practice?'endPractice':'forecast'
+  $('wave').setAttribute('aria-label',ui.practice?'结束试守':'敌情与来袭顺序')
+  if(ui.practice)$('wave').innerHTML='<strong class="tint">‹ 试守</strong><span class="name">'+(ui.practice.lesson?.title||'返回录像')+'</span>'
   $('purse').innerHTML='<span class="hp'+(s.hp<6?' low':'')+'">'+icon('core')+s.hp+'</span><span>'+icon('part')+s.money+'</span>'
   $('menu').innerHTML=icon('menu')
   $('speed').textContent=ui.aim?'慢速':rates[ui.rate]+'×'
@@ -3715,6 +3781,8 @@ function hud(){
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.practice?.lesson)tip=phone?ui.practice.lesson.short:ui.practice.lesson.skill
+  else if(ui.practice)tip=phone?'试守中 · 不计战绩':'试守　/　'+asClock(ui.practice.at*dt)+' 起　·　不消耗回溯，不改写战果'
   else if(ui.stationing)tip=phone?'点空地驻守\n点角色取消':'点空地驻守，每波自动就位　 /　点角色取消'
   else if(ui.placing)tip=phone?'浅色区域内\n松手选位置':'拖到浅色区域，松手选择位置'
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
@@ -3850,6 +3918,7 @@ function settle(){
 }
 function phaseChange(){
   clearGestures();heldKeys.clear()
+  if(ui.practice)return practiceResult()
   ui.paused=false;ui.undo=[]
   clearDrawer()
   if(game.phase==='won'||game.phase==='lost'&&!game.retries)settle()
@@ -4121,7 +4190,7 @@ function showReport(parent=''){
     body+=heading('获得 '+m.parts+' 零件')+
       sub('守住本波 +'+basic+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
   }
-  if(canReview())body+=sub('仅保留最近一波回放。刷新或返回标题后仍可查看战报。')
+  if(canReview())body+=sub('回放中可以从任一刻试守。只保留最近一波录像，刷新或返回标题后仍可读战报。')
   modal('report',loss?'失守战报':r.name+' · 战报',body+btn('back','返回','solid fill bottom'),
     {parent,kicker:cnDay(r.day)+(r.short?'　/　速战':'　第 '+r.beat+' 波')})
 }
@@ -4140,6 +4209,7 @@ function updateReview(){
 function beginReview(where){
   if(!canReview())return
   const parent=ui.parent
+  toast('')
   clearSheet()
   clearGestures()
   $('field').hidden=true
@@ -4217,6 +4287,208 @@ Object.assign(actions,{
     updateReview()
   }
 })
+
+const lessons={
+  blade:{title:'最后六秒',seed:7,sell:2,at:22,skill:'点地面接管弥，让飞锯回程穿过敌群。',short:'点地面改变飞锯回程'},
+  wall:{title:'九杆齐发',seed:4,sell:0,at:3,skill:'等滚筒贴住折墙，点墙齐射。别等到墙杆全被撞碎。',short:'滚筒靠近时点墙齐射'}
+}
+function beginLesson(key){
+  if(ui.screen!=='title'||ui.modal!=='manual'||!Object.hasOwn(lessons,key))return
+  const l=lessons[key]
+  const original=newRun({mode:'rush',seed:l.seed})
+  sell(original,l.sell)
+  begin(original)
+  const tape=openTape(original)
+  original.silent=true
+  while(original.phase==='fight')captureStep(original,tape)
+  ui.practice={campaign:game,lesson:l,original,tape,at:Math.round(l.at/dt),rate:ui.rate,position:{...view}}
+  ui.screen='field'
+  $('intro').hidden=true
+  fit()
+  ui.practice.position={...view}
+  repeatPractice()
+}
+// A fork receives its own simulation. The campaign, tape, local save and viewer stay untouched.
+function beginPractice(){
+  const v=ui.view
+  if(!v||ui.practice||ui.screen!=='review')return
+  v.paused=true
+  const at=v.s.phase==='fight'&&!v.s.wait?v.frame:Math.max(0,v.frame-300)
+  ui.practice={original:game,viewer:v,at,tape:ui.tape,position:{...view},rate:ui.rate}
+  ui.view=null
+  ui.tape=null
+  ui.screen='field'
+  $('field').hidden=false
+  $('viewer').hidden=true
+  repeatPractice()
+}
+function repeatPractice(){
+  const p=ui.practice
+  if(!p)return
+  const v=openReplay(p.tape)
+  game=seekReplay(v,p.at)
+  $('field').hidden=false
+  canvas.style.cursor='grab'
+  heldKeys.clear()
+  clearGestures()
+  clearSheet()
+  toast('')
+  Object.assign(view,p.position)
+  camera()
+  animTime=game.t
+  ui.rate=0
+  ui.paused=true
+  resetClock()
+  hud()
+  toast(p.lesson?p.lesson.title+'　·　点继续开始':'试守从 '+asClock(p.at*dt)+' 开始，点继续接管',2000)
+}
+function practiceMenu(){
+  const l=ui.practice.lesson
+  modal('practiceMenu',l?l.title:'试守中',sub(l?l.skill+'试守不影响存档。':'离开后回到原录像。这里的操作和结果不会写入战局。')+
+    '<div class="stack">'+btn('back','返回试守'+icon('arrow'),'solid')+
+    btn('repeatPractice','重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
+    btn('endPractice',(l?'返回玩法':'返回原录像')+icon('back'))+'</div>')
+}
+function practiceResult(){
+  const p=ui.practice,first=p.original.report,second=game.report
+  const row=(key,a,b)=>'<div class="practiceScore"><span>'+key+'</span><b>'+a+'</b><b>'+b+'</b></div>'
+  const loss=game.phase==='lost',wasLost=p.original.phase==='lost'
+  const title=loss?'浮核失守':wasLost?'守回来了':'试守成功'
+  const delta=first.lostHp-second.lostHp
+  $('field').hidden=true
+  toast('')
+  const summary=delta?'浮核比原来'+(delta>0?'少':'多')+'受到 '+Math.abs(delta)+' 点伤害。':'浮核受到的伤害与原来相同。'
+  modal('practiceEnd',title,sub(p.lesson&&loss?p.lesson.skill:summary+'试守不会改变原战局。')+
+    row('本波','原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
+    row('损失耐久',first.lostHp,second.lostHp)+row('击破',first.killed,second.killed)+
+    row('接锯',first.catches,second.catches)+(p.lesson?row('射墙',p.original.record.walls,game.record.walls):row('收养',first.tamed||0,second.tamed||0))+
+    '<div class="actions">'+btn('repeatPractice','再试一次','line')+btn('endPractice',p.lesson?'返回玩法':'返回录像','solid')+'</div>',
+    {lock:true,kicker:'试守　/　'+asClock(p.at*dt)+' 起'})
+}
+function endPractice(){
+  const p=ui.practice
+  if(!p)return
+  clearGestures()
+  heldKeys.clear()
+  clearSheet()
+  toast('')
+  if(p.lesson){
+    game=p.campaign
+    ui.practice=null
+    ui.rate=p.rate
+    titleView()
+    manual()
+    return
+  }
+  game=p.original
+  ui.rate=p.rate
+  ui.paused=false
+  ui.view=p.viewer
+  ui.tape=p.tape
+  ui.practice=null
+  ui.screen='review'
+  $('field').hidden=true
+  $('viewer').hidden=false
+  Object.assign(view,p.position)
+  camera()
+  resetClock()
+  updateReview()
+}
+Object.assign(actions,{lesson:beginLesson,practice:beginPractice,repeatPractice,endPractice})
+
+// showcase.js
+'use strict'
+
+// Use the same meshes as combat. Small catalogue illustrations are rasterized just
+// once. Inspecting a model must not move the battlefield or create another GL context.
+const portraits=new Map()
+let exhibitSurface
+function showModel(c,k,angle,large=false){
+  const old=[S,A,B,C,V,cx,cy]
+  const w=large?460:134,h=large?254:134
+  const target=c.getContext('2d')
+  try{
+    A=cos(angle);B=sin(angle);C=.54;V=Math.sqrt(1-C*C)
+    S=large?80:42;cx=0;cy=0
+    const time=['wing','gale'].includes(k)?.6185:1.42
+    if(Object.hasOwn(types,k)){
+      const t={...makeTower(k,0,0),hp:112,max:112,erect:0,aim:-.2,kick:0,charge:8,barrel:0,disable:0,angle:.28}
+      towerModel(t,{phase:'fight',t:1.15,shots:[],origin:'arc'},time)
+      if(k==='pod'){
+        for(const j of [-1,1])blossom({x:j*.96,y:.89,aim:j*.28,flash:0,slot:1,open:j>0?1:.29},time)
+      }
+    }else if(k==='husk')chrysalis({x:0,y:0,life:4.1,left:2.4},time)
+    else foeModel({k,x:0,y:0,id:1,heading:0,flash:0,roll:.38,entry:0,tier:0,spike:0},time,true)
+    if(k==='wing'){
+      // Keep the detached shadow within the thumbnail while showing the wings from above.
+      for(let j=0;j<shadows.n;j+=6)shadows.data[j]-=S*.91
+    }
+    const layers=[faces,shadows,lines]
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
+    for(const {data,n} of layers)for(let i=0;i<n;i+=6){
+      left=Math.min(left,data[i]);right=Math.max(right,data[i])
+      top=Math.min(top,data[i+1]);bottom=Math.max(bottom,data[i+1])
+    }
+    const scale=Math.min(w/(right-left),h/(bottom-top))*(large?.82:.87)
+    for(const {data,n} of layers)for(let i=0;i<n;i+=6){
+      data[i]=w*.5+(data[i]-(left+right)*.5)*scale
+      data[i+1]=h*.5+(data[i+1]-(top+bottom)*.5)*scale
+    }
+    exhibitSurface=flushSoftware(faces.n,target,w,h,exhibitSurface)
+  }finally{
+    shadows.n=faces.n=lines.n=0
+    ;[S,A,B,C,V,cx,cy]=old
+  }
+}
+function modelThumb(k){
+  return btn('inspect','<canvas data-model="'+k+'" width="252" height="252"></canvas>','modelThumb',k,false,'旋转查看'+(types[k]||foe[k]).name)
+}
+function renderThumbs(){
+  for(const c of $('sheet').querySelectorAll('[data-model]')){
+    const k=c.dataset.model
+    if(!portraits.has(k)){
+      const thumb=document.createElement('canvas')
+      thumb.width=thumb.height=252
+      showModel(thumb,k,.61)
+      portraits.set(k,thumb)
+    }
+    c.getContext('2d').drawImage(portraits.get(k),0,0)
+  }
+}
+function rotateModel(angle){
+  if(ui.modal!=='inspect'||!ui.exhibit)return
+  ui.exhibit.angle=angle
+  showModel($('sculpt'),ui.exhibit.key,angle,true)
+}
+function inspectModel(k){
+  if(ui.modal!=='archive')return
+  const tower=ui.tab==='towers'&&Object.hasOwn(types,k)
+  if(!tower&&(ui.tab!=='enemies'||!slot.book.seen.includes(k)))return
+  const d=tower?types[k]:foe[k]
+  const group=tower?d.tag:d.boss?'审判者':d.special?'可收养':d.air?'飞行':d.heavy?'重甲':'地面'
+  const metric=tower?'造价 '+d.cost[0]+' 零件':d.boss?'不可漏过':d.special?'阵地侧翼':'撞击伤害 '+d.hit
+  const pos=$('sheet').scrollTop
+  modal('inspect',d.name,
+    '<canvas id="sculpt" aria-label="'+d.name+'模型，左右拖动旋转" width="1840" height="1016"></canvas>'+
+    '<div class="bar orbit">'+btn('rotate',icon('reset'),'',-1,false,'向左旋转')+
+    sub('左右拖动查看　·　方向键旋转')+btn('rotate',icon('reset'),'',1,false,'向右旋转')+'</div>'+
+    '<p class="lead">'+(tower?d.desc:d.tip)+'</p>'+
+    (tower?d.branches.map(([name,text])=>item(name,text)).join(''):''),
+    {parent:'archive',kicker:group+'　/　'+metric})
+  ui.exhibit={key:k,angle:.61,pos}
+  const c=$('sculpt')
+  rotateModel(.61)
+  let press
+  c.onpointerdown=e=>{
+    c.setPointerCapture(e.pointerId)
+    press={id:e.pointerId,angle:ui.exhibit.angle,x:e.clientX}
+  }
+  c.onpointermove=e=>{
+    if(press?.id===e.pointerId)rotateModel(press.angle+TAU*(e.clientX-press.x)/c.clientWidth)
+  }
+  c.onpointerup=c.onpointercancel=()=>{press=null}
+}
+Object.assign(actions,{inspect:inspectModel,rotate(dir){rotateModel(ui.exhibit.angle+Number(dir)*Math.PI/6)}})
 
 // input.js
 'use strict'
@@ -4462,6 +4734,9 @@ window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return
   wakeAudio()
   if(ui.modal){
+    if(ui.modal==='inspect'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+      e.preventDefault();actions.rotate(e.key==='ArrowRight'?1:-1)
+    }
     if(e.key==='Tab')trapFocus(e)
     if(e.key==='Escape'&&!e.repeat)back()
     return

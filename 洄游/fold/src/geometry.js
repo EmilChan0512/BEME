@@ -126,16 +126,18 @@ function pixel(r,g,b){
  const x=Math.round(255*r),y=Math.round(255*g),z=Math.round(255*b)
  return littleEndian?0xff000000|z<<16|y<<8|x:x<<24|y<<16|z<<8|255
 }
-function flushSoftware(pilotBegin){
- const w=canvas.width,h=canvas.height
- if(!raster||raster.image.width!==w||raster.image.height!==h){
-  const image=flat.createImageData(w,h)
-  raster={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+function flushSoftware(pilotBegin,target=flat,width=W,height=H,surface=null){
+ const w=target.canvas.width,h=target.canvas.height
+ if(target===flat)surface=raster
+ if(!surface||surface.image.width!==w||surface.image.height!==h){
+  const image=target.createImageData(w,h)
+  surface={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+  if(target===flat)raster=surface
  }
- const {image,rgba,depth}=raster
+ const {image,rgba,depth}=surface
  rgba.fill(pixel(...ground))
  depth.fill(-64)
- const xScale=w/W,yScale=h/H
+ const xScale=w/width,yScale=h/height
  const ghost=pixel(.67,.76,1)
  function paint(layer,first,end,mode){
   const data=layer.data
@@ -175,7 +177,8 @@ function flushSoftware(pilotBegin){
  paint(faces,pilotBegin,faces.n,1)
  paint(lines,0,lines.n,1)
  shadows.n=faces.n=lines.n=0
- flat.putImageData(image,0,0)
+ target.putImageData(image,0,0)
+ return surface
 }
 function edge(a,b,w,tone){
  const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)

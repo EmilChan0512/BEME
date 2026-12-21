@@ -20,6 +20,9 @@ function hud(){
   const s=game,r=s.info,plan=s.phase==='plan',fight=s.phase==='fight'
   $('field').classList.toggle('closed',!plan&&!fight)
   $('wave').innerHTML='<strong>'+cnDay(r.day)+'</strong><span class="mark">/  七日</span><span class="name">'+r.name+'</span>'
+  $('wave').dataset.act=ui.practice?'endPractice':'forecast'
+  $('wave').setAttribute('aria-label',ui.practice?'结束试守':'敌情与来袭顺序')
+  if(ui.practice)$('wave').innerHTML='<strong class="tint">‹ 试守</strong><span class="name">'+(ui.practice.lesson?.title||'返回录像')+'</span>'
   $('purse').innerHTML='<span class="hp'+(s.hp<6?' low':'')+'">'+icon('core')+s.hp+'</span><span>'+icon('part')+s.money+'</span>'
   $('menu').innerHTML=icon('menu')
   $('speed').textContent=ui.aim?'慢速':rates[ui.rate]+'×'
@@ -39,6 +42,8 @@ function hud(){
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.practice?.lesson)tip=phone?ui.practice.lesson.short:ui.practice.lesson.skill
+  else if(ui.practice)tip=phone?'试守中 · 不计战绩':'试守　/　'+asClock(ui.practice.at*dt)+' 起　·　不消耗回溯，不改写战果'
   else if(ui.stationing)tip=phone?'点空地驻守\n点角色取消':'点空地驻守，每波自动就位　 /　点角色取消'
   else if(ui.placing)tip=phone?'浅色区域内\n松手选位置':'拖到浅色区域，松手选择位置'
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
@@ -174,6 +179,7 @@ function settle(){
 }
 function phaseChange(){
   clearGestures();heldKeys.clear()
+  if(ui.practice)return practiceResult()
   ui.paused=false;ui.undo=[]
   clearDrawer()
   if(game.phase==='won'||game.phase==='lost'&&!game.retries)settle()

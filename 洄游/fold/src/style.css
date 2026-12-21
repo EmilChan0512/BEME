@@ -454,3 +454,38 @@ button.close .icon{width:20px;height:20px}
 #sheet .pages{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 @media(max-width:640px){#sheet .pages{grid-template-columns:1fr}}
 @media(max-width:370px){#sheet .options{gap:4px}#sheet .options button{padding-inline:3px}}
+
+#viewer .scrub #practice{font-size:14px;padding-inline:13px}
+@media(max-width:580px){
+ #viewer .scrub #practice{position:absolute;right:0;bottom:calc(100% + 9px);font-size:13px}
+ #viewer .bar{gap:4px}
+ #reviewHp{text-align:center}
+ #viewerTitle{white-space:nowrap}
+}
+#sheet .practiceScore{display:grid;grid-template-columns:1fr repeat(2,minmax(72px,1fr));padding:10px 0;border-top:1px solid var(--grey);font-size:14px}
+#sheet .practiceScore b{text-align:right}
+#sheet .practiceScore b:last-child{color:var(--blue)}
+
+#sheet .lessons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 22px}
+#sheet .lessons button{white-space:normal;text-align:left;gap:13px;padding:12px;background:white;color:var(--blue);border:1px solid #b4b9ce}
+#sheet .lessons button:hover{border-color:var(--blue);background:var(--light)}
+#sheet .lessons button span{flex:1}
+#sheet .lessons button small{display:block;color:var(--quiet);font-weight:400;margin-top:3px}
+#sheet .lessons .icon:first-child{width:35px;height:35px}
+@media(max-width:650px){#sheet .lessons{grid-template-columns:1fr;gap:6px}}
+
+#sheet canvas{position:static;display:block;inset:auto;background:var(--floor);height:auto;width:100%}
+#sheet .modelThumb{display:block;flex:0 0 78px;width:78px;height:78px;padding:0;min-height:0;overflow:hidden}
+#sheet .modelThumb canvas{touch-action:pan-y}
+#sheet .modelThumb:hover{outline:2px solid var(--blue);outline-offset:2px}
+#sheet #sculpt{cursor:grab;touch-action:none;object-fit:contain;max-height:43dvh}
+#sheet #sculpt:active{cursor:grabbing}
+#sheet .orbit button{font-size:24px;padding:0;line-height:1}
+#sheet .orbit .sub{font-size:12px}
+@media(max-width:370px){
+ #sheet .inventory .item{gap:10px}
+ #sheet .modelThumb{flex-basis:62px;width:62px;height:62px}
+}
+
+#sheet .inventory .price .icon{height:18px;width:18px}
+#sheet .orbit button:last-child .icon{transform:scaleX(-1)}

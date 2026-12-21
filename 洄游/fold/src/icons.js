@@ -46,7 +46,10 @@ function icon(key){
 }
 const esc = raw=>String(raw).replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const pad=n=>String(n).padStart(2,'0')
-const asClock=seconds=>pad(Math.floor(seconds/60))+'∶'+pad(Math.floor(seconds%60))
+const asClock=seconds=>{
+  const wholeSeconds=Math.floor(seconds+1e-7)
+  return pad(Math.floor(wholeSeconds/60))+'∶'+pad(wholeSeconds%60)
+}
 const cnDay=n=>'第'+'一二三四五六七'[n-1]+'日'
 const modeName=m=>m==='journey'?'七日长局':'七日速战'
 function btn(act,html,css='',arg='',disabled=false,title=''){

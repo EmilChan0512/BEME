@@ -229,7 +229,14 @@ function foeModel(e,time,battle){
   }
   diamond(joint(m,0,-.32,.02),.48,.47,'glow')
  }else{
-  const r=k==='seed'?.72:1,col=flash?'light':'lime'
+  const r=1,col=flash?'light':'lime'
+  if(k==='seed'){
+   // A freshly split bud still carries a shard of the violet shell.
+   disc(joint(m,0,0,-.046),.6,.61,.42,col,5,.73,.83)
+   disc(joint(m,0,.12,.17,0,-.46,.14*stride),.29,.49,.32,flash?'light':'grape',5,.13)
+   diamond(joint(m,0,-.245,-.015),.18,.22,'glow')
+   return
+  }
   disc(m,.77*r,.81*r,.6*r,col,6,.6,.87)
   for(let j of [-1,1]){
    const wing=joint(m,j*.31*r,-.09*r,.065,0,.46+j*stride*.18,-j*.32)

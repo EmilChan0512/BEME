@@ -7,7 +7,7 @@ function makeOutput(prefix) {
   return fs.mkdtempSync(path.join(process.env.QA_OUTPUT || require('node:os').tmpdir(), prefix+'-'))
 }
 async function launch(callback,options={}){
-  const b=await chromium.launch({channel:'chrome',headless:true})
+  const b=await chromium.launch({channel:process.env.FOLD_BROWSER||'chrome',headless:true})
   try{
     const c=await b.newContext({viewport:{width:1440,height:900},offline:true,hasTouch:true,...options})
     const p=await c.newPage()

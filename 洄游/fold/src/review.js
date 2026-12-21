@@ -52,7 +52,7 @@ function showReport(parent=''){
     body+=heading('获得 '+m.parts+' 零件')+
       sub('守住本波 +'+basic+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
   }
-  if(canReview())body+=sub('仅保留最近一波回放。刷新或返回标题后仍可查看战报。')
+  if(canReview())body+=sub('回放中可以从任一刻试守。只保留最近一波录像，刷新或返回标题后仍可读战报。')
   modal('report',loss?'失守战报':r.name+' · 战报',body+btn('back','返回','solid fill bottom'),
     {parent,kicker:cnDay(r.day)+(r.short?'　/　速战':'　第 '+r.beat+' 波')})
 }
@@ -71,6 +71,7 @@ function updateReview(){
 function beginReview(where){
   if(!canReview())return
   const parent=ui.parent
+  toast('')
   clearSheet()
   clearGestures()
   $('field').hidden=true
@@ -148,3 +149,111 @@ Object.assign(actions,{
     updateReview()
   }
 })
+
+const lessons={
+  blade:{title:'最后六秒',seed:7,sell:2,at:22,skill:'点地面接管弥，让飞锯回程穿过敌群。',short:'点地面改变飞锯回程'},
+  wall:{title:'九杆齐发',seed:4,sell:0,at:3,skill:'等滚筒贴住折墙，点墙齐射。别等到墙杆全被撞碎。',short:'滚筒靠近时点墙齐射'}
+}
+function beginLesson(key){
+  if(ui.screen!=='title'||ui.modal!=='manual'||!Object.hasOwn(lessons,key))return
+  const l=lessons[key]
+  const original=newRun({mode:'rush',seed:l.seed})
+  sell(original,l.sell)
+  begin(original)
+  const tape=openTape(original)
+  original.silent=true
+  while(original.phase==='fight')captureStep(original,tape)
+  ui.practice={campaign:game,lesson:l,original,tape,at:Math.round(l.at/dt),rate:ui.rate,position:{...view}}
+  ui.screen='field'
+  $('intro').hidden=true
+  fit()
+  ui.practice.position={...view}
+  repeatPractice()
+}
+// A fork receives its own simulation. The campaign, tape, local save and viewer stay untouched.
+function beginPractice(){
+  const v=ui.view
+  if(!v||ui.practice||ui.screen!=='review')return
+  v.paused=true
+  const at=v.s.phase==='fight'&&!v.s.wait?v.frame:Math.max(0,v.frame-300)
+  ui.practice={original:game,viewer:v,at,tape:ui.tape,position:{...view},rate:ui.rate}
+  ui.view=null
+  ui.tape=null
+  ui.screen='field'
+  $('field').hidden=false
+  $('viewer').hidden=true
+  repeatPractice()
+}
+function repeatPractice(){
+  const p=ui.practice
+  if(!p)return
+  const v=openReplay(p.tape)
+  game=seekReplay(v,p.at)
+  $('field').hidden=false
+  canvas.style.cursor='grab'
+  heldKeys.clear()
+  clearGestures()
+  clearSheet()
+  toast('')
+  Object.assign(view,p.position)
+  camera()
+  animTime=game.t
+  ui.rate=0
+  ui.paused=true
+  resetClock()
+  hud()
+  toast(p.lesson?p.lesson.title+'　·　点继续开始':'试守从 '+asClock(p.at*dt)+' 开始，点继续接管',2000)
+}
+function practiceMenu(){
+  const l=ui.practice.lesson
+  modal('practiceMenu',l?l.title:'试守中',sub(l?l.skill+'试守不影响存档。':'离开后回到原录像。这里的操作和结果不会写入战局。')+
+    '<div class="stack">'+btn('back','返回试守'+icon('arrow'),'solid')+
+    btn('repeatPractice','重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
+    btn('endPractice',(l?'返回玩法':'返回原录像')+icon('back'))+'</div>')
+}
+function practiceResult(){
+  const p=ui.practice,first=p.original.report,second=game.report
+  const row=(key,a,b)=>'<div class="practiceScore"><span>'+key+'</span><b>'+a+'</b><b>'+b+'</b></div>'
+  const loss=game.phase==='lost',wasLost=p.original.phase==='lost'
+  const title=loss?'浮核失守':wasLost?'守回来了':'试守成功'
+  const delta=first.lostHp-second.lostHp
+  $('field').hidden=true
+  toast('')
+  const summary=delta?'浮核比原来'+(delta>0?'少':'多')+'受到 '+Math.abs(delta)+' 点伤害。':'浮核受到的伤害与原来相同。'
+  modal('practiceEnd',title,sub(p.lesson&&loss?p.lesson.skill:summary+'试守不会改变原战局。')+
+    row('本波','原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
+    row('损失耐久',first.lostHp,second.lostHp)+row('击破',first.killed,second.killed)+
+    row('接锯',first.catches,second.catches)+(p.lesson?row('射墙',p.original.record.walls,game.record.walls):row('收养',first.tamed||0,second.tamed||0))+
+    '<div class="actions">'+btn('repeatPractice','再试一次','line')+btn('endPractice',p.lesson?'返回玩法':'返回录像','solid')+'</div>',
+    {lock:true,kicker:'试守　/　'+asClock(p.at*dt)+' 起'})
+}
+function endPractice(){
+  const p=ui.practice
+  if(!p)return
+  clearGestures()
+  heldKeys.clear()
+  clearSheet()
+  toast('')
+  if(p.lesson){
+    game=p.campaign
+    ui.practice=null
+    ui.rate=p.rate
+    titleView()
+    manual()
+    return
+  }
+  game=p.original
+  ui.rate=p.rate
+  ui.paused=false
+  ui.view=p.viewer
+  ui.tape=p.tape
+  ui.practice=null
+  ui.screen='review'
+  $('field').hidden=true
+  $('viewer').hidden=false
+  Object.assign(view,p.position)
+  camera()
+  resetClock()
+  updateReview()
+}
+Object.assign(actions,{lesson:beginLesson,practice:beginPractice,repeatPractice,endPractice})

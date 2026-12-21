@@ -241,6 +241,9 @@ window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return
   wakeAudio()
   if(ui.modal){
+    if(ui.modal==='inspect'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+      e.preventDefault();actions.rotate(e.key==='ArrowRight'?1:-1)
+    }
     if(e.key==='Tab')trapFocus(e)
     if(e.key==='Escape'&&!e.repeat)back()
     return
