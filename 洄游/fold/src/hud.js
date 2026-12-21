@@ -18,10 +18,11 @@ function trialClue(s){
 function hud(){
   if(ui.screen!=='field')return
   const s=game,r=s.info,plan=s.phase==='plan',fight=s.phase==='fight'
+  $('field').classList.toggle('closed',!plan&&!fight)
   $('wave').innerHTML='<strong>'+cnDay(r.day)+'</strong><span class="mark">/  七日</span><span class="name">'+r.name+'</span>'
   $('purse').innerHTML='<span class="hp'+(s.hp<6?' low':'')+'">'+icon('core')+s.hp+'</span><span>'+icon('part')+s.money+'</span>'
   $('menu').innerHTML=icon('menu')
-  $('speed').textContent=rates[ui.rate]+'×'
+  $('speed').textContent=ui.aim?'慢速':rates[ui.rate]+'×'
   $('start').innerHTML=icon(plan||ui.paused?'go':'pause')+(plan?'开战':ui.paused?'继续':'暂停')
   $('start').disabled=!plan&&!fight||ui.moving!=null
   $('coreButton').innerHTML=icon('part')+'<span>工房</span>'
@@ -37,7 +38,8 @@ function hud(){
   $('paused').hidden=!fight||!ui.paused
   let tip=''
   const phone=W<740
-  if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
+  if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
     if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装'
@@ -46,7 +48,11 @@ function hud(){
   }else if(settings().tips&&fight){
     if(ui.paused)tip='暂停中也能指定角色位置'
     else if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
-    else if(s.index===0)tip=phone?'点地面接管角色\n点墙射出墙杆':'点地面移动角色，引导飞锯回程　 /　点墙射出剩余墙杆'
+    else if(s.index===0){
+      const wall=s.walls.some(t=>t.hp>0)
+      const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
+      tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
+    }
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
@@ -74,7 +80,7 @@ function progress(){
   const time=p?Math.ceil(p.at-s.t):0
   const brief=W<740
   let next=''
-  if(p&&(s.scouted||time<=3)){
+  if(settings().warnings&&p&&(s.scouted||time<=3)){
     next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):'余敌 '+s.enemies.length)+next
@@ -94,7 +100,7 @@ function forecast(){
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'
   body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
-  if(!s.scouted)body+=sub('后续增援将在入场前三秒预警。')
+  if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
     const m=s.report
     body+=heading('上一波')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
@@ -145,6 +151,7 @@ function settle(){
   if(!slot.reported&&saveResult(slot.book,game))slot.reported=true
 }
 function phaseChange(){
+  clearGestures();heldKeys.clear()
   ui.paused=false;ui.undo=[]
   clearDrawer()
   if(game.phase==='won'||game.phase==='lost'&&!game.retries)settle()
@@ -228,7 +235,7 @@ function showDrawer(selection){
   hud()
 }
 function start(){
-  if(ui.modal||ui.moving!=null||ui.screen!=='field')return
+  if(ui.modal||ui.aim||ui.moving!=null||ui.screen!=='field')return
   clearDrawer()
   if(game.phase==='plan'){
     if(!game.towers.length){

@@ -6,7 +6,7 @@ let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
   screen:'title', modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
-  paused:false, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
+  paused:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
 const rates=[1,2,4,8]
@@ -42,6 +42,7 @@ function syncEffects(){
   audioEngine?.levels(settings(),document.hidden)
 }
 function titleView(){
+  resetClock()
   ui.screen='title'
   ui.paused=false
   clearSheet()
@@ -69,6 +70,7 @@ function titleView(){
   fit()
 }
 function buildSetup(){
+  resetClock()
   ui.screen='setup'
   $('welcome').hidden=true
   $('coverTools').hidden=true
@@ -92,6 +94,8 @@ function buildSetup(){
   }
 }
 function modal(key,title,body,opts={}){
+  heldKeys.clear()
+  clearGestures()
   if(!ui.modal)ui.previousFocus=document.activeElement
   ui.modal=key;ui.parent=opts.parent||''
   $('screen').inert=true
@@ -120,6 +124,7 @@ function back(){
   if(parent==='archive')return archive()
   clearSheet()
   if(ui.screen==='field')hud()
+  else if(ui.screen==='title')titleView()
 }
 function openMenu(){
   const resume=game.phase==='plan'?'返回布防':'返回战场'
@@ -163,12 +168,12 @@ function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
     item('布防','点空地建塔，点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
-    item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。滚筒堵在墙前时，点折墙可以把剩余的杆全部射出去。射完就失去这段拦截。')+
+    item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','点地面或按方向键移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
-    sub('常规长局可回溯三次，速战一次。险境没有回溯。终局的审判者冲入浮核时会直接摧毁它。'),
+    sub('常规长局可回溯三次，速战一次。险境没有回溯。审判者受到的减速较弱，冲入浮核时会直接摧毁它。'),
     {wide:true,parent:ui.screen==='field'?'menu':''})
 }
 function archive(){

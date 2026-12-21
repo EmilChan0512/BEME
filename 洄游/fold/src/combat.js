@@ -38,7 +38,7 @@ function resetTowers(s){
   s.units=[]
   for(const t of s.towers){
     const hp=t.k==='wall'?[112,188,278][t.l-1]:0
-    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,
+    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
       angle:0,charge:0,healed:false,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
     if(t.k==='pod'){
       const count=(branch(t,1)?6:branch(t,2)?4:t.l+2)+Number(s.origin==='swarm')+Number(has(s,'bloom'))
@@ -111,7 +111,18 @@ function guide(s,x,y){
   soundEvent(s,'guide')
   return true
 }
-function release(s,i){
+function validAim(w,aim){
+  return !!aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)&&
+    Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
+}
+function rodVector(t,j,aim){
+  const x=t.x+j*.392,y=t.y
+  if(!aim)return {x,y,dx:j*.32,dy:10}
+  const dx=aim.x-x,dy=aim.y-y
+  const d=Math.hypot(dx,dy)
+  return d<.001?{x,y,dx:0,dy:10}:{x,y,dx:10*dx/d,dy:10*dy/d}
+}
+function release(s,i,aim=null){
   const t=s.towers[i]
   if(s.phase!=='fight'||!t||t.disable>0)return false
   if(t.k==='well'){
@@ -126,14 +137,15 @@ function release(s,i){
     return true
   }
   if(t.k!=='wall'||t.hp<=0||s.t<t.erect+.8)return false
-  throwRods(s,t,false)
+  if(aim!==null&&!validAim(t,aim))return false
+  throwRods(s,t,false,aim)
   return true
 }
 function remnants(s,t){
   if(!has(s,'thorns')||t.root)return
   s.zones.push({x:t.x,y:t.y,r:2.64,left:4.5})
 }
-function throwRods(s,t,broken){
+function throwRods(s,t,broken,aim=null){
   const n=broken?wallCount(t):wallAmmo(t)
   t.hp=0
   t.spent=true
@@ -143,7 +155,7 @@ function throwRods(s,t,broken){
   remnants(s,t)
   const span=(n-1)/2
   for(let j=-span;j<=span;j++)s.shots.push({
-    kind:'rod',base:t,x:t.x+j*.392,y:t.y,z:.68,dx:j*.32,dy:10,ttl:1.13,time:0,hit:[],power:40+t.l*10
+    kind:'rod',base:t,...rodVector(t,j,aim),z:.68,ttl:aim?1.36:1.13,time:0,hit:[],power:40+t.l*10
   })
 }
 function breakWall(s,w){
@@ -176,6 +188,7 @@ function stun(e,time){
   e.stun=Math.max(e.stun,foe[e.k].boss?time*.28:time)
 }
 function slow(e,duration,amount){
+  if(foe[e.k].boss)amount*=.67
   e.ice=e.slow>0?Math.max(e.ice,amount):amount
   e.slow=Math.max(e.slow,duration)
   if(e.k==='dart')e.spike=-1
@@ -347,6 +360,9 @@ function volley(s,t,e){
   t.cd=2.15-.15*t.l
   soundEvent(s,'saw')
 }
+function energized(s,t){
+  return s.origin==='forge'&&t.k==='rail'&&t.disable<=0&&dist(s.hero,t)<3.6
+}
 function fire(s,t){
   t.kick=Math.max(0,t.kick-dt)
   t.flash=Math.max(0,t.flash-dt)
@@ -360,7 +376,13 @@ function fire(s,t){
   if(t.disable>0)return
   t.angle+=dt*2.65
   if(t.k==='pod'||t.k==='well')return
-  const speed=(s.heat>0?1.3:1)*(s.origin==='forge'&&t.k==='rail'&&dist(s.hero,t)<3.6?1.28:1)
+  const boost=energized(s,t)
+  if(boost&&!t.boost&&s.hero.manual){
+    trace(s,s.hero,t,'violet')
+    ring(s,t,.89,'violet')
+  }
+  t.boost=boost
+  const speed=(s.heat>0?1.3:1)*(boost?1.28:1)
   t.cd-=dt*speed
   if(t.echo>0&&(t.echo-=dt)<=0)strikeBell(s,t,true)
   const e=closest(s,t,rangeOf(t),t.k==='rail'?'armor':'near')
@@ -503,6 +525,7 @@ function flight(s,p){
       }
       return false
     }
+    if(p.kind==='thread')return false
     p.hit.push(e.id)
   }
   return true

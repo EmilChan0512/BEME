@@ -55,7 +55,7 @@ button.small{min-height:34px;min-width:32px;padding:4px 9px}
 button.text{padding-inline:6px}
 button.fill{width:100%}
 button.danger{color:#743490}
-button.close{min-width:38px;min-height:38px;padding:6px;margin:-5px -6px -5px 0}
+button.close{min-width:38px;min-height:38px;padding:6px;margin:-5px 0}
 button.close .icon{width:20px;height:20px}
 .icon{display:inline-block;vertical-align:middle;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
 .tools,.row,.bar,.inline{display:flex;align-items:center;gap:8px}
@@ -97,7 +97,7 @@ button.close .icon{width:20px;height:20px}
 .options button[aria-pressed=true]{background:var(--paper);color:var(--blue);border-color:var(--paper);box-shadow:0 3px var(--blue)}
 .options .icon{width:22px;height:22px}
 .optionSettings{margin:14px 0 24px;display:flex;align-items:center;gap:8px;justify-content:space-between}
-#setup input{background:#ffffff3b;border:none;border-bottom:1px solid #35374473;width:9.7em;text-align:center;line-height:38px;font-size:14px;user-select:text}
+#setup input{background:#ffffff3b;border:none;border-bottom:1px solid #35374473;width:8.7em;text-align:center;line-height:38px;font-size:16px;user-select:text}
 #setup input::placeholder{color:#373946}
 #setup button.primary{min-height:49px;font-size:17px;letter-spacing:.14em}
 #setup .options button .desc{display:block;font-size:13px}
@@ -259,14 +259,14 @@ button.close .icon{width:20px;height:20px}
  #sheet .grid{gap:6px}
  #sheet .gift{padding:10px}
 }
-@media(max-width:674px) and (max-aspect-ratio: 5/6){
+@media(max-width:760px) and (orientation:portrait){
  #welcome{position:static;transform:none;width:100%;height:100%}
  #welcome h1{position:absolute;top:max(6.3dvh,calc(32px + var(--top)));left:50%;transform:translateX(-50%);margin:0;width:min(54vw,28dvh)}
  .motto{position:absolute;top:66%;width:100%;text-align:center;letter-spacing:.05em;margin:0}
  #homeActions{position:absolute;top:73%;left:50%;transform:translateX(-50%);width:min(72vw,320px);margin:0;align-items:center}
  #homeActions .primary{width:100%;min-height:49px}
  #homeActions .minor{margin-top:6px;gap:24px}
- #setup{left:5.5vw;transform:none;top:auto;bottom:var(--end);width:89%;padding:10px 14px 14px;background:#afadaef5}
+ #setup{left:5.5vw;transform:none;top:auto;bottom:var(--end);width:89%;padding:10px 14px 14px;background:var(--floor)}
  #setup .options button{min-height:37px}
  #setup h2{font-size:20px}
  #setup h3{margin:9px 0 4px;font-size:13px}
@@ -330,6 +330,29 @@ button.close .icon{width:20px;height:20px}
  #strip{top:calc(var(--top) + 37px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-height:390px) and (orientation:landscape){
+ #setup h3{position:absolute;clip-path:inset(100%);margin:0}
+ #setup .options{margin-top:5px}
+ #setup .bar:first-child{margin-bottom:2px}
+ #setup .bar button,#setup .check{min-height:27px;padding-block:2px}
+ #setup .charInfo{min-height:3.25em}
+ #setup .charInfo strong{margin-top:3px}
+ #setup .optionSettings{margin:5px 0}
+ #setup button.primary{min-height:34px;font-size:15px;padding-block:4px}
+ #setup .sub{line-height:1.35}
+ #setup .options button{min-height:31px}
+}
+@media(max-width:620px) and (orientation:landscape){
+ #homeActions .minor{gap:14px}
+ #homeActions .minor button{font-size:13px;gap:4px}
+ #homeActions .minor button:not(:last-child)::after{right:-4px}
+ #homeActions .minor .icon{width:17px;height:17px}
+ #setup .options button{padding-inline:1px}
+ #setup .options .icon{width:14px}
+ #setup .optionSettings input{width:7.2em}
+}
+.calm *{transition:none!important}
+#field.closed #top,#field.closed footer,#field.closed #boss{visibility:hidden}
 </style>
 </head>
 <body>
@@ -436,7 +459,7 @@ const types = {
   },
   wall: {
     name:'折墙', cost:[3,4,6], range:0, tag:'拦截与齐射',
-    desc:'挡住地面部队。战斗中点墙射出余下的杆，墙受损时会丢掉一部分弹药。下一波复原。',
+    desc:'拦住地面部队。点墙向前齐射，从墙上拖动可以瞄准集火。受损会失去弹药，下一波复原。',
     level:['九根杆，耐久 112','十一根杆，耐久 188'],
     branches:[
       ['棘面','十三根杆，持续刺伤抵墙的敌人。'],
@@ -490,9 +513,9 @@ const formations = {
   },
   forge:{
     name:'铸线', title:'岑', color:'violet', skill:'锐角',
-    text:'双弩与两面折墙守住窄口。移动岑就能带动附近弩臂交叉射击。',
+    text:'两座双弩与两面折墙守住窄口。岑靠近双弩时，弩臂会亮起，射速提高 28%。',
     effect:'距岑 3.6 格内的双弩攻速提高 28%。',
-    start:[['rail',-.1,3.2],['wall',-2.2,6.6],['wall',2.2,6.6]], parts:11
+    start:[['rail',.27,3.2],['wall',0,6.4],['wall',-4.28,6.4],['rail',3.29,2.15]], parts:7
   },
   swarm:{
     name:'花群', title:'初', color:'lime', skill:'双生',
@@ -511,7 +534,7 @@ const enemies = {
   ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
   ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
   crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
-  king:  {name:'铁冕', hp:1880, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
+  king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
   nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
   gale:  {name:'逆风', hp:1670, speed:.68, hit:80, r:.93, bite:27, heavy:true, boss:true, tip:'召来浮翼并释放脉冲，短暂打断最近的塔。分散火力。'}
 }
@@ -895,7 +918,7 @@ function resetTowers(s){
   s.units=[]
   for(const t of s.towers){
     const hp=t.k==='wall'?[112,188,278][t.l-1]:0
-    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,
+    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
       angle:0,charge:0,healed:false,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
     if(t.k==='pod'){
       const count=(branch(t,1)?6:branch(t,2)?4:t.l+2)+Number(s.origin==='swarm')+Number(has(s,'bloom'))
@@ -968,7 +991,18 @@ function guide(s,x,y){
   soundEvent(s,'guide')
   return true
 }
-function release(s,i){
+function validAim(w,aim){
+  return !!aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)&&
+    Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
+}
+function rodVector(t,j,aim){
+  const x=t.x+j*.392,y=t.y
+  if(!aim)return {x,y,dx:j*.32,dy:10}
+  const dx=aim.x-x,dy=aim.y-y
+  const d=Math.hypot(dx,dy)
+  return d<.001?{x,y,dx:0,dy:10}:{x,y,dx:10*dx/d,dy:10*dy/d}
+}
+function release(s,i,aim=null){
   const t=s.towers[i]
   if(s.phase!=='fight'||!t||t.disable>0)return false
   if(t.k==='well'){
@@ -983,14 +1017,15 @@ function release(s,i){
     return true
   }
   if(t.k!=='wall'||t.hp<=0||s.t<t.erect+.8)return false
-  throwRods(s,t,false)
+  if(aim!==null&&!validAim(t,aim))return false
+  throwRods(s,t,false,aim)
   return true
 }
 function remnants(s,t){
   if(!has(s,'thorns')||t.root)return
   s.zones.push({x:t.x,y:t.y,r:2.64,left:4.5})
 }
-function throwRods(s,t,broken){
+function throwRods(s,t,broken,aim=null){
   const n=broken?wallCount(t):wallAmmo(t)
   t.hp=0
   t.spent=true
@@ -1000,7 +1035,7 @@ function throwRods(s,t,broken){
   remnants(s,t)
   const span=(n-1)/2
   for(let j=-span;j<=span;j++)s.shots.push({
-    kind:'rod',base:t,x:t.x+j*.392,y:t.y,z:.68,dx:j*.32,dy:10,ttl:1.13,time:0,hit:[],power:40+t.l*10
+    kind:'rod',base:t,...rodVector(t,j,aim),z:.68,ttl:aim?1.36:1.13,time:0,hit:[],power:40+t.l*10
   })
 }
 function breakWall(s,w){
@@ -1033,6 +1068,7 @@ function stun(e,time){
   e.stun=Math.max(e.stun,foe[e.k].boss?time*.28:time)
 }
 function slow(e,duration,amount){
+  if(foe[e.k].boss)amount*=.67
   e.ice=e.slow>0?Math.max(e.ice,amount):amount
   e.slow=Math.max(e.slow,duration)
   if(e.k==='dart')e.spike=-1
@@ -1204,6 +1240,9 @@ function volley(s,t,e){
   t.cd=2.15-.15*t.l
   soundEvent(s,'saw')
 }
+function energized(s,t){
+  return s.origin==='forge'&&t.k==='rail'&&t.disable<=0&&dist(s.hero,t)<3.6
+}
 function fire(s,t){
   t.kick=Math.max(0,t.kick-dt)
   t.flash=Math.max(0,t.flash-dt)
@@ -1217,7 +1256,13 @@ function fire(s,t){
   if(t.disable>0)return
   t.angle+=dt*2.65
   if(t.k==='pod'||t.k==='well')return
-  const speed=(s.heat>0?1.3:1)*(s.origin==='forge'&&t.k==='rail'&&dist(s.hero,t)<3.6?1.28:1)
+  const boost=energized(s,t)
+  if(boost&&!t.boost&&s.hero.manual){
+    trace(s,s.hero,t,'violet')
+    ring(s,t,.89,'violet')
+  }
+  t.boost=boost
+  const speed=(s.heat>0?1.3:1)*(boost?1.28:1)
   t.cd-=dt*speed
   if(t.echo>0&&(t.echo-=dt)<=0)strikeBell(s,t,true)
   const e=closest(s,t,rangeOf(t),t.k==='rail'?'armor':'near')
@@ -1360,6 +1405,7 @@ function flight(s,p){
       }
       return false
     }
+    if(p.kind==='thread')return false
     p.hit.push(e.id)
   }
   return true
@@ -1906,6 +1952,7 @@ function towerModel(t,s,time){
    box(b,.28,1.58,.33)
    box(joint(b,0,.798,0),.18,.02,.2,'dark')
    box(joint(b,0,-.33,.23),.21,.39,.16,'metal')
+   if(energized(s,t))box(joint(b,0,.29,.176),.178,.79,.036,'violet',1,.52)
   }
   box(joint(r,0,-.39,.03),1.28,.26,.25,'metal')
  }else if(t.k==='pod'){
@@ -2220,7 +2267,7 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
 // world.js
 'use strict'
 
-function projectiles(s,time){
+function projectiles(s,time,calm){
  for(const p of s.shots){
   const ang=Math.atan2(p.dx,p.dy)
   if(p.kind==='blade'){
@@ -2237,6 +2284,7 @@ function projectiles(s,time){
   }
  }
  for(const p of s.fx){
+  if(calm&&p.kind==='chip')continue
   const t=p.age
   if(p.kind==='ring'){
    const r=t/p.life*p.r
@@ -2270,17 +2318,25 @@ function groundRing(x,y,r,stroke,fill) {
   ctx.lineWidth=1.25
   circle(x,y,r,stroke,fill)
 }
-function introScale(){
-  const tall=W<675 && H>W*1.18
+function introScale(setup){
+  const tall=matchMedia('(max-width:760px) and (orientation:portrait)').matches
   const narrow=H<480
   A=cos(.58);B=sin(.58);C=.434;V=Math.sqrt(1-C*C)
-  S=tall?Math.min(W/5.45,H/8.91):Math.min(W/9.56,H/5.36)
-  cx=W*(tall?.37:narrow?.605:.605)
-  cy=H*(tall?.542:narrow?.824:.772)
+  if(tall){
+    const top=setup?16:($('welcome')?.querySelector('h1')?.getBoundingClientRect().bottom||H*.20)+19
+    const bottom=setup?$('setup').getBoundingClientRect().top-9:H*.66-12
+    S=Math.max(1,Math.min(W/5.65,(bottom-top)/3.81))
+    cx=W/2-.85*S
+    cy=(bottom+top)*.5+1.54*S
+  }else{
+    S=Math.min(W/9.56,H/5.36)
+    cx=W*.605
+    cy=Math.min(H*(narrow?.824:.772),H*.50+1.57*S)
+  }
   return tall
 }
 function drawCover(s,time,opt){
-  const tall=introScale()
+  const tall=introScale(opt.setup)
   const [x,y]=unproject(cx+S*1.92,cy-S*.71)
   const t={k:'saw',x,y,l:1,path:0,angle:0,kick:0,barrel:0,aim:0,disable:0}
   if(s.origin==='forge')t.k='rail'
@@ -2294,8 +2350,79 @@ function drawCover(s,time,opt){
   pilot(target,time,true,tall?1.62:1.61,opt.decor)
   flush()
 }
+function drawAim(s,a){
+  const t=s.towers[a.i]
+  if(!t||t.hp<=0)return
+  const n=wallAmmo(t),half=(n-1)/2
+  const ready=s.t>=t.erect+.8,ok=validAim(t,a)&&ready
+  const [x,y]=project(a.x,a.y)
+  ctx.save()
+  ctx.lineCap='round'
+  if(ok){
+    for(let j=-half;j<=half;j++){
+      const v=rodVector(t,j,a)
+      const [u,w]=project(v.x,v.y,.68)
+      const [endX,endY]=project(a.x+v.dx*.166,a.y+v.dy*.166)
+      ctx.lineWidth=Math.abs(j)===half?1.5:.87
+      ctx.strokeStyle=Math.abs(j)===half?'#fffffff2':'#ffffff94'
+      ctx.beginPath();ctx.moveTo(u,w);ctx.lineTo(x,y);ctx.lineTo(endX,endY);ctx.stroke()
+    }
+  }
+  const r=clamp(S*.34,12,23)
+  ctx.lineWidth=2.4
+  ctx.beginPath()
+  ctx.arc(x,y,r,0,TAU)
+  ctx.strokeStyle=ok?'#102db4':'#6a2c90'
+  ctx.stroke()
+  ctx.fillStyle=ok?'#102db4':'#6a2c90'
+  ctx.beginPath();ctx.arc(x,y,3.45,0,TAU);ctx.fill()
+  ctx.textAlign='center'
+  ctx.font='bold 13px "Segoe UI","Microsoft YaHei",sans-serif'
+  const label=ok?n+' 杆':ready?'取消':'拼合中'
+  const width=ctx.measureText(label).width+17
+  ctx.fillRect(x-width*.5,y-r-29,width,23)
+  ctx.fillStyle='white'
+  ctx.fillText(label,x,y-r-13)
+  ctx.restore()
+}
+function signals(s,calm){
+  const marked=new Set()
+  for(const p of s.queue){
+    const remaining=p.at-s.t
+    if(remaining>3)break
+    const lane=Math.sign(p.x)
+    if(marked.has(lane))continue
+    marked.add(lane)
+    const [x,y]=project(p.x,10.55)
+    const pulse=calm?0:.12*sin(6.3*remaining)
+    const size=clamp(S*.33,10,22)
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.rotate(Math.atan2(C*A,-B))
+    ctx.scale(size,size)
+    ctx.lineJoin='miter'
+    ctx.globalAlpha=.87
+    ctx.strokeStyle='#f8f8fd'
+    ctx.lineWidth=.08
+    ctx.fillStyle=foe[p.k].boss||p.risk?'#682ba5':'#353746'
+    for(const step of [-.68,0]){
+      ctx.beginPath()
+      ctx.moveTo(step+pulse,-.58)
+      ctx.lineTo(step+pulse+.45,0)
+      ctx.lineTo(step+pulse,.58)
+      ctx.lineTo(step+pulse-.33,.58)
+      ctx.lineTo(step+pulse+.09,0)
+      ctx.lineTo(step+pulse-.33,-.58)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
+    if(opt.warnings)signals(s,opt.calm)
     for(const t of s.towers){
       if(t.k==='wall'&&t.hp>0&&t.hp<t.max)meter(t.x,t.y,2,t.hp/t.max,1.26,'#fafbff')
       if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,'#c4ef4f')
@@ -2325,10 +2452,12 @@ function worldMarks(s,opt) {
         ctx.globalAlpha=1
       }
     }
+    if(opt.aim)drawAim(s,opt.aim)
     if(s.hero.manual){
       const h=s.hero
       if(Math.hypot(h.tx-h.x,h.ty-h.y)>.25)groundRing(h.tx,h.ty,.43,'#ffffffbc')
       groundRing(h.x,h.y,.59,'#ffffffd6')
+      if(s.origin==='forge'&&h.move>.2)groundRing(h.x,h.y,3.6,'#f5ddffcb','#ead2ff15')
       ctx.setLineDash([4,7]);ctx.lineWidth=1.2;ctx.strokeStyle='#243cff9e'
       for(const p of s.shots)if(p.kind==='blade'&&p.phase==='catch'&&p.slot===0){
         const [a,b]=project(p.tx,p.ty,.49),[c,d]=project(p.x,p.y,p.z+p.air)
@@ -2372,7 +2501,7 @@ function drawWorld(s,time,opt={}){
   for(const u of s.units)blossom(u,time)
   for(const e of s.enemies)foeModel(e,time,s.phase==='fight')
   pilot(s,time,false,.81,opt.decor)
-  projectiles(s,time)
+  projectiles(s,time,opt.calm)
   flush()
   ctx.save()
   worldMarks(s,opt)
@@ -2640,7 +2769,7 @@ let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
   screen:'title', modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
-  paused:false, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
+  paused:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
 const rates=[1,2,4,8]
@@ -2676,6 +2805,7 @@ function syncEffects(){
   audioEngine?.levels(settings(),document.hidden)
 }
 function titleView(){
+  resetClock()
   ui.screen='title'
   ui.paused=false
   clearSheet()
@@ -2703,6 +2833,7 @@ function titleView(){
   fit()
 }
 function buildSetup(){
+  resetClock()
   ui.screen='setup'
   $('welcome').hidden=true
   $('coverTools').hidden=true
@@ -2726,6 +2857,8 @@ function buildSetup(){
   }
 }
 function modal(key,title,body,opts={}){
+  heldKeys.clear()
+  clearGestures()
   if(!ui.modal)ui.previousFocus=document.activeElement
   ui.modal=key;ui.parent=opts.parent||''
   $('screen').inert=true
@@ -2754,6 +2887,7 @@ function back(){
   if(parent==='archive')return archive()
   clearSheet()
   if(ui.screen==='field')hud()
+  else if(ui.screen==='title')titleView()
 }
 function openMenu(){
   const resume=game.phase==='plan'?'返回布防':'返回战场'
@@ -2797,12 +2931,12 @@ function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
     item('布防','点空地建塔，点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
-    item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。滚筒堵在墙前时，点折墙可以把剩余的杆全部射出去。射完就失去这段拦截。')+
+    item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','点地面或按方向键移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
-    sub('常规长局可回溯三次，速战一次。险境没有回溯。终局的审判者冲入浮核时会直接摧毁它。'),
+    sub('常规长局可回溯三次，速战一次。险境没有回溯。审判者受到的减速较弱，冲入浮核时会直接摧毁它。'),
     {wide:true,parent:ui.screen==='field'?'menu':''})
 }
 function archive(){
@@ -2956,10 +3090,11 @@ function trialClue(s){
 function hud(){
   if(ui.screen!=='field')return
   const s=game,r=s.info,plan=s.phase==='plan',fight=s.phase==='fight'
+  $('field').classList.toggle('closed',!plan&&!fight)
   $('wave').innerHTML='<strong>'+cnDay(r.day)+'</strong><span class="mark">/  七日</span><span class="name">'+r.name+'</span>'
   $('purse').innerHTML='<span class="hp'+(s.hp<6?' low':'')+'">'+icon('core')+s.hp+'</span><span>'+icon('part')+s.money+'</span>'
   $('menu').innerHTML=icon('menu')
-  $('speed').textContent=rates[ui.rate]+'×'
+  $('speed').textContent=ui.aim?'慢速':rates[ui.rate]+'×'
   $('start').innerHTML=icon(plan||ui.paused?'go':'pause')+(plan?'开战':ui.paused?'继续':'暂停')
   $('start').disabled=!plan&&!fight||ui.moving!=null
   $('coreButton').innerHTML=icon('part')+'<span>工房</span>'
@@ -2975,7 +3110,8 @@ function hud(){
   $('paused').hidden=!fight||!ui.paused
   let tip=''
   const phone=W<740
-  if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
+  if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
     if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装'
@@ -2984,7 +3120,11 @@ function hud(){
   }else if(settings().tips&&fight){
     if(ui.paused)tip='暂停中也能指定角色位置'
     else if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
-    else if(s.index===0)tip=phone?'点地面接管角色\n点墙射出墙杆':'点地面移动角色，引导飞锯回程　 /　点墙射出剩余墙杆'
+    else if(s.index===0){
+      const wall=s.walls.some(t=>t.hp>0)
+      const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
+      tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
+    }
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
@@ -3012,7 +3152,7 @@ function progress(){
   const time=p?Math.ceil(p.at-s.t):0
   const brief=W<740
   let next=''
-  if(p&&(s.scouted||time<=3)){
+  if(settings().warnings&&p&&(s.scouted||time<=3)){
     next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):'余敌 '+s.enemies.length)+next
@@ -3032,7 +3172,7 @@ function forecast(){
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'
   body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
-  if(!s.scouted)body+=sub('后续增援将在入场前三秒预警。')
+  if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
     const m=s.report
     body+=heading('上一波')+sub(lastSummary(m)+'。击破 '+m.killed+' 个，拦住 '+m.blocks+' 次，接锯 '+m.catches+' 枚。'+
@@ -3083,6 +3223,7 @@ function settle(){
   if(!slot.reported&&saveResult(slot.book,game))slot.reported=true
 }
 function phaseChange(){
+  clearGestures();heldKeys.clear()
   ui.paused=false;ui.undo=[]
   clearDrawer()
   if(game.phase==='won'||game.phase==='lost'&&!game.retries)settle()
@@ -3166,7 +3307,7 @@ function showDrawer(selection){
   hud()
 }
 function start(){
-  if(ui.modal||ui.moving!=null||ui.screen!=='field')return
+  if(ui.modal||ui.aim||ui.moving!=null||ui.screen!=='field')return
   clearDrawer()
   if(game.phase==='plan'){
     if(!game.towers.length){
@@ -3336,13 +3477,36 @@ function zoom(x,y,k){
 }
 const fingers=new Map()
 let drag=null,pinch=0
+function cancelAim(){
+  if(!ui.aim)return
+  ui.aim=null
+  drag=null
+  canvas.style.cursor='grab'
+  if(ui.screen==='field')hud()
+}
+function clearGestures(){
+  fingers.clear()
+  cancelAim()
+  pinch=0;drag=null;ui.cursor=null
+}
+function aimAt(i,x,y){
+  const t=game.towers[i]
+  if(!t||t.hp<=0||ui.modal||ui.paused||game.phase!=='fight')return clearGestures()
+  const [u,v]=unproject(x,y)
+  const entered=!ui.aim
+  ui.aim={i,x:u,y:v}
+  canvas.style.cursor='crosshair'
+  if(entered)hud()
+}
 canvas.addEventListener('pointerdown',e=>{
   if(ui.screen!=='field'||ui.modal||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){
-    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false}
-  }else{drag=null;pinch=0}
+    const i=game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
+    const wall=game.towers[i]?.k==='wall'?i:null
+    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
+  }else{cancelAim();drag=null;pinch=0}
 })
 canvas.addEventListener('pointermove',e=>{
   if(ui.screen!=='field'||ui.modal)return
@@ -3364,6 +3528,7 @@ canvas.addEventListener('pointermove',e=>{
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
+      if(drag.wall!=null)return aimAt(drag.wall,x,y)
       canvas.style.cursor='grabbing'
       view.x=clamp(drag.ox+dx,-W*view.zoom,W*view.zoom)
       view.y=clamp(drag.oy+dy,-H*view.zoom,H*view.zoom)
@@ -3374,7 +3539,14 @@ canvas.addEventListener('pointermove',e=>{
 function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
-  if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
+  if(ui.aim){
+    const i=ui.aim.i
+    if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
+      const [x,y]=unproject(e.clientX,e.clientY)
+      if(!release(game,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
+    }
+    cancelAim()
+  }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
   drag=null;ui.cursor=null;pinch=0
 }
 canvas.onpointercancel=canvas.onpointerup=finishPointer
@@ -3382,11 +3554,13 @@ canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
   if(ui.screen!=='field'||ui.modal)return
   e.preventDefault()
+  if(ui.aim)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
 }
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
 }
@@ -3440,6 +3614,11 @@ window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!e.repeat)back()
     return
   }
+  if(ui.aim){
+    if(e.code==='Escape')cancelAim()
+    e.preventDefault()
+    return
+  }
   if(ui.screen==='setup'){
     if(e.code==='Escape')titleView()
     if(e.key==='Enter'&&e.target.id==='seed')actions.play()
@@ -3465,12 +3644,14 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>heldKeys.delete(e.code))
-window.addEventListener('blur',()=>heldKeys.clear())
+window.addEventListener('blur',()=>{heldKeys.clear();clearGestures()})
 window.addEventListener('resize',()=>{
+  clearGestures()
   resize();fit()
   if(ui.screen==='field')hud()
 })
 document.addEventListener('visibilitychange',()=>{
+  clearGestures()
   resetClock()
   if(document.hidden&&ui.screen==='field'&&game.phase==='fight'){
     ui.paused=true;hud()
@@ -3503,7 +3684,7 @@ function frame(ms){
   const prefs=settings()
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
-    const speed=rates[ui.rate],hp=s.hp,manual=s.hero.manual
+    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
@@ -3511,6 +3692,7 @@ function frame(ms){
       clockDebt-=dt
     }
     animTime=s.t
+    if(ui.aim&&(s.phase!=='fight'||!s.towers[ui.aim.i]?.hp))clearGestures()
     if(s.phase!=='fight'){
       clockDebt=0
       phaseChange()
@@ -3525,7 +3707,7 @@ function frame(ms){
   const rate=active?(prefs.low?30:60):frozen()?15:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
   }
   requestAnimationFrame(frame)
 }

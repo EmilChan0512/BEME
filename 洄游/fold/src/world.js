@@ -1,6 +1,6 @@
 'use strict'
 
-function projectiles(s,time){
+function projectiles(s,time,calm){
  for(const p of s.shots){
   const ang=Math.atan2(p.dx,p.dy)
   if(p.kind==='blade'){
@@ -17,6 +17,7 @@ function projectiles(s,time){
   }
  }
  for(const p of s.fx){
+  if(calm&&p.kind==='chip')continue
   const t=p.age
   if(p.kind==='ring'){
    const r=t/p.life*p.r
@@ -50,17 +51,25 @@ function groundRing(x,y,r,stroke,fill) {
   ctx.lineWidth=1.25
   circle(x,y,r,stroke,fill)
 }
-function introScale(){
-  const tall=W<675 && H>W*1.18
+function introScale(setup){
+  const tall=matchMedia('(max-width:760px) and (orientation:portrait)').matches
   const narrow=H<480
   A=cos(.58);B=sin(.58);C=.434;V=Math.sqrt(1-C*C)
-  S=tall?Math.min(W/5.45,H/8.91):Math.min(W/9.56,H/5.36)
-  cx=W*(tall?.37:narrow?.605:.605)
-  cy=H*(tall?.542:narrow?.824:.772)
+  if(tall){
+    const top=setup?16:($('welcome')?.querySelector('h1')?.getBoundingClientRect().bottom||H*.20)+19
+    const bottom=setup?$('setup').getBoundingClientRect().top-9:H*.66-12
+    S=Math.max(1,Math.min(W/5.65,(bottom-top)/3.81))
+    cx=W/2-.85*S
+    cy=(bottom+top)*.5+1.54*S
+  }else{
+    S=Math.min(W/9.56,H/5.36)
+    cx=W*.605
+    cy=Math.min(H*(narrow?.824:.772),H*.50+1.57*S)
+  }
   return tall
 }
 function drawCover(s,time,opt){
-  const tall=introScale()
+  const tall=introScale(opt.setup)
   const [x,y]=unproject(cx+S*1.92,cy-S*.71)
   const t={k:'saw',x,y,l:1,path:0,angle:0,kick:0,barrel:0,aim:0,disable:0}
   if(s.origin==='forge')t.k='rail'
@@ -74,8 +83,79 @@ function drawCover(s,time,opt){
   pilot(target,time,true,tall?1.62:1.61,opt.decor)
   flush()
 }
+function drawAim(s,a){
+  const t=s.towers[a.i]
+  if(!t||t.hp<=0)return
+  const n=wallAmmo(t),half=(n-1)/2
+  const ready=s.t>=t.erect+.8,ok=validAim(t,a)&&ready
+  const [x,y]=project(a.x,a.y)
+  ctx.save()
+  ctx.lineCap='round'
+  if(ok){
+    for(let j=-half;j<=half;j++){
+      const v=rodVector(t,j,a)
+      const [u,w]=project(v.x,v.y,.68)
+      const [endX,endY]=project(a.x+v.dx*.166,a.y+v.dy*.166)
+      ctx.lineWidth=Math.abs(j)===half?1.5:.87
+      ctx.strokeStyle=Math.abs(j)===half?'#fffffff2':'#ffffff94'
+      ctx.beginPath();ctx.moveTo(u,w);ctx.lineTo(x,y);ctx.lineTo(endX,endY);ctx.stroke()
+    }
+  }
+  const r=clamp(S*.34,12,23)
+  ctx.lineWidth=2.4
+  ctx.beginPath()
+  ctx.arc(x,y,r,0,TAU)
+  ctx.strokeStyle=ok?'#102db4':'#6a2c90'
+  ctx.stroke()
+  ctx.fillStyle=ok?'#102db4':'#6a2c90'
+  ctx.beginPath();ctx.arc(x,y,3.45,0,TAU);ctx.fill()
+  ctx.textAlign='center'
+  ctx.font='bold 13px "Segoe UI","Microsoft YaHei",sans-serif'
+  const label=ok?n+' 杆':ready?'取消':'拼合中'
+  const width=ctx.measureText(label).width+17
+  ctx.fillRect(x-width*.5,y-r-29,width,23)
+  ctx.fillStyle='white'
+  ctx.fillText(label,x,y-r-13)
+  ctx.restore()
+}
+function signals(s,calm){
+  const marked=new Set()
+  for(const p of s.queue){
+    const remaining=p.at-s.t
+    if(remaining>3)break
+    const lane=Math.sign(p.x)
+    if(marked.has(lane))continue
+    marked.add(lane)
+    const [x,y]=project(p.x,10.55)
+    const pulse=calm?0:.12*sin(6.3*remaining)
+    const size=clamp(S*.33,10,22)
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.rotate(Math.atan2(C*A,-B))
+    ctx.scale(size,size)
+    ctx.lineJoin='miter'
+    ctx.globalAlpha=.87
+    ctx.strokeStyle='#f8f8fd'
+    ctx.lineWidth=.08
+    ctx.fillStyle=foe[p.k].boss||p.risk?'#682ba5':'#353746'
+    for(const step of [-.68,0]){
+      ctx.beginPath()
+      ctx.moveTo(step+pulse,-.58)
+      ctx.lineTo(step+pulse+.45,0)
+      ctx.lineTo(step+pulse,.58)
+      ctx.lineTo(step+pulse-.33,.58)
+      ctx.lineTo(step+pulse+.09,0)
+      ctx.lineTo(step+pulse-.33,-.58)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
+    if(opt.warnings)signals(s,opt.calm)
     for(const t of s.towers){
       if(t.k==='wall'&&t.hp>0&&t.hp<t.max)meter(t.x,t.y,2,t.hp/t.max,1.26,'#fafbff')
       if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,'#c4ef4f')
@@ -105,10 +185,12 @@ function worldMarks(s,opt) {
         ctx.globalAlpha=1
       }
     }
+    if(opt.aim)drawAim(s,opt.aim)
     if(s.hero.manual){
       const h=s.hero
       if(Math.hypot(h.tx-h.x,h.ty-h.y)>.25)groundRing(h.tx,h.ty,.43,'#ffffffbc')
       groundRing(h.x,h.y,.59,'#ffffffd6')
+      if(s.origin==='forge'&&h.move>.2)groundRing(h.x,h.y,3.6,'#f5ddffcb','#ead2ff15')
       ctx.setLineDash([4,7]);ctx.lineWidth=1.2;ctx.strokeStyle='#243cff9e'
       for(const p of s.shots)if(p.kind==='blade'&&p.phase==='catch'&&p.slot===0){
         const [a,b]=project(p.tx,p.ty,.49),[c,d]=project(p.x,p.y,p.z+p.air)
@@ -152,7 +234,7 @@ function drawWorld(s,time,opt={}){
   for(const u of s.units)blossom(u,time)
   for(const e of s.enemies)foeModel(e,time,s.phase==='fight')
   pilot(s,time,false,.81,opt.decor)
-  projectiles(s,time)
+  projectiles(s,time,opt.calm)
   flush()
   ctx.save()
   worldMarks(s,opt)

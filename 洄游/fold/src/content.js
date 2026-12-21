@@ -39,7 +39,7 @@ const types = {
   },
   wall: {
     name:'折墙', cost:[3,4,6], range:0, tag:'拦截与齐射',
-    desc:'挡住地面部队。战斗中点墙射出余下的杆，墙受损时会丢掉一部分弹药。下一波复原。',
+    desc:'拦住地面部队。点墙向前齐射，从墙上拖动可以瞄准集火。受损会失去弹药，下一波复原。',
     level:['九根杆，耐久 112','十一根杆，耐久 188'],
     branches:[
       ['棘面','十三根杆，持续刺伤抵墙的敌人。'],
@@ -93,9 +93,9 @@ const formations = {
   },
   forge:{
     name:'铸线', title:'岑', color:'violet', skill:'锐角',
-    text:'双弩与两面折墙守住窄口。移动岑就能带动附近弩臂交叉射击。',
+    text:'两座双弩与两面折墙守住窄口。岑靠近双弩时，弩臂会亮起，射速提高 28%。',
     effect:'距岑 3.6 格内的双弩攻速提高 28%。',
-    start:[['rail',-.1,3.2],['wall',-2.2,6.6],['wall',2.2,6.6]], parts:11
+    start:[['rail',.27,3.2],['wall',0,6.4],['wall',-4.28,6.4],['rail',3.29,2.15]], parts:7
   },
   swarm:{
     name:'花群', title:'初', color:'lime', skill:'双生',
@@ -114,7 +114,7 @@ const enemies = {
   ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
   ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
   crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
-  king:  {name:'铁冕', hp:1880, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
+  king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
   nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
   gale:  {name:'逆风', hp:1670, speed:.68, hit:80, r:.93, bite:27, heavy:true, boss:true, tip:'召来浮翼并释放脉冲，短暂打断最近的塔。分散火力。'}
 }

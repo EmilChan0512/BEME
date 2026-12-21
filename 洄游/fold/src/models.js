@@ -79,6 +79,7 @@ function towerModel(t,s,time){
    box(b,.28,1.58,.33)
    box(joint(b,0,.798,0),.18,.02,.2,'dark')
    box(joint(b,0,-.33,.23),.21,.39,.16,'metal')
+   if(energized(s,t))box(joint(b,0,.29,.176),.178,.79,.036,'violet',1,.52)
   }
   box(joint(r,0,-.39,.03),1.28,.26,.25,'metal')
  }else if(t.k==='pod'){

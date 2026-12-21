@@ -14,7 +14,7 @@ function frame(ms){
   const prefs=settings()
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
-    const speed=rates[ui.rate],hp=s.hp,manual=s.hero.manual
+    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
@@ -22,6 +22,7 @@ function frame(ms){
       clockDebt-=dt
     }
     animTime=s.t
+    if(ui.aim&&(s.phase!=='fight'||!s.towers[ui.aim.i]?.hp))clearGestures()
     if(s.phase!=='fight'){
       clockDebt=0
       phaseChange()
@@ -36,7 +37,7 @@ function frame(ms){
   const rate=active?(prefs.low?30:60):frozen()?15:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm})
   }
   requestAnimationFrame(frame)
 }

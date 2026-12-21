@@ -58,13 +58,36 @@ function zoom(x,y,k){
 }
 const fingers=new Map()
 let drag=null,pinch=0
+function cancelAim(){
+  if(!ui.aim)return
+  ui.aim=null
+  drag=null
+  canvas.style.cursor='grab'
+  if(ui.screen==='field')hud()
+}
+function clearGestures(){
+  fingers.clear()
+  cancelAim()
+  pinch=0;drag=null;ui.cursor=null
+}
+function aimAt(i,x,y){
+  const t=game.towers[i]
+  if(!t||t.hp<=0||ui.modal||ui.paused||game.phase!=='fight')return clearGestures()
+  const [u,v]=unproject(x,y)
+  const entered=!ui.aim
+  ui.aim={i,x:u,y:v}
+  canvas.style.cursor='crosshair'
+  if(entered)hud()
+}
 canvas.addEventListener('pointerdown',e=>{
   if(ui.screen!=='field'||ui.modal||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){
-    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false}
-  }else{drag=null;pinch=0}
+    const i=game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
+    const wall=game.towers[i]?.k==='wall'?i:null
+    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
+  }else{cancelAim();drag=null;pinch=0}
 })
 canvas.addEventListener('pointermove',e=>{
   if(ui.screen!=='field'||ui.modal)return
@@ -86,6 +109,7 @@ canvas.addEventListener('pointermove',e=>{
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
+      if(drag.wall!=null)return aimAt(drag.wall,x,y)
       canvas.style.cursor='grabbing'
       view.x=clamp(drag.ox+dx,-W*view.zoom,W*view.zoom)
       view.y=clamp(drag.oy+dy,-H*view.zoom,H*view.zoom)
@@ -96,7 +120,14 @@ canvas.addEventListener('pointermove',e=>{
 function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
-  if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
+  if(ui.aim){
+    const i=ui.aim.i
+    if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
+      const [x,y]=unproject(e.clientX,e.clientY)
+      if(!release(game,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
+    }
+    cancelAim()
+  }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
   drag=null;ui.cursor=null;pinch=0
 }
 canvas.onpointercancel=canvas.onpointerup=finishPointer
@@ -104,11 +135,13 @@ canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
   if(ui.screen!=='field'||ui.modal)return
   e.preventDefault()
+  if(ui.aim)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
 }
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
 }
@@ -162,6 +195,11 @@ window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!e.repeat)back()
     return
   }
+  if(ui.aim){
+    if(e.code==='Escape')cancelAim()
+    e.preventDefault()
+    return
+  }
   if(ui.screen==='setup'){
     if(e.code==='Escape')titleView()
     if(e.key==='Enter'&&e.target.id==='seed')actions.play()
@@ -187,12 +225,14 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>heldKeys.delete(e.code))
-window.addEventListener('blur',()=>heldKeys.clear())
+window.addEventListener('blur',()=>{heldKeys.clear();clearGestures()})
 window.addEventListener('resize',()=>{
+  clearGestures()
   resize();fit()
   if(ui.screen==='field')hud()
 })
 document.addEventListener('visibilitychange',()=>{
+  clearGestures()
   resetClock()
   if(document.hidden&&ui.screen==='field'&&game.phase==='fight'){
     ui.paused=true;hud()
