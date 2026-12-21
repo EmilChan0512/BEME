@@ -51,17 +51,64 @@ button[hidden],[hidden]{display:none!important}
 #warning{position:fixed;bottom:12px;text-align:center;width:100%;font-size:13px;color:#702715}
 dialog{border:0;background:#c5c5c8;color:inherit;text-align:center;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;overflow:auto}
 dialog::backdrop{background:#b9b9bd}
-#album{margin:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px 12px;min-height:100%}
 dialog h2{font-size:18px;letter-spacing:.08em;margin:0 0 8px}
 dialog p{font-size:14px;margin:5px 0}
-#network{position:relative;width:clamp(370px,72vh,640px);max-width:100%;aspect-ratio:320 / 270;margin:3px auto 8px}
+#nutrient{pointer-events:auto;font-size:inherit;min-width:0;white-space:nowrap;padding:0;position:relative}
+#nutrient.ready:after{content:"";position:absolute;bottom:7px;width:100%;height:2px;background:#8b5d12}
+#brain{background:#c5c5c8;text-align:left}
+#brain[open]{display:flex;flex-direction:column}
+#album{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,398px);grid-template-rows:auto 1fr auto;gap:8px 3vw;padding:12px 4vw 16px;max-width:1900px;width:100%;margin:auto}
+#brainTop,#brainFoot,#reserve,#budget,#lens,#nodeHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#brainTop{grid-column:1/-1}
+#brainTop h2{margin:0;white-space:nowrap}
+#brainTop .tools{gap:12px;margin-left:auto}
+#brainTop button{padding:0 4px}
+#brainTop p{margin:0 0 0 16px;color:#41444a}
+#brainFoot{grid-column:1;grid-row:3}
+#brainFoot p,#clue,#inspector small,#detail,#funding{font-size:13px;color:#41444a}
+#lens{gap:0;white-space:nowrap}
+#lens button{font-size:20px;padding:0 5px}
+#lens #fit{font-size:13px;min-width:52px}
+#viewport{position:relative;min-height:0;overflow:hidden;touch-action:none;cursor:grab;grid-row:2}
+#viewport.panning{cursor:grabbing}
+#network{position:absolute;left:50%;top:50%;transform-origin:center;container-type:inline-size}
 #network>svg{width:100%;height:100%;display:block}
-#network button{position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,1.85vh,15px);color:#46484d;min-width:0;width:15%;height:15%;min-height:0;gap:3px;white-space:nowrap;padding:0}
-#network button b{font-weight:400;background:#d2d2d6;padding:3px 4px;line-height:1.35}
+#network button{position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,2.65cqw,18px);color:#4e5058;min-width:0;width:15%;height:15%;min-height:0;white-space:nowrap;padding:0;touch-action:none}
+#network button b{display:inline-flex;flex-direction:column;align-items:center;gap:4px;font-weight:400;padding:5px clamp(5px,1.8cqw,17px);line-height:1.3;background:#dcdce0}
 #network button.active b{font-weight:600;color:#f8fffe;background:#236d68}
 #network button.available b{box-shadow:0 0 0 2px #95630f}
-#network button[aria-pressed=true] b,#network button:hover b{outline:1px solid #262831;outline-offset:3px}
-#detail{min-height:41px;white-space:pre-line}
+#network button[aria-pressed=true] b,#network button:hover b{outline:1.5px solid #262831;outline-offset:3px}
+#network i{height:3px;width:100%;display:flex;gap:2px}
+#network i span{flex:1;background:#b4b5bb}
+#network .active i span{background:#528b84}
+#network .active i .on{background:#e0fffa}
+#inspector{grid-column:2;grid-row:2/4;align-self:center;max-height:100%;overflow-y:auto;padding:4px 3px 10px;scrollbar-width:thin}
+#inspector section{border-top:1px solid #9d9fa5;padding:18px 0}
+#inspector section:last-child{padding-bottom:0}
+#inspector h3{margin:0;font-size:18px;letter-spacing:.04em}
+#budget{margin:0 0 6px}
+#budget strong{font-size:18px;color:#674919;letter-spacing:0}
+#reserve{margin:4px 0}
+#reserve span{font-size:13px}
+#inspector button{font-size:14px;font-weight:600;min-height:39px;color:#164e48;background:#d9dadc;padding:6px 10px}
+#inspector button:disabled{background:#cdced1;color:#5a5c62;cursor:default}
+#inspector button:hover:enabled,#inspector #evolve button:enabled{background:#236d68;color:#fff}
+#inspector #evolve button:hover:enabled{background:#174e4a}
+#inspector .track{height:3px;background:#adaeb4}
+#stored{height:100%;background:#96630d}
+#nodeHead{margin-bottom:8px}
+#nodeState{font-size:14px;color:#164e48;font-weight:600}
+#detail{margin:0 0 10px;line-height:1.6}
+#steps{margin:6px 0 10px;font-size:14px;line-height:1.55}
+#steps div{display:flex;gap:9px;margin:7px 0;color:#494b53}
+#steps .learned{color:#15534e}
+#steps b{min-width:20px;font-variant-numeric:normal}
+#steps .next{color:#23252a;font-weight:600}
+#funding{margin:8px 0}
+#evolve{display:flex;gap:10px}
+#evolve button{flex:1}
+#clue{margin:12px 0 0;line-height:1.6}
+#stats{font-size:13px}
 #back,.tools button,.underlined{font-weight:600;text-decoration:underline;text-underline-offset:5px}
 .tools{display:flex;gap:18px;align-items:center;justify-content:center}
 #archive,#legacy,#restart{width:min(calc(100% - 24px),460px);height:fit-content;max-height:calc(100% - 24px);margin:auto;background:#ceced1;padding:26px 18px}
@@ -130,13 +177,80 @@ dialog p{font-size:14px;margin:5px 0}
   #archive,#legacy{padding:12px 18px}
   #archive label{margin-top:8px}
 }
+@media(max-width:960px),(max-height:610px){
+  #album{padding:6px 2.5vw 8px;gap:3px 2vw;grid-template-columns:minmax(0,1fr) min(42vw,306px)}
+  #inspector section{padding:10px 0}
+  #inspector h3,#budget strong{font-size:16px}
+  #inspector #steps div{margin:4px 0}
+  #brainTop p{margin:0}
+  #brainTop h2{font-size:16px}
+  #brainFoot p,#stats,#inspector #steps,#inspector #detail,#inspector small,#funding,#reserve span,#clue{font-size:12px}
+  #inspector #nodeHead{margin-bottom:4px}
+  #lens button{min-width:32px;min-height:35px}
+  #inspector button{min-height:34px;font-size:13px;padding:5px 7px}
+}
+@media(max-width:700px) and (orientation:portrait),(max-width:540px){
+  #album{display:flex;flex-direction:column;gap:0;padding:4px 4vw 10px}
+  #brainTop{flex-wrap:wrap;gap:0 5px}
+  #brainTop .tools{gap:6px;font-size:13px}
+  #brainTop h2{font-size:16px}
+  #brainTop #stats{order:3;width:100%;text-align:center}
+  #viewport{flex:none;height:clamp(186px,35dvh,79vw)}
+  #brainFoot{margin-top:-2px}
+  #inspector{overflow:visible;max-height:none;width:100%;padding:0 0 12px}
+  #inspector section{padding:7px 0}
+  #inspector #budget{margin:0}
+  #inspector #reserve{margin:2px 0}
+  #inspector #detail,#inspector #steps,#inspector #funding{margin:4px 0}
+  #inspector #nodeHead{margin:0}
+  #clue{margin-top:6px}
+  #network button b{padding:3px 5px;gap:2px}
+  #network i{height:2px}
+}
+@media(max-width:740px){
+  body.colony #nutrient{font-size:12px;gap:2px}
+  body.colony #nutrient svg{width:12px}
+}
+@media(max-width:375px){
+  body.colony header>div:first-child{gap:3px}
+  body.colony #time,body.colony #population{font-size:11px}
+  body.colony #tools button{min-width:29px;padding:0 3px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #album{grid-template-columns:minmax(0,1fr) min(47vw,315px);grid-template-rows:auto minmax(0,1fr) auto}
+  #brainTop h2{font-size:14px}
+  #brainTop .tools,#brainTop{gap:6px;font-size:12px}
+  #brainTop button{min-height:32px}
+  #network button b{padding:2px 4px;gap:2px}
+  #network i{height:2px}
+  #brainFoot p{font-size:11px}
+}
+#inflation,#trade{display:block;margin:7px 0 0;font-size:12px;color:#494b53}
+#inspector #trade{color:#773120}
+@media(max-width:540px) and (max-height:700px){
+  #brainTop button{min-height:32px}
+  #viewport{height:clamp(162px,31dvh,216px)}
+  #inspector section{padding:5px 0}
+  #inspector #steps{line-height:1.4}
+  #inspector #steps div{margin:3px 0}
+  #inspector #detail{line-height:1.3}
+  #inspector small,#inspector #detail,#inspector #steps,#inspector #funding{font-size:12px}
+  #inflation{margin:3px 0 0}
+  #lens button{min-height:30px}
+  #brainTop{position:sticky;top:0;z-index:2;background:#c5c5c8}
+}
+@media(max-width:350px){
+  body.colony #tools button{min-width:27px;padding:0 3px}
+  body.colony #tools button svg{width:16px}
+  body.colony #nutrient{font-size:11px}
+}
 </style>
 </head>
 <body>
 <canvas id="field" aria-label="可拖动地图，按 Home 还原视角。青绿方块采集金色养分，陶红敌群靠近时方块展开成塔，菱形卫士自动迎击。"></canvas>
 <header>
  <div><strong id="day">DAY <span id="date">1</span><small> / 7</small></strong><span id="time">05:00</span>
-  <span id="nutrient" title="养分"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 4</span></span>
+  <button id="nutrient" title="养分 · 扩仓与升级"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 46</span></button>
   <span id="population" hidden title="虫群数量"></span>
  </div>
  <div id="tools">
@@ -159,11 +273,14 @@ dialog p{font-size:14px;margin:5px 0}
 <div id="warning" hidden>无法自动保存。可在脑图里复制存档码。</div>
 <dialog id="brain" aria-labelledby="brainTitle">
  <div id="album">
-  <h2 id="brainTitle">本能脑图</h2>
-  <p id="stats"></p>
-  <p id="clue"></p>
-  <div id="network">
-   <svg viewBox="0 0 320 270" aria-hidden="true" stroke-linejoin="round">
+  <div id="brainTop">
+   <h2 id="brainTitle">本能脑图</h2>
+   <p id="stats"></p>
+   <div class="tools"><button id="files">存档</button><button id="back">回到场上</button></div>
+  </div>
+  <div id="viewport">
+   <div id="network">
+    <svg viewBox="0 0 320 270" preserveAspectRatio="none" aria-hidden="true" stroke-linejoin="round">
     <defs>
      <g id="hemisphere">
       <path d="M155 33 135 12 101 7 70 23 47 28 23 63 22 85 7 111 12 143 6 166 24 196 28 215 56 241 74 241 104 261 139 254 155 232 153 189 157 156 153 119 157 78Z" fill="#d2d2d6" stroke="#888991" stroke-width="1"/>
@@ -174,10 +291,31 @@ dialog p{font-size:14px;margin:5px 0}
     <use href="#hemisphere"/><use href="#hemisphere" transform="translate(320) scale(-1 1)"/>
     <g id="connections" fill="none"></g>
     <path d="M160 127 166 135 160 143 154 135Z" fill="#51b6a6" stroke="#284944"/>
-   </svg>
+    </svg>
+   </div>
   </div>
-  <p id="detail" aria-live="polite"></p>
-  <div class="tools"><button id="files">存档</button><button id="back">回到场上</button></div>
+  <div id="brainFoot">
+   <p>拖动脑图 · 点节点看成长</p>
+   <div id="lens"><button id="smaller" aria-label="缩小脑图">−</button><button id="fit" title="还原脑图" aria-label="还原脑图">100%</button><button id="larger" aria-label="放大脑图">+</button></div>
+  </div>
+  <aside id="inspector">
+   <section>
+    <div id="budget"><h3>养分</h3><strong id="balance"></strong></div>
+    <div class="track"><div id="stored"></div></div>
+    <div id="reserve"><span id="materials"></span><button id="expand"></button></div>
+    <small id="capacityHint"></small>
+   </section>
+   <section>
+    <div id="nodeHead"><h3 id="nodeName"></h3><span id="nodeState"></span></div>
+    <p id="detail" aria-live="polite"></p>
+    <div id="steps"></div>
+    <p id="funding" role="status"></p>
+    <div id="evolve"></div>
+    <small id="inflation">升级一次，所有本能的升级费增加 6 点。</small>
+    <small id="trade" hidden></small>
+    <p id="clue"></p>
+   </section>
+  </aside>
  </div>
 </dialog>
 <dialog id="archive" aria-labelledby="archiveTitle">
@@ -186,7 +324,7 @@ dialog p{font-size:14px;margin:5px 0}
  <label for="currentCode">当前存档码</label>
  <input id="currentCode" type="text" readonly spellcheck="false">
  <label for="importCode">读取其他进度</label>
- <input id="importCode" type="text" autocomplete="off" autocorrect="off" maxlength="128" spellcheck="false" placeholder="粘贴存档码">
+ <input id="importCode" type="text" autocomplete="off" autocorrect="off" maxlength="2048" spellcheck="false" placeholder="粘贴存档码">
  <p id="codeStatus" role="status"></p>
  <div class="tools"><button id="leaveFiles">返回</button><button id="copyCode">复制</button><button id="readCode" disabled>检查进度</button></div>
 </dialog>
@@ -291,6 +429,99 @@ function tell(s,str,duration=4){
   s.message=str
   s.until=s.t+duration
 }
+// 自然演化决定本局有哪些本能。重复抽到的基础效果与脑图里的等级分开计算。
+const growth={
+  split:['额外采集体的维持费每轮少 1','采集时长再缩短三成'],
+  stock:['储量上限再加 24','上限再加 36，立即补入 18 养分'],
+  carry:['往返速度再提高两成','每运回 4 趟，多带 1 养分'],
+  absorb:['每击退 2 个敌人回收 1 养分','击退重甲时额外回收 2 养分'],
+  save:['审判时每次修补只花 1 养分','修补间隔从 2.2 秒减至 1.3 秒'],
+  seed:['后代定居后，每 12 秒送回 1 养分','审判时母巢首次失守，后代支援 18 耐久'],
+  shell:['耐久上限和当前耐久各加 16','耐久上限和当前耐久再加 28'],
+  armor:['单次承受 5 点以上伤害时多抵消 1 点','旧造物每次攻击母巢再少 2 点伤害'],
+  heal:['每 20 秒自动修补 1 点母巢耐久','自动修补间隔减至 10 秒'],
+  twin:['扎根和收拢的速度翻倍','联射｜双塔同时扎根时，开火间隔缩至 0.62 秒','共生｜双塔同时扎根时，每 3 秒获得 1 养分'],
+  boost:['白塔对重甲伤害加 2','白塔对旧造物伤害加 3'],
+  rest:['每次破茧改为塔伤加 3，已有的也算','每次破茧改为塔伤加 4，已有的也算'],
+  guard:['阵亡后只需 2 养分补充','接替｜补充费用降至 1，等待时间减半','老兵｜现有和新生卫士各加 12 生命'],
+  hatch:['补充等待缩短至 6 秒','补充等待缩短至 3 秒'],
+  vigor:['所有卫士的生命加 6','所有卫士的生命再加 10'],
+  fang:['对重甲的伤害加 1','对旧造物的伤害加 2'],
+  rush:['卫士移动与攻击速度再提高两成','卫士攻击距离增加 40'],
+  lineage:['新生卫士再加 8 生命','卫士在巢边每秒额外恢复 1 生命'],
+  eye:['侦察后可提前看到两波敌情','侦察后白塔的警戒范围和射程各加 60'],
+  hunt:['出击间隔从 51 秒缩至 34 秒','每摧毁一份储备，旧造物再少 20 生命'],
+  raid:['每摧毁一份储备带回 4 养分','每份已摧毁的储备给母巢增加 1 耐久和上限'],
+  fork:['第二个目标额外受到 1 点伤害','散射｜同时攻击第三个目标','集火｜射程内只有一个目标时，主击伤害翻倍'],
+  root:['白塔射程再加 48，提前感知敌人','白塔射程再加 60，提前感知敌人'],
+  thorn:['反刺对普通敌群额外造成 3 点伤害','每次反击旧造物多造成 8 点伤害']
+}
+const colonyGrowth={
+  split:['每轮维持费少 2 养分','采集时长再缩短三成'],
+  guard:['每窝多孵 1 只','涌生｜每窝再多孵 2 只，卫虫上限加 8','甲胄｜现有和新生卫虫各加 4 生命'],
+  hatch:['孵化间隔缩短到 6 秒','孵化间隔缩短到 4 秒'],
+  vigor:['所有卫虫的生命加 2','所有卫虫的生命再加 3'],
+  lineage:['新生卫虫再加 3 生命','卫虫在巢边每秒额外恢复 1 生命']
+}
+function paths(s,k){return s.hive&&colonyGrowth[k]||growth[k]}
+function tier(s,k){return s.level[k]?1+s.depth[k]:0}
+function price(s,k){return (s.depth[k]?36:18)+6*s.upgrades}
+function expansion(s){
+  // 溢出仅作扩仓用。已攒够的可一次建完，不顺手扣掉下一轮的库存。
+  let left=s.overflow,need=24+s.built*12,count=0
+  while(left>=need){left-=need;need+=12;count++}
+  return {cost:count?0:need-left,count:count||1,left:count?left:0,need:24+s.built*12}
+}
+function credit(s,n){
+  const extra=Math.max(0,s.food+n-s.capacity)
+  s.food+=n-extra
+  s.overflow+=extra
+  if(extra&&!s.notified&&s.day<7){
+    s.notified=true
+    tell(s,'仓满了，多余养分已存作扩仓材料。点左上角养分查看。',7)
+  }
+}
+function reinforce(s,n){
+  s.home.max+=n;s.home.hp+=n
+}
+function vitality(s){
+  return (s.depth.vigor===2?(s.hive?5:16):s.depth.vigor?(s.hive?2:6):0)
+    +(s.paths.guard===2?(s.hive?4:12):0)
+}
+function birthCost(s){return s.hive?2:s.paths.guard===1?1:s.depth.guard?2:3}
+function birthTime(s){
+  const seconds=s.level.hatch?9-3*s.depth.hatch:26
+  return seconds*(s.paths.guard===1?.5:1)
+}
+function raidDamage(s){return s.stolen*(s.depth.hunt===2?100:80)}
+function invest(s,k,choice=1){
+  if(s.result||s.day>=7||![1,2].includes(choice))return false
+  if(k==='expand'){
+    const plan=expansion(s)
+    if(choice!==1||plan.cost>s.food)return false
+    s.food-=plan.cost;s.overflow=plan.left
+    s.built+=plan.count;s.capacity+=24*plan.count
+  }else{
+    if(!Object.hasOwn(growth,k)||!s.level[k]||s.depth[k]>=2||price(s,k)>s.food)return false
+    if(choice===2&&(!s.depth[k]||paths(s,k).length<3))return false
+    const before=vitality(s)
+    s.food-=price(s,k);s.upgrades++
+    if(++s.depth[k]===2)s.paths[k]=choice
+    const add=vitality(s)-before
+    if(add)for(const g of s.guards){g.max+=add;g.hp+=add}
+    if(k==='shell')reinforce(s,s.depth[k]===1?16:28)
+    if(k==='stock'){
+      s.capacity+=s.depth[k]===1?24:36
+      if(s.depth[k]===2)credit(s,18)
+    }
+    if(k==='raid'&&s.depth[k]===2)reinforce(s,s.stolen)
+    if(k==='hatch'&&s.hive)s.hive.next=Math.min(s.hive.next,s.t+broodTime(s))
+    if(!s.hive&&(k==='hatch'||k==='guard'))s.birth=s.birth.map(t=>Math.min(t,s.t+birthTime(s)))
+    if(k==='hunt'&&s.depth.hunt===1)s.nextRaid=Math.min(s.nextRaid,Math.max(s.t,s.nextRaid-17))
+  }
+  s.orders.push({frame:s.frame,at:s.history.length,k,choice})
+  return true
+}
 function split(s){
   const i=s.workers.length,side=i%2?1:-1
   const port={x:HOME.x+(i<2?48:78),y:side*(i<2?48:18)}
@@ -313,7 +544,7 @@ function guard(s){
     if(slot>=broodLimit(s))return
     const row=Math.floor(slot/9),pos=(slot%9+4)%9-4
     const rest={x:364+row*46-Math.abs(pos)*10,y:pos*36+(row%2?14:0)}
-    const hp=7+3*s.level.vigor+5*s.level.lineage
+    const hp=7+3*s.level.vigor+5*s.level.lineage+vitality(s)+(s.depth.lineage?3:0)
     const at={x:HOME.x+32+slot%3*9,y:(slot%7-3)*12}
     s.guards.push({...body('guard',s.t?at:rest,hp),rest,slot,raid:false})
     return
@@ -321,12 +552,12 @@ function guard(s){
   const index=[0,1,2].find(i=>!s.guards.some(g=>g.slot===i))
   if(index===undefined)return
   const rest={x:HOME.x+142+index*42,y:[0,-52,49][index]}
-  const hp=19+10*s.level.vigor+16*s.level.lineage
+  const hp=19+10*s.level.vigor+16*s.level.lineage+vitality(s)+(s.depth.lineage?8:0)
   s.guards.push({...body('guard',s.t?{x:HOME.x+34,y:0}:rest,hp),rest,slot:index,raid:false})
 }
-function broodLimit(s){return 4+2*s.hive.mines+3*(s.day-1)+8*s.level.guard}
-function broodSize(s){return 2+2*s.level.guard}
-function broodTime(s){return s.level.hatch?8:12}
+function broodLimit(s){return 4+2*s.hive.mines+3*(s.day-1)+8*s.level.guard+(s.paths.guard===1?8:0)}
+function broodSize(s){return 2+2*s.level.guard+(s.depth.guard?1:0)+(s.paths.guard===1?2:0)}
+function broodTime(s){return s.level.hatch?8-2*s.depth.hatch:12}
 function brood(s){
   const h=s.hive
   if(!s.home.hp||s.t<h.next)return
@@ -357,7 +588,9 @@ function remember(s){
 function createRun(seed,legacy='',colony=false){
   if(legacy&&!inherited.includes(legacy))throw Error('无法遗传这条本能')
   const level=Object.fromEntries(Object.keys(traits).map(k=>[k,0]))
-  const s={seed,legacy,rng:seed>>>0,t:0,frame:0,day:1,food:0,capacity:46,banked:0,level,
+  const s={depth:{...level},paths:{},orders:[],upgrades:0,overflow:0,built:0,notified:false,
+    restored:false,deliveries:0,focused:0,scattered:0,symbiosis:0,birthSpent:0,repairSpent:0,seedClock:0,healClock:0,dualClock:0,
+    seed,legacy,rng:seed>>>0,t:0,frame:0,day:1,food:0,capacity:46,banked:0,level,
     prompt:null,history:[],scout:null,seen:false,informed:false,visibility:782,
     home:body('home',HOME,82),rival:body('rival',RIVAL,20),workers:[],guards:[],
     enemies:[],fx:[],kills:0,result:'',echo:false,raids:0,stolen:0,nextRaid:0,
@@ -414,7 +647,7 @@ function offer(s){
     n===0?'两路敌人即将靠近，第一笔养分怎么花？':
     n===1&&level.eye?'下一波已经探明，怎样补强防线？':
     n===1?'守住两侧，还是查清远处的动静？':
-    n===29?'最后一次干预。接下来，它们要靠自己了':
+    n===29?'最后一次自然演化。审判前仍可在脑图里升级':
     pair.includes('seed')?'是否送走一只采集体，为审判留下后代？':
     s.home.hp<s.home.max*.55?'母巢只剩 '+s.home.hp+' 点耐久':hint(s)
   s.prompt={ids:[...pair,'pass'],question}
@@ -431,7 +664,7 @@ function select(s,k){
   if(k==='heal')s.home.hp=Math.min(s.home.hp+32,s.home.max)
   if(k==='vigor')for(const g of s.guards){const n=s.hive?3:10;g.max+=n;g.hp+=n}
   if(k==='hatch'&&s.hive)s.hive.next=Math.min(s.hive.next,s.t+8)
-  if(k==='hatch')s.birth=s.birth.map(t=>Math.min(s.t+9,t))
+  if(k==='hatch')s.birth=s.birth.map(t=>Math.min(s.t+birthTime(s),t))
   if((k==='eye'||k==='hunt')&&!s.scout&&!s.seen)s.scout={x:HOME.x+35,y:0}
   if(k==='eye'&&s.seen)s.informed=true
   if(k==='seed'){
@@ -446,15 +679,18 @@ function select(s,k){
   return true
 }
 function deposit(s,w){
-  w.returning=false;s.banked++
-  const fed=s.food<s.capacity
-  if(fed)s.food++
+  w.returning=false;s.deliveries++
+  const n=s.depth.carry===2&&s.deliveries%4===0?2:1
+  s.banked+=n
+  const fed=Math.min(n,s.capacity-s.food)
+  credit(s,n)
   s.fx.push({type:'food',x:w.x,y:w.y,t:s.t,fed})
 }
 function hit(s,u,target,damage,enemy=false){
   if(target.hp<=0)return
   if(target.id==='home'){
-    const reduced=Math.min(damage-1,s.level.armor)
+    const reduced=Math.min(damage-1,s.level.armor+(s.depth.armor&&damage>=5?1:0)
+      +(u.id==='boss'&&s.depth.armor===2?2:0))
     s.blocked+=reduced
     damage-=reduced
   }
@@ -463,7 +699,8 @@ function hit(s,u,target,damage,enemy=false){
   if(!target.hp){
     if(target.id==='enemy'){
       s.kills++
-      if(s.level.absorb&&s.kills%3===0)s.food=Math.min(s.capacity,s.food+1)
+      if(s.level.absorb&&s.kills%(s.depth.absorb?2:3)===0)credit(s,1)
+      if(s.depth.absorb===2&&target.large)credit(s,2)
       if(s.kind===3&&!target.spawn&&(s.day===7||target.large&&s.day>=3)){
         s.enemies.push({...body('enemy',target,5),rank:target.rank,side:-target.side,speed:87,spawn:true})
       }
@@ -473,23 +710,24 @@ function hit(s,u,target,damage,enemy=false){
 }
 function forage(s,w){
   if(w.delay>0){w.delay-=STEP;return}
-  const speed=1+s.level.carry*.3
+  const speed=1+s.level.carry*.3+(s.depth.carry?.2:0)
   if(w.returning){
     if(move(w,w.port,104*speed))deposit(s,w)
   }else if(move(w,w.ore,116*speed)){
     if(s.day===7&&s.kind===1)return
-    w.load+=STEP
+    w.load+=STEP/(s.depth.split===2?.7:1)
     if(w.load>=.74+(s.kind===1?(s.day-1)*.55:0)){w.load=0;w.returning=true}
   }
 }
 function reflex(s){
   const lvl=s.level
-  const danger=s.enemies.filter(e=>e.hp>0&&e.x<664+lvl.root*64).sort((a,b)=>a.x-b.x)
-  if(s.boss?.hp&&s.boss.x<664)danger.push(s.boss)
+  const reach=(s.depth.root===2?108:s.depth.root?48:0)+(s.informed&&s.depth.eye===2?60:0)
+  const danger=s.enemies.filter(e=>e.hp>0&&e.x<664+lvl.root*64+reach).sort((a,b)=>a.x-b.x)
+  if(s.boss?.hp&&s.boss.x<664+reach)danger.push(s.boss)
   for(const w of s.workers){
     if(w.cocoon&&s.t>=w.cocoon){
       w.cocoon=0;s.spores++
-      tell(s,'破茧  ·  所有白塔的伤害增加了 2 点')
+      tell(s,'破茧  ·  所有白塔的伤害增加了 '+(2+s.depth.rest)+' 点')
     }
     if(w.threat&&!danger.some(e=>e.side===w.threat||e===s.boss))w.threat=null
   }
@@ -503,30 +741,36 @@ function reflex(s){
     }
   }
   const active=s.workers.filter(w=>w.threat).length
-  if(active>1)s.tandem+=STEP
+  if(active>1){
+    s.tandem+=STEP
+    if(s.paths.twin===2&&++s.dualClock>=90){credit(s,1);s.symbiosis++;s.dualClock=0}
+  }
   if(active>s.peak){
     s.peak=active
     if(active===2)tell(s,s.workers.length===2?'两只同时扎根，采集暂时停止':'两只扎根，其他个体继续采集')
   }
   for(const w of s.workers){
     w.cool-=STEP
-    w.root=clamp(w.root+STEP*(w.threat?2.6:-3),0,1)
+    w.root=clamp(w.root+STEP*(w.threat?2.6:-3)*(s.depth.twin?2:1),0,1)
     if(w.cocoon)continue
     if(w.root===0){forage(s,w);continue}
     if(w.root<1||w.cool>0)continue
-    const range=310+lvl.root*86
+    const range=310+lvl.root*86+reach
     const target=closest(w,danger,range,e=>e.side===w.threat)||closest(w,danger,range)
     if(!target)continue
-    const dmg=3+lvl.boost+2*s.spores
-    hit(s,w,target,dmg);s.shots++
-    if(lvl.fork){
-      const other=closest(w,danger,range,e=>e!==target)
-      if(other){
-        hit(s,w,other,dmg)
-        if(++s.extraHits===1)tell(s,'分叉首次生效  ·  一次开火命中了两个目标')
-      }
+    const damage=e=>3+lvl.boost+(2+s.depth.rest)*s.spores+
+      (e.large&&s.depth.boost?2:0)+(e===s.boss&&s.depth.boost===2?3:0)
+    const other=lvl.fork&&closest(w,danger,range,e=>e!==target)
+    const focus=!other&&s.paths.fork===2
+    if(focus)s.focused++
+    hit(s,w,target,damage(target)*(focus?2:1));s.shots++
+    if(other){
+      hit(s,w,other,damage(other)+(s.depth.fork?1:0))
+      if(++s.extraHits===1)tell(s,'分叉首次生效  ·  一次开火命中了两个目标')
+      const third=s.paths.fork===1&&closest(w,danger,range,e=>e!==target&&e!==other)
+      if(third){hit(s,w,third,damage(third));s.extraHits++;s.scattered++}
     }
-    w.cool=.84
+    w.cool=active>1&&s.paths.twin===1?.62:.84
   }
 }
 function defend(s){
@@ -548,24 +792,29 @@ function defend(s){
     s.hatchTime=0;s.echo=true
     tell(s,'远处诞生了下一代，审判时即使失守也能延续',7)
   }
-  if(s.birth[0]<=s.t&&s.food>=3&&s.home.hp>0){
-    s.birth.shift();s.food-=3;s.regrown++;guard(s)
+  if(s.echo&&s.depth.seed&&++s.seedClock>=360){credit(s,1);s.seedClock=0}
+  if(s.depth.heal&&s.home.hp&&++s.healClock>=600/s.depth.heal){
+    s.healClock=0;s.home.hp=Math.min(s.home.hp+1,s.home.max)
+  }
+  if(s.birth[0]<=s.t&&s.food>=birthCost(s)&&s.home.hp>0){
+    s.birth.shift();s.food-=birthCost(s);s.birthSpent+=birthCost(s);s.regrown++;guard(s)
   }
   if(s.day<7&&s.seen&&lvl.hunt&&s.rival.hp&&s.t>=s.nextRaid&&!s.enemies.some(e=>e.x<705)){
     const g=s.guards.find(g=>g.hp>g.max*.7)
-    if(g){g.raid=true;s.nextRaid=s.t+51}
+    if(g){g.raid=true;s.nextRaid=s.t+(s.depth.hunt?34:51)}
   }
   for(const g of s.guards){
-    const speed=1+.3*lvl.rush
+    const speed=1+.3*lvl.rush+(s.depth.rush?.2:0)
     g.cool-=STEP
     const target=closest(g,s.enemies,g.raid?158:410,e=>g.raid||e.x<550)
       ||(s.boss?.hp&&s.boss.x<686?s.boss:null)
     if(g.raid&&g.hp<g.max*.25)g.raid=false
     if(target){
-      const reach=s.hive?95+g.slot%5*24:100
+      const reach=(s.hive?95+g.slot%5*24:100)+(s.depth.rush===2?40:0)
       if(dist(g,target)>reach)move(g,target,118*speed)
       else if(g.cool<=0){
-        hit(s,g,target,(s.hive?1:2)*(1+lvl.fang))
+        hit(s,g,target,(s.hive?1:2)*(1+lvl.fang)+(target.large&&s.depth.fang?1:0)
+          +(target===s.boss&&s.depth.fang===2?2:0))
         g.cool=(s.hive?1.6:.66)/speed
       }
     }else if(g.raid){
@@ -574,13 +823,15 @@ function defend(s){
         const take=Math.min(s.rival.hp,1+lvl.raid)
         hit(s,g,s.rival,take)
         s.stolen+=take;s.raids++;g.raid=false;g.cool=.7
-        tell(s,'袭扰成功  ·  旧造物的初始生命减少了 '+80*s.stolen+' 点')
+        if(s.depth.raid)credit(s,take*4)
+        if(s.depth.raid===2)reinforce(s,take)
+        tell(s,'袭扰成功  ·  旧造物的初始生命减少了 '+raidDamage(s)+' 点')
       }
     }else{
       move(g,g.rest,117*speed)
       if(dist(g,HOME)<236){
         const regen=s.kind===2?1.8-.22*(s.day-1):1.8
-        g.hp=Math.min(g.max,g.hp+STEP*regen)
+        g.hp=Math.min(g.max,g.hp+STEP*(regen+(s.depth.lineage===2?1:0)))
       }
     }
   }
@@ -595,7 +846,7 @@ function assault(s){
       if(g&&dist(e,g)>54)move(e,g,e.speed)
       else if(e.cool<=0){
         hit(s,e,g||s.home,e.large?5:2,true);e.cool=1.04
-        if(!g&&lvl.thorn)hit(s,s.home,e,4*lvl.thorn)
+        if(!g&&lvl.thorn)hit(s,s.home,e,4*lvl.thorn+(s.depth.thorn?3:0))
       }
     }else{
       const x=Math.max(HOME.x,e.x-60)
@@ -622,7 +873,7 @@ function wave(s){
   s.nextWave=i===0?13:t+(last?14:17.4+random(s)*4)
 }
 function judgement(s){
-  s.boss=body('boss',RIVAL,5100-80*s.stolen)
+  s.boss=body('boss',RIVAL,5100-raidDamage(s))
   s.boss.side=0;s.boss.cool=3
   s.nextWave=TRIAL+3;s.queue=[];s.seen=true
   s.scout=null
@@ -633,8 +884,9 @@ function oldOne(s){
   const b=s.boss
   if(!b.hp)return
   s.visibility=Math.min(1050,s.visibility+STEP*71)
-  if(s.level.save&&s.food>=2&&s.t>=s.repair&&s.home.hp<=s.home.max-3&&s.home.hp){
-    s.food-=2;s.home.hp+=3;s.repaired+=3;s.repair=s.t+2.2
+  const cost=s.depth.save?1:2
+  if(s.level.save&&s.food>=cost&&s.t>=s.repair&&s.home.hp<=s.home.max-3&&s.home.hp){
+    s.food-=cost;s.repairSpent+=cost;s.home.hp+=3;s.repaired+=3;s.repair=s.t+(s.depth.save===2?1.3:2.2)
   }
   if(s.t>=s.pulse){
     s.pulse=s.t+1
@@ -646,7 +898,7 @@ function oldOne(s){
   b.cool=2.7
   if(s.home.hp){
     hit(s,b,s.home,10,true)
-    if(s.level.thorn)hit(s,s.home,b,5*s.level.thorn)
+    if(s.level.thorn)hit(s,s.home,b,5*s.level.thorn+(s.depth.thorn===2?8:0))
   }
   for(const g of s.guards)if(dist(g,b)<182)hit(s,b,g,4,true)
 }
@@ -666,13 +918,16 @@ function tick(s){
     if(s.hive&&s.day>1)hp+=Math.floor((s.day-1)*(a.large?6:3))
     s.enemies.push({...body('enemy',RIVAL,hp),...a,speed:a.large?56:71})
   }
-  if(s.day<7&&s.frame%180===0)s.food=Math.max(0,s.food-Math.max(0,s.workers.length-2))
+  if(s.day<7&&s.frame%180===0)s.food=Math.max(0,s.food-Math.max(0,s.workers.length-2-(s.depth.split?(s.hive?2:1):0)))
   reflex(s);defend(s);assault(s)
   if(s.boss)oldOne(s)
+  if(s.boss&&!s.home.hp&&s.depth.seed===2&&s.echo&&!s.restored){
+    s.restored=true;s.home.hp=18;tell(s,'远方的后代回来了，母巢恢复 18 耐久')
+  }
   for(const g of s.guards)if(!g.hp){
     s.lost++
-    if(!s.hive)s.birth.push(s.t+(s.level.hatch?9:26))
-    if(s.lost===1)tell(s,s.hive?'有卫虫倒下，下一窝会自动补充':'卫士倒下，母巢将花 3 养分补充一名')
+    if(!s.hive)s.birth.push(s.t+birthTime(s))
+    if(s.lost===1)tell(s,s.hive?'有卫虫倒下，下一窝会自动补充':'卫士倒下，母巢将花 '+birthCost(s)+' 养分补充一名')
   }
   s.guards=s.guards.filter(g=>g.hp>0)
   s.enemies=s.enemies.filter(e=>e.hp>0)
@@ -685,36 +940,48 @@ function tick(s){
   if(!s.result&&s.day<=6&&s.t>=(s.day-1)*DAY+slots[s.history.length%5]
     &&s.history.length<s.day*5)offer(s)
 }
-// 存档码只保留开局、帧号和已作的选择。用同一套模拟还原进度，不接受任意状态对象。
+// 存档只记开局、帧号、自然演化与主动投入。通过模拟重放，避免加载任意状态对象。
 const codes=['split','twin','guard','fork','eye','hunt','raid','shell','armor','boost','thorn',
   'fang','rush','vigor','hatch','carry','stock','absorb','root','save','seed','lineage','heal','rest','pass']
-function pack(s){
-  const choices=s.history.map(k=>String.fromCharCode(65+codes.indexOf(k))).join('')
-  const body=[s.hive?'HS1':'HY1',s.seed.toString(36),inherited.indexOf(s.legacy)+1,s.frame.toString(36),choices].join('-').toUpperCase()
+// 无主动投入的存档仍使用原格式。每笔新投入保存帧号、此前的自然选择次数、方向和专精。
+const manualKeys=[...codes.slice(0,-1),'expand']
+function checked(body){
   const check=Array.from(body).reduce((n,c,i)=>n+(i+1)*c.charCodeAt(0),0)%97
   return body+'-'+String(check).padStart(2,'0')
 }
+function pack(s){
+  const choices=s.history.map(k=>String.fromCharCode(65+codes.indexOf(k))).join('')
+  const log=(s.orders||[]).map(o=>o.frame.toString(36).padStart(4,'0')+o.at.toString(36)
+    +String.fromCharCode(65+manualKeys.indexOf(o.k))+o.choice).join('')
+  const body=[(s.hive?'HS':'HY')+(log?2:1),s.seed.toString(36),inherited.indexOf(s.legacy)+1,s.frame.toString(36),choices]
+  if(log)body.push(log)
+  return checked(body.join('-').toUpperCase())
+}
 function unpack(value){
-  if(typeof value!=='string'||value.length>128)return null
+  if(typeof value!=='string'||value.length>2048)return null
   const raw=value.toUpperCase().replace(/\s/g,'')
-  const match=/^H[YS]1-([A-Z0-9]{1,7})-([0-3])-([A-Z0-9]{1,4})-([A-Y]{0,30})-\d{2}$/.exec(raw)
-  if(!match)return null
-  const seed=parseInt(match[1],36),frame=parseInt(match[3],36)
+  const match=/^H[YS]([12])-([A-Z0-9]{1,7})-([0-3])-([A-Z0-9]{1,4})-([A-Y]{0,30})(?:-((?:[A-Z0-9]{4}[0-9A-U][A-Y][12])+))?-\d{2}$/.exec(raw)
+  if(!match||checked(raw.slice(0,-3))!==raw||!!match[6]!== (match[1]==='2'))return null
+  const seed=parseInt(match[2],36),frame=parseInt(match[4],36)
   if(seed>0xffffffff||frame>(TRIAL+FINAL)/STEP)return null
-  const legacy=inherited[Number(match[2])-1]||''
-  const history=Array.from(match[4],c=>codes[c.charCodeAt(0)-65])
-  const hive=raw.startsWith('HS1-')
-  if(pack({seed,legacy,frame,history,hive})!==raw)return null
-  const s=createRun(seed,legacy,hive)
-  while(s.frame<frame||s.history.length<history.length){
+  const legacy=inherited[Number(match[3])-1]||''
+  const history=Array.from(match[5],c=>codes[c.charCodeAt(0)-65])
+  const orders=(match[6]?.match(/.{7}/g)||[]).map(x=>({
+    frame:parseInt(x.slice(0,4),36),at:parseInt(x[4],36),k:manualKeys[x.charCodeAt(5)-65],choice:Number(x[6])
+  }))
+  const s=createRun(seed,legacy,raw[1]==='S')
+  while(s.frame<frame||s.history.length<history.length||s.orders.length<orders.length){
     if(s.result)return null
-    if(s.prompt){
+    const o=orders[s.orders.length]
+    if(o&&o.frame===s.frame&&o.at===s.history.length){
+      if(!invest(s,o.k,o.choice))return null
+    }else if(s.prompt){
       if(!select(s,history[s.history.length]))return null
     }else if(s.frame<frame)tick(s)
     else return null
   }
   s.fx=[]
-  return s
+  return pack(s)===raw?s:null
 }
 </script>
 <script id="scene">
@@ -885,7 +1152,11 @@ function worker(s,u){
     }
     solid(13,12,z+18,3*k,white)
     if(s.level.fork){
-      for(const d of [-1,1])diamond(6*d,-z-23,5,teal)
+      if(s.paths.fork===2)diamond(0,-z-25,8,teal)
+      else{
+        for(const d of [-1,1])diamond(6*d,-z-23,5,teal)
+        if(s.paths.fork===1)diamond(0,-z-31,5,teal)
+      }
     }
   }
   if(u.returning)diamond(0,-z-29,7.5,gold)
@@ -972,7 +1243,7 @@ function effects(s){
       }else if(f.type==='food'){
         ctx.globalAlpha=clamp((1-a)*2,0,1)
         ctx.font='600 16px "Segoe UI",sans-serif'
-        ctx.fillStyle='#504126';if(f.fed)ctx.fillText('+1',7,-32-a*32)
+        ctx.fillStyle='#504126';if(f.fed)ctx.fillText('+'+f.fed,7,-32-a*32)
       }else if(a<.5){
         ctx.globalAlpha=1-a*2
         for(let i=0;i<7;i++){
@@ -1116,7 +1387,7 @@ function recap(s){
     '覆灭':s.day===7?'母巢失守，没有后代在外定居。':'母巢在审判前失守。下一次，试着提早增加卫士或让两只同时扎根。'
   }
   const outcome=s.result==='猎杀'&&!s.home.hp&&s.echo?'猎杀 · 延续':s.result
-  const progress=s.raids?'袭扰 '+s.raids+' 次，旧造物少了 '+80*s.stolen+' 点生命':
+  const progress=s.raids?'袭扰 '+s.raids+' 次，旧造物少了 '+raidDamage(s)+' 点生命':
     s.repaired?'贮能修补了 '+s.repaired+' 点耐久':s.extraHits?'分叉额外命中 '+s.extraHits+' 次':'击退 '+s.kills+' 个敌人'
   setText($('question'),outcome+(s.day===7?'　·　'+s.omen:'　·　第 '+s.day+' 天'))
   const report=s.hive?'孵化 '+s.hive.born+' 只　·　最多同时存活 '+s.hive.peak+' 只':progress+'　·　运回 '+s.banked+' 养分'
@@ -1169,10 +1440,16 @@ function promptUI(s){
 }
 function forecast(s){
   // 只读下一波，不能让查看情报改变未来。
-  const future={...s,t:s.nextWave,day:1+Math.floor(s.nextWave/DAY),queue:[]}
-  wave(future)
-  const heavy=future.queue.filter(e=>e.large).length
-  return '侦察  ·  '+future.queue.length+' 个敌人正在靠近'+(heavy?'，其中 '+heavy+' 个重甲':'')
+  const future={...s,queue:[]}
+  const waves=[]
+  for(let i=0;i<(s.depth.eye?2:1);i++){
+    future.t=future.nextWave;future.day=1+Math.floor(future.t/DAY);future.queue=[]
+    if(future.t>=TRIAL&&s.day<7)break
+    wave(future)
+    const heavy=future.queue.filter(e=>e.large).length
+    waves.push(future.queue.length+' 个敌人'+(heavy?'（重甲 '+heavy+'）':''))
+  }
+  return waves.length?'侦察  ·  '+waves.join(' → '):'侦察  ·  审判正在接近'
 }
 function status(s){
   if(paused)return (resumeTip?'已恢复进度，点右上角继续':'已暂停')+'  ·  母巢 '+s.home.hp+' / '+s.home.max+'\n'+
@@ -1184,6 +1461,7 @@ function status(s){
   if(s.t<12)return '方块运回养分，遇敌扎根。你只需选择演化方向。'
   if(s.day===7)return hint(s)+'　·　旧造物 '+s.boss.hp+' / '+s.boss.max+'　·　母巢 '+s.home.hp+' / '+s.home.max
   if(s.hive&&s.t<36)return s.hive.mines+' 处矿源　·　工虫 '+s.workers.length+'　·　卫虫 '+s.guards.length+'　·　下窝 '+clock(s.hive.next-s.t)
+  if(s.t>=36&&s.t<45&&s.history.some(k=>k!=='pass')&&!s.upgrades)return '点左上角养分，可随时扩仓或升级青绿本能'
   if(s.t<36&&s.history.length){
     if(s.level.twin)return s.tandem>0?'两只同时扎根了 '+Math.floor(s.tandem)+' 秒，这段时间没有收入':'两只都能守，扎根时就腾不出手采集'
     return s.level.split?'第三只会继续采集，只有一只可以扎根':'养分已保留。来袭时，仍只有一只能扎根'
@@ -1191,7 +1469,7 @@ function status(s){
   const next=slots[s.history.length%5]+DAY*Math.floor(s.history.length/5)-s.t
   if(s.history.length===30)return '距审判 '+clock(TRIAL-s.t)+'　·　'+(s.echo?'远方已有后代':'守住母巢，或击倒旧造物')
   if(next<=8)return '下一次演化  '+clock(next)
-  if(s.birth.length&&s.birth[0]<=s.t&&s.food<3)return '正在等待 3 点养分，补充卫士'
+  if(s.birth.length&&s.birth[0]<=s.t&&s.food<birthCost(s))return '正在等待 '+birthCost(s)+' 点养分，补充卫士'
   if(s.informed&&s.nextWave-s.t<5)return forecast(s)
   if(s.t%60>38&&s.t%60<48)return hint(s)
   return ''
@@ -1200,10 +1478,11 @@ function update(){
   const s=game,n=s.day===7?TRIAL+FINAL-s.t:DAY*s.day-s.t
   document.body.classList.toggle('colony',!!s.hive)
   setText($('date'),s.day);setText($('time'),clock(n))
-  setText($('food'),s.hive&&innerWidth<600?s.food:s.food+' / '+s.capacity)
+  setText($('food'),s.food+(innerWidth<600?'/':' / ')+s.capacity)
+  $('nutrient').classList.toggle('ready',!s.result&&s.day<7&&s.overflow>=24+s.built*12)
   $('population').hidden=!s.hive
   if(s.hive)setText($('population'),'群 '+(s.workers.length+s.guards.length))
-  $('nutrient').title=s.hive?'工虫消耗 1 养分，卫虫消耗 2 养分。脑图可查看孵化情况。':'养分  ·  卫士再生消耗 3 点。超过两只的采集体每只每 6 秒消耗 1 点。'
+  $('nutrient').title='点开扩仓或升级本能'+(s.day<7&&s.overflow>=24+s.built*12?' · 扩仓材料已备齐':'')
   setText($('switchMode'),'切换到'+(s.hive?'原生群落':'虫巢')+' · 分开存档')
   const view=s.prompt||s.result||null
   if(view!==display){display=view;promptUI(s)}
@@ -1310,68 +1589,205 @@ const positions=[[70,47],[127,40],[50,89],[117,85],[32,131],[84,128],[133,130],[
 function evidence(s,k){
   if(s.hive){
     if(k==='split')return s.hive.mines+' 处矿源，累计运回 '+s.banked+' 养分'
-    if(k==='guard'||k==='hatch')return '每 '+broodTime(s)+' 秒最多孵 '+broodSize(s)+' 只，累计孵化 '+s.hive.born+' 只'
+    if(k==='guard'||k==='hatch')return '每 '+broodTime(s)+' 秒最多 '+broodSize(s)+' 只 · 已孵 '+s.hive.born+' 只'
   }
   const effects={
     split:'全族累计运回 '+s.banked+' 养分',
-    twin:'两只同时扎根了 '+Math.floor(s.tandem)+' 秒',
-    fork:'分叉额外命中 '+s.extraHits+' 次',
+    twin:'同时扎根 '+Math.floor(s.tandem)+' 秒'+(s.paths.twin===2?' · 共生获得 '+s.symbiosis+' 养分':''),
+    fork:'分叉额外命中 '+s.extraHits+' 次'+(s.paths.fork===1?' · 散射 '+s.scattered+' 次':s.paths.fork===2?' · 集火 '+s.focused+' 次':''),
+    carry:'运回 '+s.deliveries+' 趟 · 多带回 '+(s.banked-s.deliveries)+' 养分',
+    stock:'已扩仓 '+s.built+' 次 · 容量 '+s.capacity,
+    eye:s.day===7||s.result?hint(s):s.informed?forecast(s):'侦察体正在前往敌巢',
     boost:'白塔共开火 '+s.shots+' 次',
     armor:'累计抵消 '+s.blocked+' 点伤害',
-    save:'审判中已消耗 '+s.repaired/3*2+' 养分，修补 '+s.repaired+' 点耐久',
-    hunt:'已摧毁 '+s.stolen+' 份储备，旧造物初始生命减少 '+s.stolen*80+' 点',
+    save:'审判中已消耗 '+s.repairSpent+' 养分，修补 '+s.repaired+' 点耐久',
+    hunt:'已摧毁 '+s.stolen+' 份储备，旧造物初始生命减少 '+raidDamage(s)+' 点',
     raid:'已出击得手 '+s.raids+' 次',
-    guard:'共补充 '+s.regrown+' 名卫士，消耗 '+s.regrown*3+' 养分',
+    guard:'共补充 '+s.regrown+' 名卫士，消耗 '+s.birthSpent+' 养分',
     hatch:'共补充 '+s.regrown+' 名卫士',
-    seed:s.echo?'迁出者已在远方繁衍':'迁出者尚未定居',
-    rest:'完成 '+s.spores+' 次蜕变，白塔伤害增加 '+2*s.spores+' 点'
+    seed:s.restored?'后代已支援母巢 18 耐久':s.echo?'迁出者已在远方繁衍':'迁出者尚未定居',
+    rest:'完成 '+s.spores+' 次蜕变，白塔伤害增加 '+(2+s.depth.rest)*s.spores+' 点'
   }
   return effects[k]||''
 }
-function showBrain(){
-  const s=game
-  const net=$('network')
+const atlas={scale:1,x:0,y:0}
+const viewport=$('viewport'),net=$('network')
+function layoutBrain(){
+  const w=viewport.clientWidth,h=viewport.clientHeight
+  if(!w||!h)return
+  const base=Math.min(w,h*1.5),height=Math.min(h,base*.86)
+  net.style.width=base+'px';net.style.height=height+'px'
+  const dx=Math.max(0,(base*atlas.scale-w)/2),dy=Math.max(0,(height*atlas.scale-h)/2)
+  atlas.x=clamp(atlas.x,-dx,dx);atlas.y=clamp(atlas.y,-dy,dy)
+  net.style.transform='translate(-50%,-50%) translate('+atlas.x+'px,'+atlas.y+'px) scale('+atlas.scale+')'
+  setText($('fit'),Math.round(100*atlas.scale)+'%')
+  $('smaller').disabled=atlas.scale<=1
+  $('larger').disabled=atlas.scale>=2.5
+}
+function magnify(next,x=0,y=0){
+  const scale=clamp(next,1,2.5),ratio=scale/atlas.scale
+  atlas.x=x+(atlas.x-x)*ratio;atlas.y=y+(atlas.y-y)*ratio
+  atlas.scale=scale;layoutBrain()
+}
+$('smaller').onclick=()=>magnify(atlas.scale-.25)
+$('larger').onclick=()=>magnify(atlas.scale+.25)
+$('fit').onclick=()=>magnify(1)
+viewport.addEventListener('wheel',e=>{
+  e.preventDefault()
+  const r=viewport.getBoundingClientRect()
+  magnify(atlas.scale+(e.deltaY>0?-.15:.15),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+},{passive:false})
+new ResizeObserver(layoutBrain).observe(viewport)
+const fingers=new Map()
+let moved=false
+viewport.onpointerdown=e=>{
+  if(e.button!==0)return
+  if(!fingers.size)moved=false
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  e.target.setPointerCapture(e.pointerId)
+}
+viewport.onpointermove=e=>{
+  const p=fingers.get(e.pointerId)
+  if(!p)return
+  const dx=e.clientX-p.x,dy=e.clientY-p.y
+  if(!moved&&Math.hypot(dx,dy)<5)return
+  moved=true;viewport.classList.add('panning')
+  const other=Array.from(fingers.values()).find(v=>v!==p)
+  if(other){
+    const ratio=Math.hypot(e.clientX-other.x,e.clientY-other.y)/Math.max(1,dist(p,other))
+    const r=viewport.getBoundingClientRect()
+    magnify(atlas.scale*ratio,(p.x+other.x-r.width)/2-r.left,(p.y+other.y-r.height)/2-r.top)
+  }
+  atlas.x+=dx/(other?2:1);atlas.y+=dy/(other?2:1)
+  p.x=e.clientX;p.y=e.clientY;layoutBrain()
+}
+viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=e=>{
+  fingers.delete(e.pointerId)
+  if(!fingers.size)viewport.classList.remove('panning')
+}
+viewport.addEventListener('click',e=>{
+  if(moved&&e.detail){e.preventDefault();e.stopPropagation()}
+},true)
+const ranks=['','Ⅰ','Ⅱ','Ⅲ']
+let focusKey=''
+function spend(k,choice){
+  const s=game,old=s.capacity
+  if(!invest(s,k,choice))return
+  const msg=k==='expand'?'扩仓完成，储量上限 '+old+' → '+s.capacity:
+    trait(s,k)[0]+' '+ranks[tier(s,k)]+'  ·  '+paths(s,k)[s.depth[k]===1?0:choice]
+  tell(s,msg,5)
+  display=undefined
+  refresh()
+  renderBrain()
+}
+$('expand').onclick=()=>spend('expand',1)
+function inspectNode(k){
+  focusKey=k
+  const s=game,[name,desc]=trait(s,k),lv=tier(s,k),up=paths(s,k)
+  const available=s.prompt?.ids.includes(k),locked=s.day===7||!!s.result
+  const cost=price(s,k),fork=up.length>2
+  for(const b of net.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.key===k))
+  setText($('nodeName'),name+(lv?'  '+ranks[lv]:''))
+  setText($('nodeState'),lv===3?(fork?up[s.paths[k]].split('｜')[0]:'已满级'):
+    lv?'等级 '+lv+' / 3':available?'本次可选':'未习得')
+  const status=lv?[s.legacy===k?'遗传本能':'',s.level[k]>1?'基础效果 ×'+s.level[k]:'',evidence(s,k)].filter(Boolean).join(' · '):
+    available?'回到场上选择「'+name+'」即可习得':'自然演化时选中它，即可继续升级'
+  $('detail').hidden=!status
+  setText($('detail'),status)
+  const steps=$('steps')
+  steps.replaceChildren()
+  for(const [i,str] of [desc,...up].entries()){
+    if(i>=2&&lv===3&&i!==s.paths[k]+1)continue
+    const n=Math.min(3,i+1),row=document.createElement('div'),mark=document.createElement('b')
+    row.className=lv>=n?'learned':lv+1===n?'next':''
+    mark.textContent=ranks[n]
+    row.append(mark,str);steps.append(row)
+  }
+  const buy=$('evolve')
+  buy.replaceChildren()
+  const can=lv>0&&lv<3&&!locked
+  const amount=cost>s.capacity?'需 '+cost+'，先扩仓':cost>s.food?'需 '+cost+'，还缺 '+(cost-s.food)+' 养分':
+    '花 '+cost+' 养分，余 '+(s.food-cost+(k==='stock'&&lv===2?18:0))
+  setText($('funding'),locked?(s.result?'本局已结束':'第七天，族群自行迎战'):
+    !lv?'青绿节点已习得，金边是本次候选':lv===3?(fork?'本局专精已选定':'本能已升至三级'):
+    (lv===2&&fork?'本局二选一 · ':'')+amount)
+  $('inflation').hidden=!can
+  const lost=can&&cost<=s.food&&s.prompt?s.prompt.ids.filter(id=>{
+    const fee=trait(s,id)[2]
+    return fee<=s.food&&fee>s.food-cost+(k==='stock'&&lv===2?18:0)
+  }):[]
+  $('trade').hidden=!lost.length
+  if(lost.length)setText($('trade'),'升级后，本轮将买不起「'+lost.map(id=>trait(s,id)[0]).join('」「')+'」。')
+  if(can){
+    for(const index of lv===2&&fork?[1,2]:[1]){
+      const b=document.createElement('button')
+      b.textContent=lv===2&&fork?'选「'+up[index].split('｜')[0]+'」':'升至 '+ranks[lv+1]+'  ·  '+cost
+      b.disabled=cost>s.food
+      b.onclick=()=>spend(k,index)
+      buy.append(b)
+    }
+  }
+}
+function renderBrain(){
+  const s=game,plan=expansion(s),locked=!!s.result||s.day===7
+  setText($('balance'),s.food+' / '+s.capacity)
+  $('stored').style.width=100*s.food/s.capacity+'%'
+  setText($('materials'),locked?'剩余材料  '+s.overflow:plan.cost?'扩仓材料  '+s.overflow+' / '+plan.need:'材料够扩 '+plan.count+' 次')
+  $('expand').disabled=locked||plan.cost>s.food
+  $('expand').hidden=locked
+  setText($('expand'),'扩仓 +'+24*plan.count+(plan.cost?' · 补 '+plan.cost:' · 用材料'))
+  setText($('capacityHint'),locked?'当前无法扩仓或升级。':
+    !plan.cost?'不消耗库存，剩余 '+plan.left+' 材料留到下次。':
+    '满仓后自动攒材料。'+(s.food>=plan.cost?'现在扩仓还剩 '+(s.food-plan.cost)+' 养分。':'也可以用养分补足。'))
   net.querySelectorAll('button').forEach(b=>b.remove())
   $('connections').replaceChildren()
   setText($('stats'),s.hive?'虫巢 '+s.home.hp+'/'+s.home.max+' · 工虫 '+s.workers.length+'/'+s.hive.mines*2+' · 卫虫 '+s.guards.length+'/'+broodLimit(s)+' · 矿源 '+s.hive.mines:
     '母巢 '+s.home.hp+'/'+s.home.max+'　·　采集体 '+s.workers.length+'　·　卫士 '+s.guards.length+'　·　袭扰 '+s.raids+' 次')
   const intel=s.day===7?'审判':s.informed?'侦察':'迹象'
   setText($('clue'),s.t<18?'六天演化，第七天守住母巢、猎杀旧造物或留下后代。':intel+'  ·  '+hint(s))
-  const origin=s.legacy?'继承了「'+traits[s.legacy][0]+'」。':''
-  const broodInfo=s.hive?'每 '+broodTime(s)+' 秒最多孵 '+broodSize(s)+' 只，累计孵化 '+s.hive.born+' 只。\n工虫消耗 1 养分，卫虫消耗 2 养分。':''
-  setText($('detail'),broodInfo||origin+'青绿节点已习得，点选查看效果。\n'+(s.echo?'迁出者已在远处繁衍。':'卫士阵亡后消耗 3 养分再生。'))
   for(const [side,keys] of branches.entries())keys.forEach((k,i)=>{
     const [x0,y]=positions[i],x=side?320-x0:x0
-    const [name,desc]=trait(s,k),lv=s.level[k],available=s.prompt?.ids.includes(k)
+    const [name,desc]=trait(s,k),lv=tier(s,k),available=s.prompt?.ids.includes(k)
     const b=document.createElement('button')
+    b.dataset.key=k
     b.classList.toggle('active',!!lv)
     b.classList.toggle('available',!!available)
-    const label=document.createElement('b')
-    label.textContent=name+(lv>1?' '+lv:'')
-    b.append(label);b.title=desc
-    b.style.left=(x/3.2)+'%';b.style.top=(y/2.7)+'%'
-    b.setAttribute('aria-pressed','false')
-    b.onclick=()=>{
-      net.querySelectorAll('button').forEach(v=>v.setAttribute('aria-pressed',String(v===b)))
-      const effect=lv&&evidence(s,k)
-      setText($('detail'),name+'  ·  '+(effect||(lv?'已获得 '+lv+' 次':available?'本次可选':'尚未获得'))+'\n'+desc)
+    const label=document.createElement('b'),bars=document.createElement('i')
+    label.textContent=name
+    for(let n=0;n<3;n++){
+      const pip=document.createElement('span')
+      if(lv>n)pip.className='on'
+      bars.append(pip)
     }
+    label.append(bars);b.append(label);b.title=desc
+    b.style.left=(x/3.2)+'%';b.style.top=(y/2.7)+'%'
+    b.setAttribute('aria-label',name+'，'+(lv?'等级 '+lv:'未习得'))
+    b.onclick=()=>inspectNode(k)
     net.append(b)
     if(lv){
       const line=document.createElementNS('http://www.w3.org/2000/svg','path')
       const cx=side?183:137,cy=y<130?105:156
       line.setAttribute('d','M160 135 L'+cx+' '+cy+' L'+x+' '+y)
       line.setAttribute('stroke','#488b83')
-      line.setAttribute('stroke-width','1.25')
+      line.setAttribute('stroke-width',.8+.44*lv)
       $('connections').append(line)
     }
   })
+  inspectNode(focusKey)
+}
+function showBrain(){
+  const s=game
+  focusKey=[...s.history].reverse().find(k=>k!=='pass'&&tier(s,k)<3)||s.legacy||
+    s.history.find(k=>k!=='pass')||s.prompt?.ids.find(k=>k!=='pass')||'stock'
   $('brain').showModal()
+  renderBrain()
+  magnify(1)
+  $('brain').scrollTop=$('inspector').scrollTop=0
   $('back').focus({preventScroll:true})
 }
 const modal=()=>$('brain').open||$('restart').open||$('legacy').open||$('archive').open
 $('back').onclick=()=>$('brain').close()
-$('map').onclick=showBrain
+$('map').onclick=$('nutrient').onclick=showBrain
 $('pause').onclick=pauseGame
 $('reset').onclick=()=>$('restart').showModal()
 $('cancel').onclick=()=>$('restart').close()
