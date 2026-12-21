@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洄游 · 第一天</title>
+<style>
+*{box-sizing:border-box}
+body{background:#b9b9bd;color:#23252a;font:15px/1.4 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;overflow:hidden;user-select:none;font-variant-numeric:tabular-nums}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:manipulation}
+header,header>div,button{display:flex;align-items:center}
+header{position:fixed;top:max(12px,env(safe-area-inset-top));left:3.4%;right:2.6%;justify-content:space-between;pointer-events:none}
+header>div{gap:20px}
+strong{font-size:14px;letter-spacing:.06em}
+#nutrient{display:flex;gap:7px;align-items:center}
+#nutrient svg{width:17px;height:20px}
+#tools{gap:1px;pointer-events:auto}
+button{appearance:none;justify-content:center;font:inherit;background:none;color:inherit;outline-offset:1px;border:none;cursor:pointer;min-height:42px;min-width:42px;padding:0 8px;touch-action:manipulation}
+button svg{width:19px;height:19px}
+button:focus-visible{outline:2px solid #173f3d}
+button:active{transform:scale(.96)}
+button:hover{color:#0a564d}
+button[hidden],[hidden]{display:none!important}
+#decision{position:fixed;top:max(65px,calc(env(safe-area-inset-top) + 48px));left:0;right:0;text-align:center;pointer-events:none}
+#question{margin:0;font-size:14px;color:#36383e}
+#options{display:flex;justify-content:center;align-items:center;gap:26px;margin-top:4px}
+#options button{gap:9px;pointer-events:auto}
+#options b{font-size:16px;border-bottom:1px solid currentColor;line-height:1.7}
+#options span{font-size:14px}
+#options button:hover b{border-bottom-width:2px}
+#feedback{position:fixed;top:max(72px,calc(env(safe-area-inset-top) + 54px));width:100%;text-align:center;font-size:14px;pointer-events:none}
+@media(max-width:640px){
+  header{left:4.4%;right:2%;font-size:14px}
+  strong{font-size:13px}
+  header>div{gap:12px}
+  #tools{gap:0}
+  #tools button{min-width:36px;padding:0 6px}
+  #options{gap:14px}
+  #options button{flex-direction:column;gap:2px;min-width:37vw;min-height:60px;padding:0 3px}
+  #options span{font-size:13px}
+}
+@media(max-height:530px){
+  header{top:2px}
+  #decision{top:37px}
+  #question{display:none}
+  #decision.end{display:flex;align-items:center;justify-content:center;gap:14px}
+  #decision.end #question{display:block;font-size:12px}
+  #options{margin-top:0}
+  #options button{flex-direction:row;gap:7px;min-height:36px;min-width:0}
+  #feedback{top:43px}
+}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="灰色场地。青绿方块采集养分，敌人靠近时展开成塔，菱形卫士自动迎击。"></canvas>
+<header>
+ <div><strong>DAY 1</strong><span id="time">01:15</span>
+  <span id="nutrient" title="养分"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 4</span></span>
+ </div>
+ <div id="tools">
+  <button id="speed" aria-label="切换速度" title="切换速度">1×</button>
+  <button id="pause" title="暂停" aria-label="暂停">
+   <svg viewBox="0 0 20 20" fill="currentColor"><path id="symbol" d="M5 3H8V17H5ZM12 3H15V17H12Z"/></svg>
+  </button>
+  <button id="reset" title="重新开始" aria-label="重新开始"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9A7 7 0 1 1 5 15M3 3V9H9"/></svg></button>
+ </div>
+</header>
+<section id="decision" hidden>
+ <p id="question" role="status"></p>
+ <div id="options">
+   <button id="left"><b></b><span></span></button>
+   <button id="right"><b></b><span></span></button>
+ </div>
+</section>
+<div id="feedback" role="status" hidden></div>
+<script id="simulation">
+const STEP=1/50, DAY=75, HOME={x:208,y:0}, RIVAL={x:973,y:0}
+const FOOD=[{x:442,y:-176},{x:442,y:176}]
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const dist=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y)
+function move(u,p,speed){
+  const d=dist(u,p)
+  if(d<=speed*STEP){u.x=p.x;u.y=p.y;return true}
+  u.x+=(p.x-u.x)*speed*STEP/d
+  u.y+=(p.y-u.y)*speed*STEP/d
+  return false
+}
+function closest(u,list,r,filter=()=>true){
+  let found=null
+  for(const v of list){
+    if(v.hp<=0||!filter(v))continue
+    const d=dist(u,v)
+    if(d<=r){r=d;found=v}
+  }
+  return found
+}
+function body(id,at,hp){
+  return {id,x:at.x,y:at.y,hp,max:hp,hit:-1,cool:0}
+}
+function split(s){
+  const i=s.workers.length,side=i%2?1:-1
+  const port={x:HOME.x+48,y:side*(i===2?6:48)}
+  const ore={x:FOOD[i%2].x-(i===2?4:46),y:side*(i===2?115:148)}
+  s.workers.push({...body('cube',port,1),ore,port,side,returning:false,
+    load:0,delay:i*.39,root:0,threat:null})
+}
+function guard(s){
+  const index=[0,1,2].find(i=>!s.guards.some(g=>g.slot===i))
+  const rest={x:HOME.x+142+index*42,y:[0,-52,49][index]}
+  s.guards.push({...body('guard',index?{x:HOME.x+34,y:0}:rest,14),rest,slot:index})
+}
+function createDay(){
+  const s={t:0,frame:0,food:0,banked:0,stage:0,choice:false,roots:1,
+    fork:false,scout:null,seen:false,pursuit:false,visibility:782,
+    home:body('home',HOME,20),rival:body('rival',RIVAL,20),workers:[],guards:[],
+    enemies:[],queue:[],fx:[],kills:0,result:''}
+  split(s);split(s);guard(s)
+  // 同一组来袭便于逐次比较两种本能。
+  for(const [time,group] of [[.3,'nnn'],[13,'ssss'],[25,'Nssnn'],[39,'Snnssn'],[54,'NsSnnSsNN']]){
+    Array.from(group).forEach((c,i)=>s.queue.push({at:time+.79*i,side:c.toLowerCase()==='n'?-1:1,large:c===c.toUpperCase(),rank:i}))
+  }
+  return s
+}
+function evolve(s,index){
+  if(!s.choice||s.result||(index!==0&&index!==1))return
+  s.choice=false
+  if(!s.stage){
+    s.food-=4
+    if(index===0)split(s)
+    else s.roots=2
+  }else{
+    s.food-=8
+    if(index===0)s.fork=true
+    else{
+      s.scout={x:HOME.x+35,y:0}
+    }
+  }
+  s.stage++
+}
+function deposit(s,w){
+  w.returning=false
+  s.food++;s.banked++
+  s.fx.push({type:'food',x:w.x,y:w.y,t:s.t})
+  if(s.stage<2){
+    if(s.food>=(s.stage?8:4))s.choice=true
+  }else if(s.food>=4){
+    s.food-=4
+    if(s.guards.length<3)guard(s)
+    else s.home.hp=Math.min(s.home.max,s.home.hp+3)
+  }
+}
+function hit(s,u,target,damage,enemy=false){
+  if(target.hp<=0)return
+  target.hp=Math.max(0,target.hp-damage);target.hit=s.t
+  s.fx.push({type:'beam',a:u,b:target,t:s.t,enemy})
+  if(!target.hp){
+    if(target.id==='enemy')s.kills++
+    s.fx.push({type:'burst',x:target.x,y:target.y,t:s.t,enemy:!enemy})
+  }
+}
+function forage(s,w){
+  if(w.delay>0){w.delay-=STEP;return}
+  if(w.returning){
+    if(move(w,w.port,104))deposit(s,w)
+  }else if(move(w,w.ore,116)){
+    w.load+=STEP
+    if(w.load>=.74){w.load=0;w.returning=true}
+  }
+}
+function reflex(s){
+  // 一只个体响应一侧的威胁。威胁消失后继续手上那趟采集。
+  const danger=s.enemies.filter(e=>e.hp>0&&e.x<664).sort((a,b)=>a.x-b.x)
+  for(const w of s.workers){
+    if(w.threat&&!danger.some(e=>e.side===w.threat))w.threat=null
+  }
+  let free=s.roots-s.workers.filter(w=>w.threat).length
+  for(const e of danger){
+    if(free<=0)break
+    if(s.workers.some(w=>w.threat===e.side))continue
+    const w=closest(e,s.workers,Infinity,w=>!w.threat)
+    if(w){w.threat=e.side;free--}
+  }
+  for(const w of s.workers){
+    w.cool-=STEP
+    w.root=clamp(w.root+STEP*(w.threat?2.6:-3),0,1)
+    if(w.root===0){forage(s,w);continue}
+    const target=closest(w,danger,320,e=>e.side===w.threat)||closest(w,danger,320)
+    if(!target)continue
+    if(w.root<1||w.cool>0)continue
+    hit(s,w,target,3)
+    if(s.fork){
+      const other=closest(w,danger,350,e=>e!==target)
+      if(other)hit(s,w,other,3)
+    }
+    w.cool=.84
+  }
+}
+function defend(s){
+  if(s.scout){
+    const found=move(s.scout,RIVAL,172)
+    s.visibility=Math.max(s.visibility,s.scout.x+118)
+    if(found){s.scout=null;s.seen=true}
+  }
+  if(s.seen&&!s.pursuit&&!s.enemies.some(e=>e.hp>0&&e.x<670))s.pursuit=true
+  for(const [i,g] of s.guards.entries()){
+    g.cool-=STEP
+    const target=closest(g,s.enemies,s.pursuit?205:410,e=>s.pursuit||e.x<546)
+    if(target){
+      if(dist(g,target)>96)move(g,target,119)
+      else if(g.cool<=0){hit(s,g,target,2);g.cool=.66}
+    }else if(s.pursuit){
+      if(dist(g,s.rival)>115)move(g,{x:RIVAL.x-82,y:(i-1)*55},130)
+      else if(g.cool<=0){hit(s,g,s.rival,5);g.cool=.68}
+    }else{
+      move(g,g.rest,117)
+      if(dist(g,HOME)<225)g.hp=Math.min(g.max,g.hp+STEP*1.1)
+    }
+  }
+}
+function assault(s){
+  for(const e of s.enemies){
+    if(!e.hp)continue
+    e.cool-=STEP
+    const g=closest(e,s.guards,106)
+    if(g||dist(e,HOME)<63){
+      if(g&&dist(e,g)>54)move(e,g,e.speed)
+      else if(e.cool<=0){hit(s,e,g||s.home,e.large?4:2,true);e.cool=1.04}
+    }else{
+      const x=Math.max(HOME.x,e.x-60)
+      const y=e.side*(128+e.rank%3*26)*Math.sin((x-HOME.x)*Math.PI/(RIVAL.x-HOME.x))
+      move(e,{x,y},e.speed)
+    }
+  }
+  s.rival.cool-=STEP
+  const intruder=closest(s.rival,s.guards,178)
+  if(intruder&&s.rival.cool<=0){
+    hit(s,s.rival,intruder,2,true)
+    s.rival.cool=1.15
+  }
+}
+function tick(s){
+  if(s.result||s.choice)return
+  s.t=++s.frame*STEP
+  s.fx=s.fx.filter(f=>s.t-f.t<1)
+  while(s.queue[0]?.at<=s.t){
+    const a=s.queue.shift()
+    s.enemies.push({...body('enemy',RIVAL,a.large?20:7),...a,speed:a.large?61:74})
+  }
+  reflex(s);defend(s)
+  if(s.rival.hp)assault(s)
+  s.guards=s.guards.filter(g=>g.hp>0)
+  s.enemies=s.enemies.filter(e=>e.hp>0)
+  if(!s.home.hp)s.result='失守'
+  else if(!s.rival.hp)s.result='攻破敌巢'
+  else if(s.t>=DAY&&!s.enemies.length)s.result='守住了第一天'
+  if(s.result)s.choice=false
+}
+</script>
+<script id="scene">
+const $=id=>document.getElementById(id)
+const field=$('field'), ctx=field.getContext('2d')
+const TAU=2*Math.PI
+const white=['#fcfcfd','#e4e5e8','#a0a4ad','#cdd0d5']
+const teal=['#a4e5d8','#51b6a6','#236d68','#368e84']
+const clay=['#ffb39c','#e47a5f','#ae4839','#cb5944']
+const gold=['#fff1b1','#f6c55f','#bd7c26','#df9f38']
+const dark=['#676972','#535762','#373b45','#454954']
+const ink='#343842', cast='#81838e'
+let width,height,pixel,portrait,zoom,physical,center,mid
+function resize(){
+  width=field.clientWidth;height=field.clientHeight
+  pixel=Math.min(3,devicePixelRatio||1)
+  field.width=Math.round(width*pixel);field.height=Math.round(height*pixel)
+  portrait=height>width*1.15
+  draw(game)
+}
+function camera(s){
+  const top=height<530?75:portrait?144:132
+  const space=Math.max(150,height-top-22)
+  const t=clamp((s.visibility-782)/260,0,1)
+  center=424+145*t
+  mid=top+space*.5
+  physical=portrait?Math.min(width/520,space/(830+190*t)):Math.min(width/(914+175*t),space/510)
+  zoom=Math.min(2.5,physical*(portrait?1.06:width<900?1.04:1))
+  ctx.setTransform(pixel,0,0,pixel,0,0)
+  ctx.lineJoin='round';ctx.lineCap='round'
+}
+function project(p){
+  return portrait?[width/2+p.y*physical,mid-(p.x-center)*physical]:
+    [width/2+(p.x-center)*physical,mid+p.y*physical]
+}
+function polygon(points,color,line=ink,weight=1){
+  ctx.beginPath()
+  for(const p of points)ctx.lineTo(p[0],p[1])
+  if(color){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+  if(line){ctx.lineWidth=weight;ctx.strokeStyle=line;ctx.stroke()}
+}
+function place(x,y){
+  ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom)
+}
+function ring(r,z,n=4,angle=.28){
+  return Array.from({length:n},(_,i)=>{
+    const a=angle+i*TAU/n
+    return [Math.cos(a)*r,Math.sin(a)*r*.66-z]
+  })
+}
+// 正交投影下的棱柱及投影。所有物体共用一束斜光。
+function solid(r1,r2,z,h,p=white,n=4,angle=.28){
+  const bottom=ring(r1,z,n,angle),top=ring(r2,z+h,n,angle)
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    if(bottom[i][0]<bottom[j][0])continue
+    const normal=Math.cos(angle+(i+.5)*TAU/n)
+    polygon([bottom[i],bottom[j],top[j],top[i]],normal>.29?p[2]:normal<-.27?p[1]:p[3],ink,.85)
+  }
+  polygon(top,p[0],ink,.95)
+}
+function shadow(w,h,offset=0){
+  polygon([[-w,-4],[w,1],[w*.52,9],[-w*.56,9],
+    [-h*.4-w*.62,3-h*.16],[-h*.45-w*.62,-h*.23],
+    [-h-w*.43,-h*.41+offset],[-h,-h*.48+offset],[-h+w*.51,-h*.43+offset],
+    [-h*.41+w*.5,-h*.26],[-h*.33+w*.64,-h*.24]],cast,null)
+}
+function diamond(x,y,r,p,angle=0){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+  const a=[0,-r*1.33],b=[-r,0],c=[0,r*1.12],d=[r,0],m=[r*.12,r*.21]
+  polygon([a,b,c,d],p[3])
+  polygon([a,b,m],p[0],null)
+  polygon([a,d,m],p[1],null)
+  polygon([m,c,d],p[2],null)
+  polygon([a,b,c,d,a],null,ink,1.05)
+  polygon([b,m,d],null,ink,.65)
+  ctx.restore()
+}
+function crystal(){
+  for(const [x,y,r,tilt] of [[-14,-7,10,-.4],[4,-17,15,.2],[16,-3,8,.56],[-3,-3,9,-.12]]){
+    diamond(x,y,r,gold,tilt)
+  }
+}
+function core(s,u){
+  const style=u.id==='home'?teal:clay
+  if(!u.hp){solid(36,32,0,7,white);solid(23,20,7,4,dark);return}
+  solid(51,48,0,7,white,6)
+  solid(45,42,7,9,style,6)
+  solid(43,34,16,18,white,6)
+  solid(29,29,34,3,dark,6)
+  solid(20,20,37,3,style,6)
+  for(const d of [-1,1]){
+    ctx.save();ctx.translate(28*d,-4)
+    solid(11,8,18,36,white)
+    solid(8,8,54,3,style)
+    ctx.restore()
+  }
+  diamond(0,-65+Math.sin(2.8*s.t)*2.2,17,style)
+  if(u.hp<u.max){
+    ctx.fillStyle='#555862';ctx.fillRect(-30,43,60,4)
+    ctx.fillStyle=style[0];ctx.fillRect(-30,43,60*u.hp/u.max,4)
+  }
+}
+function worker(s,u){
+  const k=u.root*u.root*(3-2*u.root)
+  const lift=(1-k)*(5+1.4*Math.sin(6*s.t+u.side))
+  const z=lift+43*k
+  if(k>0){
+    solid(16+18*k,16+15*k,0,k*6,white)
+    solid(15+15*k,14+15*k,k*6,k*5,teal)
+    solid(15+15*k,12+6*k,k*11,k*29,white)
+    solid(12+8*k,12+8*k,k*40,k*5,dark)
+  }
+  solid(19,19,z,18,teal)
+  if(k>.02){
+    for(const d of [-1,1]){
+      ctx.save();ctx.translate(d*16*k,d*3*k)
+      solid(7,6,z+1,27*k,white)
+      ctx.restore()
+    }
+    solid(13,12,z+18,3*k,white)
+    if(s.fork){
+      for(const d of [-1,1])diamond(6*d,-z-23,5,teal)
+    }
+  }
+  if(u.returning)diamond(0,-z-29,7.5,gold)
+  else if(u.load>0&&k===0)diamond(0,-z-28,7.5*u.load/.74,gold)
+}
+function guardShape(s,u){
+  const y=-23+2*Math.sin(s.t*4+u.rest.x)
+  diamond(0,y,18,teal)
+  polygon([[-16,y+3],[1,y+10],[16,y+3],[10,y+12],[0,y+17],[-10,y+12]],white[0],ink,.9)
+}
+function invader(s,u){
+  const g=u.large?1.24:1
+  ctx.save();ctx.translate(0,-14*g+1.8*Math.sin(s.t*5+u.rank))
+  ctx.scale(g,g)
+  if(portrait)ctx.rotate(-Math.PI/2)
+  const a=[-20,1],b=[10,-15],c=[17,0],d=[8,14],m=[5,1]
+  polygon([a,b,c,d],clay[1])
+  polygon([a,m,b],clay[0],null)
+  polygon([a,m,d],clay[2],null)
+  polygon([a,b,c,d,a],null,ink,1)
+  polygon([a,m,c],null,ink,.7)
+  if(u.large)polygon([[1,-8],[7,1],[0,9]],null,white[0],3.5)
+  ctx.restore()
+}
+function scoutShape(s){
+  ctx.save();ctx.translate(0,-19+2*Math.sin(s.t*4))
+  if(portrait)ctx.rotate(-Math.PI/2)
+  polygon([[-14,-11],[24,0],[-14,12],[-6,0]],teal[3])
+  polygon([[-14,-11],[24,0],[-6,0]],teal[0])
+  ctx.restore()
+}
+function contact(u){
+  const p=project(u)
+  p[1]-=zoom*({enemy:u.large?19:14,guard:23,home:52,rival:52,cube:61}[u.id]||0)
+  return p
+}
+function effects(s){
+  for(const f of s.fx){
+    const a=s.t-f.t
+    if(f.type==='beam'){
+      if(a>.23)continue
+      const p=contact(f.a),q=contact(f.b),c=f.enemy?clay[2]:teal[2]
+      const b=Math.min(1,.28+a*10),v=p.map((x,i)=>x+(q[i]-x)*b)
+      ctx.globalAlpha=clamp(1.45-a*6.2,0,1)
+      polygon([p,v],null,c,4*zoom)
+      polygon([p,v],null,'#fcfffe',1.7*zoom)
+      place(...v);polygon(ring(4.7,0,6),white[0],c);ctx.restore()
+    }else{
+      const [x,y]=project(f)
+      place(x,y)
+      if(f.type==='food'){
+        ctx.globalAlpha=clamp((1-a)*2,0,1)
+        ctx.font='600 16px "Segoe UI",sans-serif'
+        ctx.fillStyle='#504126';ctx.fillText('+1',7,-32-a*32)
+      }else if(a<.5){
+        ctx.globalAlpha=1-a*2
+        for(let i=0;i<7;i++){
+          const dx=Math.sin(2.4*i)*(a*64+5),dy=Math.cos(2.4*i)*(a*68+4)-12+55*a*a
+          polygon([[dx-3,dy+5],[dx-2,dy-4],[dx+4,dy]],(f.enemy?clay:teal)[i%3],null)
+        }
+      }
+      ctx.restore()
+    }
+    ctx.globalAlpha=1
+  }
+}
+function draw(s){
+  camera(s)
+  ctx.clearRect(0,0,width,height)
+  const objects=[]
+  function put(p,w,h,render,alpha=1){
+    if(alpha<=0)return
+    const [x,y]=project(p)
+    objects.push({p,x,y,w,h,render,alpha})
+  }
+  for(const f of FOOD)put({x:f.x+14,y:f.y+Math.sign(f.y)*6},21,37,crystal)
+  for(const c of [s.home,s.rival])put(c,47,c.hp?99:18,()=>core(s,c),c===s.home?1:clamp((s.visibility-RIVAL.x)/75,0,1))
+  for(const u of s.workers)put(u,18+13*u.root,31+46*u.root,()=>worker(s,u))
+  for(const u of s.guards)put(u,14,44,()=>guardShape(s,u))
+  for(const u of s.enemies)put(u,u.large?19:14,u.large?33:25,()=>invader(s,u),clamp((s.visibility-u.x)/65,0,1))
+  if(s.scout)put(s.scout,11,33,()=>scoutShape(s))
+  objects.sort((a,b)=>a.y-b.y)
+  for(const u of objects){
+    place(u.x,u.y)
+    ctx.globalAlpha=u.alpha
+    shadow(u.w,u.h)
+    ctx.restore()
+  }
+  for(const u of objects){
+    place(u.x,u.y)
+    ctx.globalAlpha=u.alpha
+    if(!s.result&&s.t-u.p.hit<.11)ctx.translate(Math.sin((s.t-u.p.hit)*56)*3,0)
+    u.render()
+    ctx.restore()
+  }
+  if(!s.result)effects(s)
+}
+let game=createDay(),paused=false,speed=1,accum=0,last=0,info='',until=0
+const options=[
+  [['分裂','增加一只采集体'],['双塔','两只可同时扎根']],
+  [['分叉','塔能同时打两个目标'],['追击','卫士循迹反攻敌巢']]
+]
+const stateText=[
+  ['多了一只采集体','两侧遇袭时，两只采集体会同时变塔'],
+  ['塔会同时攻击两个目标','侦察体寻找敌巢，卫士随后反攻']
+]
+function setText(el,str){
+  if(el.textContent!==str)el.textContent=str
+}
+function update(){
+  const s=game,n=Math.ceil(Math.max(0,DAY-s.t))
+  setText($('time'),String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))
+  setText($('food'),s.food+' / '+(s.stage===1?8:4))
+  $('nutrient').title=s.stage===2?'每 4 点养分自动补充卫士，满员时修补巢穴':'攒满养分可选择成长方向'
+  const done=!!s.result
+  $('decision').hidden=!s.choice&&!done
+  $('decision').classList.toggle('end',done)
+  $('pause').style.visibility=s.choice||done?'hidden':'visible'
+  $('speed').hidden=done
+  $('reset').hidden=done
+  setText($('speed'),speed+'×')
+  const label=paused?'继续':'暂停'
+  if($('pause').title!==label){
+    $('symbol').setAttribute('d',paused?'M5 3L17 10L5 17Z':'M5 3H8V17H5ZM12 3H15V17H12Z')
+    $('pause').title=label
+    $('pause').setAttribute('aria-label',label)
+  }
+  if(s.choice||done){
+    setText($('question'),done?s.result+'　·　采回 '+s.banked+' 点养分　击退 '+s.kills+' 个敌人':
+      '消耗 '+(s.stage===0?4:8)+' 点养分，选择成长方向')
+    $('right').hidden=done
+    for(const [i,id] of ['left','right'].entries()){
+      const [name,desc]=done?['再试一次','']:options[s.stage][i]
+      setText($(id).querySelector('b'),name)
+      setText($(id).querySelector('span'),desc)
+    }
+  }
+  const tip=paused?'已暂停':s.t<until?info:s.t>=DAY?'清除剩余敌人':''
+  $('feedback').hidden=!tip||done||s.choice
+  setText($('feedback'),tip)
+}
+function restart(){
+  game=createDay()
+  paused=false;accum=0;info='';until=0;last=performance.now()
+  update();draw(game)
+}
+function choose(i){
+  if(game.result){restart();return}
+  if(!game.choice)return
+  info=stateText[game.stage][i];until=game.t+2.4
+  evolve(game,i)
+  last=performance.now();accum=0
+  update();draw(game)
+}
+function pause(){
+  if(game.choice||game.result)return
+  paused=!paused;last=performance.now();update()
+}
+$('left').onclick=()=>choose(0)
+$('right').onclick=()=>choose(1)
+$('pause').onclick=pause
+$('reset').onclick=restart
+$('speed').onclick=()=>{speed=3-speed;update()}
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='Space'&&!game.choice&&!game.result){e.preventDefault();pause()}
+  if(game.choice&&(e.key==='1'||e.key==='2'))choose(Number(e.key)-1)
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!game.choice&&!game.result&&!paused)pause()
+  last=performance.now()
+})
+function loop(now){
+  if(!paused&&!game.choice&&!game.result){
+    accum+=clamp((now-last)/1000,0,.25)*speed
+    if(accum>=STEP){
+      while(accum>=STEP&&!game.choice&&!game.result){tick(game);accum-=STEP}
+      update();draw(game)
+    }
+  }
+  last=now
+  requestAnimationFrame(loop)
+}
+new ResizeObserver(resize).observe(field)
+resize();update();last=performance.now();requestAnimationFrame(loop)
+</script>
+</body>
+</html>

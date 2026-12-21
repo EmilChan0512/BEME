@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洄游 · 七日</title>
+<meta name="description" content="六天引导演化，第七天迎战旧造物。支持离线游玩和存档。">
+<style>
+*{box-sizing:border-box}
+body{background:#b9b9bd;color:#23252a;font:15px/1.4 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;overflow:hidden;user-select:none;font-variant-numeric:tabular-nums}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:manipulation}
+header,header>div,button{display:flex;align-items:center}
+header{position:fixed;top:max(12px,env(safe-area-inset-top));left:3.4%;right:2.6%;justify-content:space-between;pointer-events:none}
+header>div{gap:20px}
+strong{font-size:14px;letter-spacing:.06em}
+#nutrient{display:flex;gap:7px;align-items:center}
+#nutrient svg{width:17px;height:20px}
+#tools{gap:4px;pointer-events:auto}
+button{appearance:none;justify-content:center;font:inherit;background:none;color:inherit;outline-offset:1px;border:none;cursor:pointer;min-height:42px;min-width:42px;padding:0 8px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button svg{width:19px;height:19px}
+button:focus-visible{outline:2px solid #173f3d}
+button:active{transform:scale(.96)}
+button:hover{color:#0a564d}
+button[hidden],[hidden]{display:none!important}
+
+#day{white-space:nowrap}
+#day small{font-size:12px;font-weight:400;color:#505159}
+#map{gap:6px;font-size:14px}
+#decision,#feedback{position:fixed;left:0;right:0;top:max(65px,calc(env(safe-area-inset-top) + 49px));padding:0 10px;text-align:center;font-size:14px;pointer-events:none}
+#question{margin:0}
+#scouting{font-size:13px;color:#164d48;margin:2px 0 0}
+#options{display:flex;justify-content:center;align-items:stretch;gap:clamp(14px,3vw,48px);margin-top:6px}
+#options button{pointer-events:auto;gap:5px;display:flex;flex-direction:column;padding:3px 6px}
+#options .name,#restart .name{font-weight:600;font-size:16px;border-bottom:1px solid currentColor}
+.price{font-weight:500;font-size:14px;color:#59421e;margin-left:9px}
+.price svg{height:15px;vertical-align:-2px;margin-right:3px}
+#options button:disabled{cursor:default;color:#55565b}
+#options button:disabled .name{border:0}
+#options button:disabled .price{color:#843225}
+#options button:hover:enabled .name{box-shadow:0 1px currentColor}
+#options .label{display:flex;align-items:baseline;justify-content:center}
+#options .desc{font-size:13px;line-height:1.4}
+#options button.keep{padding:3px 8px;min-width:54px}
+#feedback{line-height:1.65;white-space:pre-line}
+#feedback.big,#question.big{font-size:18px;font-weight:600;letter-spacing:.025em}
+#report{margin:4px auto;max-width:90%;line-height:1.6;font-size:13px;white-space:pre-line}
+#warning{position:fixed;bottom:12px;text-align:center;width:100%;font-size:13px;color:#702715}
+dialog{border:0;background:#c5c5c8;color:inherit;text-align:center;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;overflow:auto}
+dialog::backdrop{background:#b9b9bd}
+#album{margin:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px 12px;min-height:100%}
+dialog h2{font-size:18px;letter-spacing:.08em;margin:0 0 8px}
+dialog p{font-size:14px;margin:5px 0}
+#network{position:relative;width:clamp(370px,72vh,640px);max-width:100%;aspect-ratio:320 / 270;margin:3px auto 8px}
+#network>svg{width:100%;height:100%;display:block}
+#network button{position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,1.85vh,15px);color:#46484d;min-width:0;width:15%;height:15%;min-height:0;gap:3px;white-space:nowrap;padding:0}
+#network button b{font-weight:400;background:#d2d2d6;padding:3px 4px;line-height:1.35}
+#network button.active b{font-weight:600;color:#f8fffe;background:#236d68}
+#network button.available b{box-shadow:0 0 0 2px #95630f}
+#network button[aria-pressed=true] b,#network button:hover b{outline:1px solid #262831;outline-offset:3px}
+#detail{min-height:41px;white-space:pre-line}
+#back,.tools button,.underlined{font-weight:600;text-decoration:underline;text-underline-offset:5px}
+.tools{display:flex;gap:18px;align-items:center;justify-content:center}
+#archive,#legacy,#restart{width:min(calc(100% - 24px),460px);height:fit-content;max-height:calc(100% - 24px);margin:auto;background:#ceced1;padding:26px 18px}
+#archive::backdrop,#legacy::backdrop,#restart::backdrop{background:rgba(50,51,56,.28)}
+#archive input{display:block;width:100%;min-height:38px;font:16px/1.4 Consolas,monospace;color:#23252a;background:#e4e5e8;border:0;border-bottom:1px solid #64666e;padding:5px 8px;user-select:text}
+#archive label{font-size:13px;display:block;margin:18px 0 5px;text-align:left}
+#archive p,#legacy p{font-size:13px}
+#archive input:focus-visible{outline:2px solid #236d68}
+#codeStatus{min-height:21px;color:#164d48}
+#codeStatus.error{color:#7c2b20}
+#archive button:disabled{color:#64666e;cursor:default}
+#bequests{margin:16px 0}
+#bequests button{width:100%;gap:12px;padding:10px 0;border-bottom:1px solid #aaaab1}
+#bequests b{white-space:nowrap;text-decoration:underline;text-underline-offset:4px;color:#164d48}
+#bequests span{font-size:13px;text-align:left}
+#backToEnd{margin:auto}
+#stats{color:#3f444b;font-size:13px}
+#restart div{display:flex;justify-content:center;gap:clamp(0px,3vw,24px);margin-top:12px}
+#restart button{white-space:nowrap;padding:0 5px}
+#new{color:#863524}
+@media(max-width:740px){
+  header{left:4%;right:1.7%;font-size:14px}
+  header>div{gap:10px}
+  strong{font-size:13px}
+  #map{font-size:0;gap:0}
+  #tools{gap:0}
+  #tools button{min-width:36px;padding:0 6px}
+  #nutrient{gap:4px}
+  #question,#feedback{font-size:13px}
+  #options{gap:6px}
+  #options button{padding:3px;justify-content:flex-start}
+  #options .desc{max-width:34vw;font-size:12px}
+  #options .name{font-size:15px}
+  #options .price{margin-left:4px;font-size:13px}
+  #network button{font-size:12px}
+  #options button.keep{padding:3px;min-width:40px}
+  #scouting{font-size:12px}
+  #report{max-width:100%}
+}
+@media(max-width:375px){
+  header>div{gap:6px}
+  #tools button{min-width:33px}
+  #nutrient svg{width:13px}
+  #day small{display:none}
+  #options .desc{max-width:36vw}
+  #options .price svg{display:none}
+}
+@media(max-height:540px){
+  header{top:0}
+  #decision,#feedback{top:39px;font-size:12px}
+  #options{gap:12px;margin-top:2px}
+  #options .name{font-size:14px}
+  #options .desc{font-size:12px}
+  #options button{gap:3px;min-height:36px;padding:1px}
+  #report{font-size:12px;line-height:1.25}
+  #album{padding:10px}
+  #scouting{font-size:12px;margin:0}
+  #archive,#legacy{padding:12px 18px}
+  #archive label{margin-top:8px}
+}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="青绿方块采集金色养分，陶红敌群靠近时方块展开成塔，菱形卫士自动迎击。"></canvas>
+<header>
+ <div><strong id="day">DAY <span id="date">1</span><small> / 7</small></strong><span id="time">05:00</span>
+  <span id="nutrient" title="养分"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#c68827" stroke="#624e30" stroke-width="1.3" d="M10 1 19 10 11 23 1 11Z"/><path fill="#ffe392" d="M10 2 10 14 2 11Z"/><path fill="#f3bd4d" d="M10 2 18 10 10 14Z"/></svg><span id="food">0 / 4</span></span>
+ </div>
+ <div id="tools">
+  <button id="map" title="本能脑图 (B)" aria-label="本能脑图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6 12 12 19 5M12 12 6 19M12 12 19 18"/><g fill="#b9b9bd"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="5" r="2.3"/><circle cx="6" cy="19" r="2.3"/><circle cx="19" cy="18" r="2.3"/><circle cx="12" cy="12" r="3.1"/></g></svg>脑图</button>
+  <button id="pause" title="暂停" aria-label="暂停">
+   <svg viewBox="0 0 20 20" fill="currentColor"><path id="symbol" d="M5 3H8V17H5ZM12 3H15V17H12Z"/></svg>
+  </button>
+  <button id="reset" title="重新开始" aria-label="重新开始"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9A7 7 0 1 1 5 15M3 3V9H9"/></svg></button>
+ </div>
+</header>
+<section id="decision" hidden>
+ <p id="question" role="status"></p>
+ <p id="scouting" hidden></p>
+ <div id="report" hidden></div>
+ <div id="options"></div>
+</section>
+<div id="feedback" role="status"></div>
+<div id="warning" hidden>无法自动保存。可在脑图里复制存档码。</div>
+<dialog id="brain" aria-labelledby="brainTitle">
+ <div id="album">
+  <h2 id="brainTitle">本能脑图</h2>
+  <p id="stats"></p>
+  <p id="clue"></p>
+  <div id="network">
+   <svg viewBox="0 0 320 270" aria-hidden="true" stroke-linejoin="round">
+    <defs>
+     <g id="hemisphere">
+      <path d="M155 33 135 12 101 7 70 23 47 28 23 63 22 85 7 111 12 143 6 166 24 196 28 215 56 241 74 241 104 261 139 254 155 232 153 189 157 156 153 119 157 78Z" fill="#d2d2d6" stroke="#888991" stroke-width="1"/>
+      <path fill="#babbc1" d="M101 8 114 39 135 13 154 34 149 76 129 51 114 39 74 50ZM8 111 41 100 23 86ZM13 143 51 126 90 143 50 141 24 195 7 166ZM90 143 121 121 153 119 156 156 135 141 125 167ZM28 214 57 240 74 240 60 208ZM74 240 122 219 139 253 105 260ZM122 219 153 189 154 231Z"/>
+      <path d="M70 23 74 50 41 100 22 85M41 100 51 126 101 105 114 39M51 126 103 147 121 121 153 119M24 196 60 208 103 147M60 208 74 241M74 241 122 219 125 167 156 156M122 219 155 232M114 39 135 12M125 167 103 147" fill="none" stroke="#acadB4" stroke-width="1"/>
+     </g>
+    </defs>
+    <use href="#hemisphere"/><use href="#hemisphere" transform="translate(320) scale(-1 1)"/>
+    <g id="connections" fill="none"></g>
+    <path d="M160 127 166 135 160 143 154 135Z" fill="#51b6a6" stroke="#284944"/>
+   </svg>
+  </div>
+  <p id="detail" aria-live="polite"></p>
+  <div class="tools"><button id="files">存档</button><button id="back">回到场上</button></div>
+ </div>
+</dialog>
+<dialog id="archive" aria-labelledby="archiveTitle">
+ <h2 id="archiveTitle">七日存档</h2>
+ <p>将存档码带到另一台设备，用同版游戏继续。</p>
+ <label for="currentCode">当前存档码</label>
+ <input id="currentCode" type="text" readonly spellcheck="false">
+ <label for="importCode">读取其他进度</label>
+ <input id="importCode" type="text" autocomplete="off" autocorrect="off" maxlength="128" spellcheck="false" placeholder="粘贴存档码">
+ <p id="codeStatus" role="status"></p>
+ <div class="tools"><button id="leaveFiles">返回</button><button id="copyCode">复制</button><button id="readCode" disabled>检查进度</button></div>
+</dialog>
+<dialog id="legacy" aria-labelledby="legacyTitle">
+ <h2 id="legacyTitle">传给下一代</h2>
+ <p>选一条这局用过的本能。下一局出生就会，其他能力重新演化。</p>
+ <div id="bequests"></div>
+ <button class="underlined" id="backToEnd">返回结算</button>
+</dialog>
+<dialog id="restart" aria-labelledby="resetTitle">
+ <h2 id="resetTitle">重新开始？</h2>
+ <p>当前这一局的进度会被替换。</p>
+ <div><button id="cancel" autofocus>继续这局</button><button id="again">同一开局</button><button id="new">全新开局</button></div>
+</dialog>
+<script id="simulation">
+const STEP=1/30, DAY=300, FINAL=90, TRIAL=6*DAY
+const HOME={x:208,y:0}, RIVAL={x:973,y:0}
+const FOOD=[{x:442,y:-176},{x:442,y:176}]
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const dist=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y)
+function move(u,p,speed){
+  const d=dist(u,p)
+  if(d<=speed*STEP){u.x=p.x;u.y=p.y;return true}
+  u.x+=(p.x-u.x)*speed*STEP/d
+  u.y+=(p.y-u.y)*speed*STEP/d
+  return false
+}
+function closest(u,list,r,filter=()=>true){
+  let found=null
+  for(const v of list){
+    if(v.hp<=0||!filter(v))continue
+    const d=dist(u,v)
+    if(d<=r){r=d;found=v}
+  }
+  return found
+}
+function body(id,at,hp){
+  return {id,x:at.x,y:at.y,hp,max:hp,hit:-1,cool:0}
+}
+
+const omens=['战争','饥荒','瘟疫','死亡']
+const signs=[
+ ['两侧都出现了密集的足迹','敌群开始携带厚重的甲片','重甲先行，第二队正沿两翼集结','重甲会越来越多，决战时两翼还有援军'],
+ ['晶簇的光比昨天暗了一点','采集体在晶簇旁停得更久了','远方的晶簇正一片片熄灭','采集会变慢，审判时晶簇将彻底枯竭'],
+ ['菱体回来后久久没有归位','卫士的伤口愈合得越来越慢','旧造物靠近时，卫士的身体开始溃散','卫士恢复变慢，决战时还会持续失血'],
+ ['倒下的敌人留下了第二道影子','残骸里传出了微弱的心跳','厚甲碎开后，有幼体爬了出来','重甲死后会留下幼体，决战时每只都会分裂']
+]
+const verdict=[
+ '两翼重甲增援','晶簇枯竭','卫士持续失血','敌人死亡时分裂'
+]
+const traits={
+ // 名称、效果、养分、上限、脑图分支
+ split:['分裂','多一只采集体，每 6 秒消耗 1 养分',4,2,0],
+ twin:['双塔','两只可同时扎根',4,1,1],
+ guard:['孵化','多一名卫士，阵亡后自动补充',18,2,2],
+ fork:['分叉','白塔同时攻击两个目标',17,1,1],
+ eye:['感知','查明灾难迹象，预警下一波',14,1,3],
+ hunt:['追猎','卫士趁空隙袭击敌巢，削弱决战对手',20,1,2],
+ raid:['破袭','每次出击多摧毁一份储备',22,1,2],
+ shell:['厚壳','母巢上限与当前耐久各加 24',20,3,1],
+ armor:['硬化','母巢每次受击少损失 1 点',26,2,1],
+ boost:['聚能','白塔每击多造成 1 点伤害',18,4,1],
+ thorn:['反刺','来袭者碰到母巢会受反击',16,2,1],
+ fang:['锐齿','卫士每击多造成 2 点伤害',17,3,2],
+ rush:['突进','卫士移速与攻击频率提高三成',22,1,2],
+ vigor:['强韧','每名卫士增加 10 点生命',16,3,2],
+ hatch:['速生','补充卫士的等待从 26 秒减到 9 秒',17,1,2],
+ carry:['搬运','采集体的往返速度提高三成',16,1,0],
+ stock:['储囊','储量上限加 22，立即获得 8 养分',12,1,0],
+ absorb:['回收','每击退 3 个敌人收回 1 养分',17,1,0],
+ root:['深根','白塔射程增加，能更早开火',15,1,1],
+ save:['贮能','审判中受损时每 2 养分修补 3 点',20,1,0],
+ seed:['迁出','送走一只采集体，审判失守仍有后代',32,1,0],
+ lineage:['传承','新生卫士额外获得 16 点生命',20,1,2],
+ heal:['修复','立即修补母巢 32 点耐久',12,30,1],
+ rest:['蜕变','一只采集体结茧 18 秒，全塔伤害加 2',18,2,1],
+ pass:['积攒','留着养分，等下一次',0,30,-1]
+}
+const slots=[12,66,126,186,246]
+function random(s){
+  s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0
+  return s.rng/4294967296
+}
+function hint(s){
+  return s.day===7 ? s.omen+' · '+verdict[s.kind] :
+    signs[s.kind][s.informed?3:Math.min(2,Math.floor((s.day-1)/2))]
+}
+function tell(s,str,duration=4){
+  s.message=str
+  s.until=s.t+duration
+}
+function split(s){
+  const i=s.workers.length,side=i%2?1:-1
+  const port={x:HOME.x+(i<2?48:78),y:side*(i<2?48:18)}
+  const ore={x:FOOD[i%2].x-(i<2?46:4),y:side*(i<2?148:116)}
+  s.workers.push({...body('cube',port,1),ore,port,side,returning:false,
+    load:0,delay:i*.39,root:0,threat:null,cocoon:0})
+}
+function guard(s){
+  const index=[0,1,2].find(i=>!s.guards.some(g=>g.slot===i))
+  if(index===undefined)return
+  const rest={x:HOME.x+142+index*42,y:[0,-52,49][index]}
+  const hp=19+10*s.level.vigor+16*s.level.lineage
+  s.guards.push({...body('guard',s.t?{x:HOME.x+34,y:0}:rest,hp),rest,slot:index,raid:false})
+}
+const inherited=['fork','eye','hunt']
+function remember(s){
+  if(!s.result||s.result==='覆灭')return []
+  return inherited.filter(k=>k==='fork'?s.extraHits>0:k==='eye'?s.informed:s.stolen>0)
+}
+function createRun(seed,legacy=''){
+  if(legacy&&!inherited.includes(legacy))throw Error('无法遗传这条本能')
+  const level=Object.fromEntries(Object.keys(traits).map(k=>[k,0]))
+  const s={seed,legacy,rng:seed>>>0,t:0,frame:0,day:1,food:0,capacity:46,banked:0,level,
+    prompt:null,history:[],scout:null,seen:false,informed:false,visibility:782,
+    home:body('home',HOME,82),rival:body('rival',RIVAL,20),workers:[],guards:[],
+    enemies:[],fx:[],kills:0,result:'',echo:false,raids:0,stolen:0,nextRaid:0,
+    birth:[],wave:0,nextWave:.25,queue:[],boss:null,pulse:0,spores:0,migrant:null,
+    hatchTime:0,repair:0,lost:0,shots:0,peak:0,tandem:0,extraHits:0,blocked:0,regrown:0,repaired:0,draw:{rng:(seed^0x9e3779b9)>>>0},until:0,message:''}
+  random(s);s.kind=Math.floor(random(s)*4);s.omen=omens[s.kind]
+  split(s);split(s);guard(s)
+  if(legacy){
+    level[legacy]=1
+    if(legacy!=='fork')s.scout={x:HOME.x+35,y:0}
+    tell(s,'继承了「'+traits[legacy][0]+'」  ·  '+traits[legacy][1],6)
+  }
+  return s
+}
+function valid(s,k){
+  const lvl=s.level
+  if(k==='pass'||lvl[k]>=traits[k][3])return false
+  if(k==='heal')return s.home.hp<s.home.max-6
+  if(k==='seed')return s.day>=3&&s.workers.length>1&&[16,21,26].includes(s.history.length)
+  if(k==='raid')return lvl.hunt&&s.rival.hp>0
+  if(k==='hunt')return s.day>=2||lvl.eye
+  if(k==='save')return s.day>=3
+  if(k==='lineage')return s.day>=2
+  if(k==='rest')return s.day>=2&&!s.workers.some(w=>w.cocoon)
+  return true
+}
+function offer(s){
+  const n=s.history.length,level=s.level
+  let pair=[]
+  const add=k=>{if(k&&valid(s,k)&&!pair.includes(k))pair.push(k)}
+  if(n===0)pair=['split','twin']
+  if(n===1){add('fork');add('eye');if(pair.length<2)add('guard')}
+  if(n===3){add('twin');add('guard')}
+  if(n===2){add(level.eye&&!level.hunt?'hunt':'guard');add('boost')}
+  if(n===5||n===12||n===20)add('eye')
+  if(n===6||n===10||n===17)add('hunt')
+  if(n===16||n===26){add(n===16?'save':'armor');add('seed')}
+  if(n===23||n===28)add('save')
+  if(n===29){add('heal');add('shell')}
+  if(pair.length<2&&s.home.hp<s.home.max*.55&&random(s.draw)<.8)add('heal')
+  const weights={guard:2,eye:1.6,hunt:1.7,fang:1.5,twin:2,fork:2,boost:1.5,
+    hatch:s.lost>2?2:1,root:s.peak>=2?2:1,absorb:s.kills>=30?2:1}
+  while(pair.length<2){
+    const pool=Object.keys(traits).filter(k=>!pair.includes(k)&&valid(s,k))
+    if(!pool.length)break
+    const weight=k=>(weights[k]||1)*(traits[k][2]<=s.food?1:.35)/(1+level[k]*.45)
+    let r=random(s.draw)*pool.reduce((a,k)=>a+weight(k),0)
+    add(pool.find(k=>(r-=weight(k))<=0)||pool[0])
+  }
+  const question=n===0?'两路敌人即将靠近，第一笔养分怎么花？':
+    n===1&&level.eye?'下一波已经探明，怎样补强防线？':
+    n===1?'守住两侧，还是查清远处的动静？':
+    n===29?'最后一次干预。接下来，它们要靠自己了':
+    pair.includes('seed')?'是否送走一只采集体，为审判留下后代？':
+    s.home.hp<s.home.max*.55?'母巢只剩 '+s.home.hp+' 点耐久':hint(s)
+  s.prompt={ids:[...pair,'pass'],question}
+}
+function select(s,k){
+  if(!s.prompt||s.result||!s.prompt.ids.includes(k)||traits[k][2]>s.food)return false
+  const [name,desc,cost]=traits[k],lvl=s.level
+  s.food-=cost;s.history.push(k);lvl[k]++
+  s.prompt=null
+  if(k==='split')split(s)
+  if(k==='guard')guard(s)
+  if(k==='stock'){s.capacity+=22;s.food+=8}
+  if(k==='shell'){s.home.hp+=24;s.home.max+=24}
+  if(k==='heal')s.home.hp=Math.min(s.home.hp+32,s.home.max)
+  if(k==='vigor')for(const g of s.guards){g.max+=10;g.hp+=10}
+  if(k==='hatch')s.birth=s.birth.map(t=>Math.min(s.t+9,t))
+  if((k==='eye'||k==='hunt')&&!s.scout&&!s.seen)s.scout={x:HOME.x+35,y:0}
+  if(k==='eye'&&s.seen)s.informed=true
+  if(k==='seed'){
+    s.migrant=s.workers.pop()
+    s.migrant.threat=null;s.migrant.root=0
+  }
+  if(k==='rest'){
+    const w=s.workers.find(w=>!w.threat)||s.workers.at(-1)
+    w.cocoon=s.t+18;w.threat=null
+  }
+  tell(s,name+'  ·  '+desc,5)
+  return true
+}
+function deposit(s,w){
+  w.returning=false;s.banked++
+  const fed=s.food<s.capacity
+  if(fed)s.food++
+  s.fx.push({type:'food',x:w.x,y:w.y,t:s.t,fed})
+}
+function hit(s,u,target,damage,enemy=false){
+  if(target.hp<=0)return
+  if(target.id==='home'){
+    const reduced=Math.min(damage-1,s.level.armor)
+    s.blocked+=reduced
+    damage-=reduced
+  }
+  target.hp=Math.max(0,target.hp-damage);target.hit=s.t
+  s.fx.push({type:'beam',a:u,b:target,t:s.t,enemy})
+  if(!target.hp){
+    if(target.id==='enemy'){
+      s.kills++
+      if(s.level.absorb&&s.kills%3===0)s.food=Math.min(s.capacity,s.food+1)
+      if(s.kind===3&&!target.spawn&&(s.day===7||target.large&&s.day>=3)){
+        s.enemies.push({...body('enemy',target,5),rank:target.rank,side:-target.side,speed:87,spawn:true})
+      }
+    }
+    s.fx.push({type:'burst',x:target.x,y:target.y,t:s.t,enemy:!enemy})
+  }
+}
+function forage(s,w){
+  if(w.delay>0){w.delay-=STEP;return}
+  const speed=1+s.level.carry*.3
+  if(w.returning){
+    if(move(w,w.port,104*speed))deposit(s,w)
+  }else if(move(w,w.ore,116*speed)){
+    if(s.day===7&&s.kind===1)return
+    w.load+=STEP
+    if(w.load>=.74+(s.kind===1?(s.day-1)*.55:0)){w.load=0;w.returning=true}
+  }
+}
+function reflex(s){
+  const lvl=s.level
+  const danger=s.enemies.filter(e=>e.hp>0&&e.x<664+lvl.root*64).sort((a,b)=>a.x-b.x)
+  if(s.boss?.hp&&s.boss.x<664)danger.push(s.boss)
+  for(const w of s.workers){
+    if(w.cocoon&&s.t>=w.cocoon){
+      w.cocoon=0;s.spores++
+      tell(s,'破茧  ·  所有白塔的伤害增加了 2 点')
+    }
+    if(w.threat&&!danger.some(e=>e.side===w.threat||e===s.boss))w.threat=null
+  }
+  let free=1+lvl.twin-s.workers.filter(w=>w.threat).length
+  for(const e of danger){
+    if(free<=0)break
+    for(const side of (e===s.boss?[-1,1]:[e.side])){
+      if(!free||s.workers.some(w=>w.threat===side))continue
+      const w=closest(e,s.workers,Infinity,w=>!w.threat&&!w.cocoon)
+      if(w){w.threat=side;free--}
+    }
+  }
+  const active=s.workers.filter(w=>w.threat).length
+  if(active>1)s.tandem+=STEP
+  if(active>s.peak){
+    s.peak=active
+    if(active===2)tell(s,s.workers.length===2?'两只同时扎根，采集暂时停止':'两只扎根，其他个体继续采集')
+  }
+  for(const w of s.workers){
+    w.cool-=STEP
+    w.root=clamp(w.root+STEP*(w.threat?2.6:-3),0,1)
+    if(w.cocoon)continue
+    if(w.root===0){forage(s,w);continue}
+    if(w.root<1||w.cool>0)continue
+    const range=310+lvl.root*86
+    const target=closest(w,danger,range,e=>e.side===w.threat)||closest(w,danger,range)
+    if(!target)continue
+    const dmg=3+lvl.boost+2*s.spores
+    hit(s,w,target,dmg);s.shots++
+    if(lvl.fork){
+      const other=closest(w,danger,range,e=>e!==target)
+      if(other){
+        hit(s,w,other,dmg)
+        if(++s.extraHits===1)tell(s,'分叉首次生效  ·  一次开火命中了两个目标')
+      }
+    }
+    w.cool=.84
+  }
+}
+function defend(s){
+  const lvl=s.level
+  if(s.scout){
+    const found=move(s.scout,RIVAL,115)
+    s.visibility=Math.max(s.visibility,s.scout.x+150)
+    if(found){
+      s.scout=null;s.seen=true;s.informed=!!lvl.eye
+      tell(s,s.informed?'侦察记录  ·  '+hint(s):'发现敌巢，卫士会趁空隙出击',8)
+    }
+  }
+  if(s.migrant&&move(s.migrant,{x:-40,y:118},55)){
+    s.migrant=null;s.hatchTime=s.t+15
+    tell(s,'迁出者已离开母巢，正在寻找落脚处')
+  }
+  if(s.hatchTime&&s.t>=s.hatchTime){
+    s.hatchTime=0;s.echo=true
+    tell(s,'远处诞生了下一代，审判时即使失守也能延续',7)
+  }
+  if(s.birth[0]<=s.t&&s.food>=3&&s.home.hp>0){
+    s.birth.shift();s.food-=3;s.regrown++;guard(s)
+  }
+  if(s.day<7&&s.seen&&lvl.hunt&&s.rival.hp&&s.t>=s.nextRaid&&!s.enemies.some(e=>e.x<705)){
+    const g=s.guards.find(g=>g.hp>g.max*.7)
+    if(g){g.raid=true;s.nextRaid=s.t+51}
+  }
+  for(const g of s.guards){
+    const speed=1+.3*lvl.rush
+    g.cool-=STEP
+    const target=closest(g,s.enemies,g.raid?158:410,e=>g.raid||e.x<550)
+      ||(s.boss?.hp&&s.boss.x<686?s.boss:null)
+    if(g.raid&&g.hp<g.max*.25)g.raid=false
+    if(target){
+      if(dist(g,target)>100)move(g,target,118*speed)
+      else if(g.cool<=0){hit(s,g,target,2+2*lvl.fang);g.cool=.66/speed}
+    }else if(g.raid){
+      if(dist(g,s.rival)>105)move(g,{x:RIVAL.x-78,y:0},130*speed)
+      else if(g.cool<=0){
+        const take=Math.min(s.rival.hp,1+lvl.raid)
+        hit(s,g,s.rival,take)
+        s.stolen+=take;s.raids++;g.raid=false;g.cool=.7
+        tell(s,'袭扰成功  ·  旧造物的初始生命减少了 '+80*s.stolen+' 点')
+      }
+    }else{
+      move(g,g.rest,117*speed)
+      if(dist(g,HOME)<236){
+        const regen=s.kind===2?1.8-.22*(s.day-1):1.8
+        g.hp=Math.min(g.max,g.hp+STEP*regen)
+      }
+    }
+  }
+}
+function assault(s){
+  const lvl=s.level
+  for(const e of s.enemies){
+    if(!e.hp)continue
+    e.cool-=STEP
+    const g=closest(e,s.guards,104)
+    if(g||dist(e,HOME)<63){
+      if(g&&dist(e,g)>54)move(e,g,e.speed)
+      else if(e.cool<=0){
+        hit(s,e,g||s.home,e.large?5:2,true);e.cool=1.04
+        if(!g&&lvl.thorn)hit(s,s.home,e,4*lvl.thorn)
+      }
+    }else{
+      const x=Math.max(HOME.x,e.x-60)
+      const y=e.side*(125+e.rank%3*27)*Math.sin((x-HOME.x)*Math.PI/(RIVAL.x-HOME.x))
+      move(e,{x,y},e.speed)
+    }
+  }
+  s.rival.cool-=STEP
+  const intruder=closest(s.rival,s.guards,165)
+  if(s.rival.hp&&intruder&&s.rival.cool<=0){
+    hit(s,s.rival,intruder,3,true)
+    s.rival.cool=1.15
+  }
+}
+function wave(s){
+  const t=s.t,day=s.day,last=day===7
+  const i=s.wave++,side=random(s)<.5?1:-1
+  const count=i===0?2:i===1?4:last?5+(s.kind===0?2:0):
+    2+Math.floor(day*.62+random(s)*1.8)+(i%5===4?2:0)
+  for(let j=0;j<count;j++){
+    const large=i>1&&random(s)<.04*day+(s.kind===0?.1:0)+(i%5===4?.11:0)
+    s.queue.push({at:t+.86*j,side:j%2&&i!==0?-side:side,rank:j,large})
+  }
+  s.nextWave=i===0?13:t+(last?14:17.4+random(s)*4)
+}
+function judgement(s){
+  s.boss=body('boss',RIVAL,5100-80*s.stolen)
+  s.boss.side=0;s.boss.cool=3
+  s.nextWave=TRIAL+3;s.queue=[];s.seen=true
+  s.scout=null
+  for(const g of s.guards)g.raid=false
+  tell(s,'第七日  ·  '+hint(s)+'。族群将自行迎战',7)
+}
+function oldOne(s){
+  const b=s.boss
+  if(!b.hp)return
+  s.visibility=Math.min(1050,s.visibility+STEP*71)
+  if(s.level.save&&s.food>=2&&s.t>=s.repair&&s.home.hp<=s.home.max-3&&s.home.hp){
+    s.food-=2;s.home.hp+=3;s.repaired+=3;s.repair=s.t+2.2
+  }
+  if(s.t>=s.pulse){
+    s.pulse=s.t+1
+    if(s.kind===2)for(const g of s.guards)hit(s,b,g,1,true)
+  }
+  if(!move(b,{x:478,y:0},31))return
+  b.cool-=STEP
+  if(b.cool>0)return
+  b.cool=2.7
+  if(s.home.hp){
+    hit(s,b,s.home,10,true)
+    if(s.level.thorn)hit(s,s.home,b,5*s.level.thorn)
+  }
+  for(const g of s.guards)if(dist(g,b)<182)hit(s,b,g,4,true)
+}
+function tick(s){
+  if(s.result||s.prompt)return
+  s.t=++s.frame*STEP
+  s.fx=s.fx.filter(f=>s.t-f.t<1)
+  if(s.t>=DAY*s.day&&s.day<7){
+    s.day++
+    if(s.day===7)judgement(s)
+    else tell(s,'第'+['','一','二','三','四','五','六'][s.day]+'日  ·  '+hint(s),7)
+  }
+  if(s.t>=s.nextWave)wave(s)
+  while(s.queue[0]?.at<=s.t){
+    const a=s.queue.shift()
+    const hp=(a.large?13:5)+Math.max(0,s.day-2)+s.day*(a.large?2:1)
+    s.enemies.push({...body('enemy',RIVAL,hp),...a,speed:a.large?56:71})
+  }
+  if(s.day<7&&s.frame%180===0)s.food=Math.max(0,s.food-Math.max(0,s.workers.length-2))
+  reflex(s);defend(s);assault(s)
+  if(s.boss)oldOne(s)
+  for(const g of s.guards)if(!g.hp){
+    s.lost++
+    s.birth.push(s.t+(s.level.hatch?9:26))
+    if(s.lost===1)tell(s,'卫士倒下，母巢将花 3 养分补充一名')
+  }
+  s.guards=s.guards.filter(g=>g.hp>0)
+  s.enemies=s.enemies.filter(e=>e.hp>0)
+  if(s.boss&&!s.boss.hp)s.result='猎杀'
+  else if(!s.home.hp){
+    if(!s.boss)s.result='覆灭'
+    else if(s.t>=TRIAL+FINAL||s.t>=s.fall+6)s.result=s.echo?'延续':'覆灭'
+    else if(!s.fall){s.fall=s.t; tell(s,'母巢失守，幸存者还在反击')}
+  }else if(s.t>=TRIAL+FINAL)s.result='坚守'
+  if(!s.result&&s.day<=6&&s.t>=(s.day-1)*DAY+slots[s.history.length%5]
+    &&s.history.length<s.day*5)offer(s)
+}
+// 存档码只保留开局、帧号和已作的选择。用同一套模拟还原进度，不接受任意状态对象。
+const codes=['split','twin','guard','fork','eye','hunt','raid','shell','armor','boost','thorn',
+  'fang','rush','vigor','hatch','carry','stock','absorb','root','save','seed','lineage','heal','rest','pass']
+function pack(s){
+  const choices=s.history.map(k=>String.fromCharCode(65+codes.indexOf(k))).join('')
+  const body=['HY1',s.seed.toString(36),inherited.indexOf(s.legacy)+1,s.frame.toString(36),choices].join('-').toUpperCase()
+  const check=Array.from(body).reduce((n,c,i)=>n+(i+1)*c.charCodeAt(0),0)%97
+  return body+'-'+String(check).padStart(2,'0')
+}
+function unpack(value){
+  if(typeof value!=='string'||value.length>128)return null
+  const raw=value.toUpperCase().replace(/\s/g,'')
+  const match=/^HY1-([A-Z0-9]{1,7})-([0-3])-([A-Z0-9]{1,4})-([A-Y]{0,30})-\d{2}$/.exec(raw)
+  if(!match)return null
+  const seed=parseInt(match[1],36),frame=parseInt(match[3],36)
+  if(seed>0xffffffff||frame>(TRIAL+FINAL)/STEP)return null
+  const legacy=inherited[Number(match[2])-1]||''
+  const history=Array.from(match[4],c=>codes[c.charCodeAt(0)-65])
+  if(pack({seed,legacy,frame,history})!==raw)return null
+  const s=createRun(seed,legacy)
+  while(s.frame<frame||s.history.length<history.length){
+    if(s.result)return null
+    if(s.prompt){
+      if(!select(s,history[s.history.length]))return null
+    }else if(s.frame<frame)tick(s)
+    else return null
+  }
+  s.fx=[]
+  return s
+}
+</script>
+<script id="scene">
+const $=id=>document.getElementById(id)
+const field=$('field'), ctx=field.getContext('2d')
+const TAU=2*Math.PI
+const white=['#fcfcfd','#e4e5e8','#a0a4ad','#cdd0d5']
+const teal=['#a4e5d8','#51b6a6','#236d68','#368e84']
+const clay=['#ffb39c','#e47a5f','#ae4839','#cb5944']
+const gold=['#fff1b1','#f6c55f','#bd7c26','#df9f38']
+const dark=['#676972','#535762','#373b45','#454954']
+const ink='#343842', cast='#81838e'
+let width,height,pixel,portrait,zoom,physical,center,mid
+function resize(){
+  width=field.clientWidth;height=field.clientHeight
+  pixel=Math.min(3,devicePixelRatio||1)
+  field.width=Math.round(width*pixel);field.height=Math.round(height*pixel)
+  portrait=height>width*1.15
+  draw(game)
+}
+function camera(s){
+  const margin=height<=540?109:portrait?168:153
+  const top=s.prompt||s.result?Math.max(margin,$('decision').getBoundingClientRect().bottom+10):margin
+  const space=Math.max(40,height-top-22)
+  const t=clamp((s.visibility-782)/260,0,1)
+  center=424+145*t
+  mid=top+space*.5
+  physical=portrait?Math.min(width/510,space/(830+220*t)):Math.min(width/(914+175*t),space/512)
+  zoom=Math.min(2.5,physical*(portrait?1.06:width<900?1.04:1))
+  ctx.setTransform(pixel,0,0,pixel,0,0)
+  ctx.lineJoin='round';ctx.lineCap='round'
+}
+function project(p){
+  return portrait?[width/2+p.y*physical,mid-(p.x-center)*physical]:
+    [width/2+(p.x-center)*physical,mid+p.y*physical]
+}
+function polygon(points,color,line=ink,weight=1){
+  ctx.beginPath()
+  for(const p of points)ctx.lineTo(p[0],p[1])
+  if(color){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+  if(line){ctx.lineWidth=weight;ctx.strokeStyle=line;ctx.stroke()}
+}
+function place(x,y){
+  ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom)
+}
+function ring(r,z,n=4,angle=.28){
+  return Array.from({length:n},(_,i)=>{
+    const a=angle+i*TAU/n
+    return [Math.cos(a)*r,Math.sin(a)*r*.66-z]
+  })
+}
+// 正交投影下的棱柱及投影。所有物体共用一束斜光。
+function solid(r1,r2,z,h,p=white,n=4,angle=.28){
+  const bottom=ring(r1,z,n,angle),top=ring(r2,z+h,n,angle)
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    if(bottom[i][0]<bottom[j][0])continue
+    const normal=Math.cos(angle+(i+.5)*TAU/n)
+    polygon([bottom[i],bottom[j],top[j],top[i]],normal>.29?p[2]:normal<-.27?p[1]:p[3],ink,.85)
+  }
+  polygon(top,p[0],ink,.95)
+}
+function shadow(w,h,offset=0){
+  polygon([[-w,-4],[w,1],[w*.52,9],[-w*.56,9],
+    [-h*.4-w*.62,3-h*.16],[-h*.45-w*.62,-h*.23],
+    [-h-w*.43,-h*.41+offset],[-h,-h*.48+offset],[-h+w*.51,-h*.43+offset],
+    [-h*.41+w*.5,-h*.26],[-h*.33+w*.64,-h*.24]],cast,null)
+}
+function diamond(x,y,r,p,angle=0){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+  const a=[0,-r*1.33],b=[-r,0],c=[0,r*1.12],d=[r,0],m=[r*.12,r*.21]
+  polygon([a,b,c,d],p[3])
+  polygon([a,b,m],p[0],null)
+  polygon([a,d,m],p[1],null)
+  polygon([m,c,d],p[2],null)
+  polygon([a,b,c,d,a],null,ink,1.05)
+  polygon([b,m,d],null,ink,.65)
+  ctx.restore()
+}
+function crystal(){
+  for(const [x,y,r,tilt] of [[-14,-7,10,-.4],[4,-17,15,.2],[16,-3,8,.56],[-3,-3,9,-.12]]){
+    diamond(x,y,r,gold,tilt)
+  }
+}
+function core(s,u){
+  const style=u.id==='home'?teal:clay
+  if(!u.hp){solid(36,32,0,7,white);solid(23,20,7,4,dark);return}
+  solid(51,48,0,7,white,6)
+  solid(45,42,7,9,style,6)
+  solid(43,34,16,18,white,6)
+  solid(29,29,34,3,dark,6)
+  solid(20,20,37,3,style,6)
+  for(const d of [-1,1]){
+    ctx.save();ctx.translate(28*d,-4)
+    solid(11,8,18,36,white)
+    solid(8,8,54,3,style)
+    ctx.restore()
+  }
+  diamond(0,-65+Math.sin(2.8*s.t)*2.2,17,style)
+  if(u.hp<u.max){
+    ctx.fillStyle='#555862';ctx.fillRect(-30,43,60,4)
+    ctx.fillStyle=style[0];ctx.fillRect(-30,43,60*u.hp/u.max,4)
+  }
+}
+function worker(s,u){
+  if(u.cocoon){
+    const f=clamp(1-(u.cocoon-s.t)/18,0,1)
+    solid(20,24,0,16,white,6)
+    solid(24,24,16,4,teal,6)
+    solid(24,7,20,19,white,6)
+    diamond(0,-45,4+f*6,teal)
+    ctx.fillStyle=ink;ctx.fillRect(-18,16,36,3)
+    ctx.fillStyle=teal[0];ctx.fillRect(-18,16,36*f,3)
+    return
+  }
+  const k=u.root*u.root*(3-2*u.root)
+  const lift=(1-k)*(5+1.4*Math.sin(6*s.t+u.side))
+  const z=lift+43*k
+  if(k>0){
+    solid(16+18*k,16+15*k,0,k*6,white)
+    solid(15+15*k,14+15*k,k*6,k*5,teal)
+    solid(15+15*k,12+6*k,k*11,k*29,white)
+    solid(12+8*k,12+8*k,k*40,k*5,dark)
+  }
+  solid(19,19,z,18,teal)
+  if(k>.02){
+    for(const d of [-1,1]){
+      ctx.save();ctx.translate(d*16*k,d*3*k)
+      solid(7,6,z+1,27*k,white)
+      ctx.restore()
+    }
+    solid(13,12,z+18,3*k,white)
+    if(s.level.fork){
+      for(const d of [-1,1])diamond(6*d,-z-23,5,teal)
+    }
+  }
+  if(u.returning)diamond(0,-z-29,7.5,gold)
+  else if(u.load>0&&k===0)diamond(0,-z-28,7.5*Math.min(u.load/.74,1),gold)
+}
+function guardShape(s,u){
+  const y=-23+2*Math.sin(s.t*4+u.rest.x)
+  diamond(0,y,18,teal)
+  if(u.hp<u.max*.85){
+    ctx.fillStyle=ink;ctx.fillRect(-12,9,24,3)
+    ctx.fillStyle=teal[0];ctx.fillRect(-12,9,24*u.hp/u.max,3)
+  }
+  polygon([[-16,y+3],[1,y+10],[16,y+3],[10,y+12],[0,y+17],[-10,y+12]],white[0],ink,.9)
+}
+function ancient(s,u){
+  const rise=Math.sin(s.t*2.7)*3
+  ctx.save()
+  ctx.translate(0,-47+rise)
+  for(const sign of [-1,1]){
+    ctx.save();ctx.scale(sign,1)
+    const offset=Math.cos(s.t*2)*4
+    polygon([[15,-9],[47,-37-offset],[40,8],[18,29]],dark[3])
+    polygon([[21,-11],[47,-37-offset],[28,1]],clay[0])
+    polygon([[29,4],[54,-17-offset],[46,15],[23,29]],clay[2])
+    polygon([[29,4],[54,-17-offset],[39,10]],clay[1])
+    diamond(37,26+offset,7,clay)
+    ctx.restore()
+  }
+  diamond(0,0,33,dark)
+  diamond(0,-5,23,clay)
+  diamond(0,-6,9,white)
+  diamond(0,-6,5,clay)
+  for(let i=0;i<4;i++)diamond((i-1.5)*13,-50+(i%3?0:8),5,i===s.kind?white:clay)
+  ctx.restore()
+  ctx.fillStyle=ink;ctx.fillRect(-43,20,86,5)
+  ctx.fillStyle=clay[0];ctx.fillRect(-42,21,84*u.hp/u.max,3)
+}
+function invader(s,u){
+  const g=u.spawn?.64:u.large?1.24:1
+  ctx.save();ctx.translate(0,-14*g+1.8*Math.sin(s.t*5+u.rank))
+  ctx.scale(g,g)
+  if(portrait)ctx.rotate(-Math.PI/2)
+  const a=[-20,1],b=[10,-15],c=[17,0],d=[8,14],m=[5,1]
+  polygon([a,b,c,d],clay[1])
+  polygon([a,m,b],clay[0],null)
+  polygon([a,m,d],clay[2],null)
+  polygon([a,b,c,d,a],null,ink,1)
+  polygon([a,m,c],null,ink,.7)
+  if(u.large)polygon([[1,-8],[7,1],[0,9]],null,white[0],3.5)
+  ctx.restore()
+}
+function scoutShape(s){
+  ctx.save();ctx.translate(0,-19+2*Math.sin(s.t*4))
+  if(portrait)ctx.rotate(-Math.PI/2)
+  polygon([[-14,-11],[24,0],[-14,12],[-6,0]],teal[3])
+  polygon([[-14,-11],[24,0],[-6,0]],teal[0])
+  ctx.restore()
+}
+function contact(u){
+  const p=project(u)
+  p[1]-=zoom*({enemy:u.large?19:14,boss:48,guard:23,home:52,rival:52,cube:61}[u.id]||0)
+  return p
+}
+function effects(s){
+  for(const f of s.fx){
+    const a=s.t-f.t
+    if(f.type==='beam'){
+      if(f.a.x>s.visibility||f.b.x>s.visibility)continue
+      if(a>.23)continue
+      const p=contact(f.a),q=contact(f.b),c=f.enemy?clay[2]:teal[2]
+      const b=Math.min(1,.28+a*10),v=p.map((x,i)=>x+(q[i]-x)*b)
+      ctx.globalAlpha=clamp(1.45-a*6.2,0,1)
+      polygon([p,v],null,c,4*zoom)
+      polygon([p,v],null,'#fcfffe',1.7*zoom)
+      place(...v);polygon(ring(4.7,0,6),white[0],c);ctx.restore()
+    }else{
+      if(f.x>s.visibility)continue
+      const [x,y]=project(f)
+      place(x,y)
+      if(f.type==='food'){
+        ctx.globalAlpha=clamp((1-a)*2,0,1)
+        ctx.font='600 16px "Segoe UI",sans-serif'
+        ctx.fillStyle='#504126';if(f.fed)ctx.fillText('+1',7,-32-a*32)
+      }else if(a<.5){
+        ctx.globalAlpha=1-a*2
+        for(let i=0;i<7;i++){
+          const dx=Math.sin(2.4*i)*(a*64+5),dy=Math.cos(2.4*i)*(a*68+4)-12+55*a*a
+          polygon([[dx-3,dy+5],[dx-2,dy-4],[dx+4,dy]],(f.enemy?clay:teal)[i%3],null)
+        }
+      }
+      ctx.restore()
+    }
+    ctx.globalAlpha=1
+  }
+}
+function draw(s){
+  camera(s)
+  ctx.clearRect(0,0,width,height)
+  const objects=[]
+  function put(p,w,h,render,alpha=1){
+    if(alpha<=0)return
+    const [x,y]=project(p)
+    objects.push({p,x,y,w,h,render,alpha})
+  }
+  for(const f of FOOD)put({x:f.x+14,y:f.y+Math.sign(f.y)*6},21,37,crystal,
+    s.kind===1?(s.day===7?.12:1-(s.day-1)*.08):1)
+  for(const c of [s.home,s.rival])put(c,47,c.hp?99:18,()=>core(s,c),c===s.home?1:clamp((s.visibility-RIVAL.x)/75,0,1))
+  for(const u of s.workers)put(u,18+13*u.root,31+46*u.root,()=>worker(s,u))
+  for(const u of s.guards)put(u,14,44,()=>guardShape(s,u))
+  for(const u of s.enemies)put(u,u.large?19:14,u.large?33:25,()=>invader(s,u),clamp((s.visibility-u.x)/65,0,1))
+  if(s.migrant)put(s.migrant,18,31,()=>worker(s,s.migrant))
+  if(s.boss?.hp)put(s.boss,36,112,()=>ancient(s,s.boss),clamp((s.visibility-s.boss.x)/60,0,1))
+  if(s.scout)put(s.scout,11,33,()=>scoutShape(s))
+  objects.sort((a,b)=>a.y-b.y)
+  for(const u of objects){
+    place(u.x,u.y)
+    ctx.globalAlpha=u.alpha
+    shadow(u.w,u.h)
+    ctx.restore()
+  }
+  for(const u of objects){
+    place(u.x,u.y)
+    ctx.globalAlpha=u.alpha
+    if(!s.result&&s.t-u.p.hit<.11)ctx.translate(Math.sin((s.t-u.p.hit)*56)*3,0)
+    u.render()
+    ctx.restore()
+  }
+  if(!s.result)effects(s)
+}
+const SAVE='huiyou.seven.hy1'
+const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+let lastStored=null
+function restore(){
+  try{
+    lastStored=localStorage.getItem(SAVE)
+    if(lastStored){
+      const state=unpack(lastStored)
+      if(state)return state
+      $('warning').textContent='存档无法读取。可在脑图里使用备份的存档码。'
+      $('warning').hidden=false
+      return null
+    }
+    // 旧试玩版只读取种子、帧号和选择，原来的存档保持不动。
+    const old=JSON.parse(localStorage.getItem('huiyou.seven.v2'))
+    if(old&&Array.isArray(old.history)&&Number.isInteger(old.frame)&&Number.isInteger(old.seed)){
+      return unpack(pack(old))
+    }
+  }catch{$('warning').hidden=false}
+  return null
+}
+const loaded=restore()
+let game=loaded||createRun(freshSeed()),paused=!!loaded&&!game.prompt&&!game.result
+let resumeTip=paused,accum=0,last=performance.now(),display=null
+function save(replace=false){
+  try{
+    if(!replace&&lastStored!==localStorage.getItem(SAVE)){
+      $('warning').textContent='另一个窗口已更新进度，本窗口已停止自动保存。可在脑图里复制存档码。'
+      $('warning').hidden=false
+      return
+    }
+    const code=pack(game)
+    localStorage.setItem(SAVE,code)
+    lastStored=code
+    $('warning').hidden=true
+  }catch{
+    $('warning').textContent='无法自动保存。可在脑图里复制存档码。'
+    $('warning').hidden=false
+  }
+}
+function setText(el,str){
+  if(el.textContent!==String(str))el.textContent=str
+}
+function clock(n){
+  n=Math.ceil(Math.max(0,n))
+  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+}
+function recap(s){
+  const ending={
+    '坚守':'旧造物退去。母巢还剩 '+s.home.hp+' 点耐久。',
+    '延续':'母巢沉寂了。远处的后代仍在采集。',
+    '猎杀':s.home.hp?'旧造物倒下了。母巢依然在呼吸。':'母巢倒下后，留守的个体击倒了旧造物。',
+    '覆灭':s.day===7?'母巢失守，没有后代在外定居。':'母巢在审判前失守。下一次，试着提早增加卫士或让两只同时扎根。'
+  }
+  const outcome=s.result==='猎杀'&&!s.home.hp&&s.echo?'猎杀 · 延续':s.result
+  const progress=s.raids?'袭扰 '+s.raids+' 次，旧造物少了 '+80*s.stolen+' 点生命':
+    s.repaired?'贮能修补了 '+s.repaired+' 点耐久':s.extraHits?'分叉额外命中 '+s.extraHits+' 次':'击退 '+s.kills+' 个敌人'
+  setText($('question'),outcome+(s.day===7?'　·　'+s.omen:'　·　第 '+s.day+' 天'))
+  setText($('report'),ending[s.result]+'\n'+progress+'　·　运回 '+s.banked+' 养分'+(s.echo?'　·　后代已定居':''))
+}
+function action(name,desc,handler,price=0,keep=false){
+  const b=document.createElement('button')
+  const line=document.createElement('span'),title=document.createElement('span')
+  title.className='name';title.textContent=name;line.className='label';line.append(title)
+  b.append(line);b.onclick=handler
+  if(price){
+    const cost=document.createElement('span')
+    cost.className='price'
+    cost.append($('nutrient').querySelector('svg').cloneNode(true),String(price))
+    line.append(cost)
+    b.disabled=price>game.food
+    b.setAttribute('aria-label',name+'，消耗 '+price+' 养分。'+desc)
+    if(b.disabled)desc='缺 '+(price-game.food)+' 养分 · '+desc
+  }
+  if(desc){
+    const explain=document.createElement('span')
+    explain.className='desc';explain.textContent=desc;b.append(explain)
+  }
+  if(keep)b.className='keep'
+  $('options').append(b)
+}
+function promptUI(s){
+  const done=!!s.result
+  $('decision').hidden=!s.prompt&&!done
+  $('scouting').hidden=!s.prompt||!s.informed
+  if(!$('scouting').hidden)setText($('scouting'),forecast(s))
+  $('report').hidden=!done
+  $('question').classList.toggle('big',done)
+  $('pause').hidden=!!s.prompt||done
+  $('reset').hidden=done
+  $('options').replaceChildren()
+  if(done){
+    recap(s)
+    if(remember(s).length)action('传给下一代','',()=>showLegacy(s))
+    action('同一开局','',()=>restart(s.seed,s.legacy))
+    action('全新开局','',()=>restart(freshSeed()))
+  }else if(s.prompt){
+    setText($('question'),s.prompt.question)
+    s.prompt.ids.forEach((k,i)=>{
+      const [name,desc,cost]=traits[k]
+      action(name,k==='pass'?'':desc,()=>choose(i),cost,k==='pass')
+    })
+  }
+}
+function forecast(s){
+  // 只读下一波，不能让查看情报改变未来。
+  const future={...s,t:s.nextWave,day:1+Math.floor(s.nextWave/DAY),queue:[]}
+  wave(future)
+  const heavy=future.queue.filter(e=>e.large).length
+  return '侦察  ·  '+future.queue.length+' 个敌人正在靠近'+(heavy?'，其中 '+heavy+' 个重甲':'')
+}
+function status(s){
+  if(paused)return (resumeTip?'已恢复进度，点右上角继续':'已暂停')+'  ·  母巢 '+s.home.hp+' / '+s.home.max+'\n'+
+    (s.day===7?hint(s):'第七天迎战旧造物。击倒它、守住母巢，或让迁出的后代活下来。')
+  if(s.t<s.until)return s.message
+  if(s.t<6)return '六天演化，第七天迎战旧造物。守住母巢，或让后代活下来。'
+  if(s.t<12)return '方块运回养分，遇敌扎根。你只需选择演化方向。'
+  if(s.day===7)return hint(s)+'　·　旧造物 '+s.boss.hp+' / '+s.boss.max+'　·　母巢 '+s.home.hp+' / '+s.home.max
+  if(s.t<36&&s.history.length){
+    if(s.level.twin)return s.tandem>0?'两只同时扎根了 '+Math.floor(s.tandem)+' 秒，这段时间没有收入':'两只都能守，扎根时就腾不出手采集'
+    return s.level.split?'第三只会继续采集，只有一只可以扎根':'养分已保留。来袭时，仍只有一只能扎根'
+  }
+  const next=slots[s.history.length%5]+DAY*Math.floor(s.history.length/5)-s.t
+  if(s.history.length===30)return '距审判 '+clock(TRIAL-s.t)+'　·　'+(s.echo?'远方已有后代':'守住母巢，或击倒旧造物')
+  if(next<=8)return '下一次演化  '+clock(next)
+  if(s.birth.length&&s.birth[0]<=s.t&&s.food<3)return '正在等待 3 点养分，补充卫士'
+  if(s.informed&&s.nextWave-s.t<5)return forecast(s)
+  if(s.t%60>38&&s.t%60<48)return hint(s)
+  return ''
+}
+function update(){
+  const s=game,n=s.day===7?TRIAL+FINAL-s.t:DAY*s.day-s.t
+  setText($('date'),s.day);setText($('time'),clock(n))
+  setText($('food'),s.food+' / '+s.capacity)
+  $('nutrient').title='养分  ·  卫士再生消耗 3 点。超过两只的采集体每只每 6 秒消耗 1 点。'
+  const view=s.prompt||s.result||null
+  if(view!==display){display=view;promptUI(s)}
+  const label=paused?'继续':'暂停'
+  if($('pause').title!==label){
+    $('symbol').setAttribute('d',paused?'M5 3L17 10L5 17Z':'M5 3H8V17H5ZM12 3H15V17H12Z')
+    $('pause').title=label
+    $('pause').setAttribute('aria-label',label)
+  }
+  const tip=view?'':status(s)
+  $('feedback').hidden=!tip
+  setText($('feedback'),tip)
+}
+function refresh(replace=false){
+  last=performance.now();accum=0
+  update();draw(game);save(replace)
+}
+function restart(seed,legacy=''){
+  if($('restart').open)$('restart').close()
+  if($('legacy').open)$('legacy').close()
+  game=createRun(seed,legacy)
+  paused=false;resumeTip=false;display=undefined
+  refresh(true)
+}
+function choose(i){
+  const key=game.prompt?.ids[i]
+  if(key&&select(game,key))refresh()
+}
+function pauseGame(){
+  if(game.prompt||game.result||modal())return
+  paused=!paused;resumeTip=false;refresh()
+}
+function showLegacy(s){
+  const list=$('bequests')
+  list.replaceChildren()
+  for(const k of remember(s)){
+    const button=document.createElement('button')
+    const name=document.createElement('b'),text=document.createElement('span')
+    name.textContent=traits[k][0]
+    text.textContent=traits[k][1]
+    button.append(name,text)
+    button.onclick=()=>restart(freshSeed(),k)
+    list.append(button)
+  }
+  $('legacy').showModal()
+}
+let pendingSave=null
+function fileMessage(text,error=false){
+  setText($('codeStatus'),text)
+  $('codeStatus').classList.toggle('error',error)
+}
+function clearImport(){
+  pendingSave=null
+  $('readCode').disabled=!$('importCode').value.trim()
+  setText($('readCode'),'检查进度')
+  fileMessage('')
+}
+$('files').onclick=()=>{
+  $('currentCode').value=pack(game)
+  $('importCode').value=''
+  clearImport()
+  $('archive').showModal()
+  $('leaveFiles').focus()
+}
+$('currentCode').onclick=e=>e.target.select()
+$('copyCode').onclick=async()=>{
+  const field=$('currentCode')
+  field.focus();field.select()
+  try{
+    await navigator.clipboard.writeText(field.value)
+    fileMessage('存档码已复制')
+  }catch{
+    fileMessage('存档码已选中，请用系统的复制功能。')
+  }
+}
+$('importCode').oninput=clearImport
+$('readCode').onclick=()=>{
+  if(!pendingSave){
+    pendingSave=unpack($('importCode').value)
+    if(!pendingSave){fileMessage('存档码不完整或版本不符，当前进度已保留。',true);return}
+    const s=pendingSave
+    fileMessage('第 '+s.day+' 天 · '+clock(s.t)+' · '+(s.result||'已选择 '+s.history.length+' 次')+'。读取会替换当前进度。')
+    setText($('readCode'),'确认替换')
+    return
+  }
+  game=pendingSave;pendingSave=null
+  paused=!game.prompt&&!game.result;resumeTip=paused;display=undefined
+  $('archive').close();$('brain').close()
+  refresh(true)
+}
+$('leaveFiles').onclick=()=>$('archive').close()
+$('backToEnd').onclick=()=>$('legacy').close()
+const branches=[
+ ['split','stock','carry','absorb','save','seed','shell','armor','heal','twin','boost','rest'],
+ ['guard','hatch','vigor','fang','rush','lineage','eye','hunt','raid','fork','root','thorn']
+]
+const positions=[[70,47],[127,40],[50,89],[117,85],[32,131],[84,128],[133,130],[34,172],[84,171],[133,170],[62,213],[119,223]]
+function evidence(s,k){
+  const effects={
+    split:'全族累计运回 '+s.banked+' 养分',
+    twin:'两只同时扎根了 '+Math.floor(s.tandem)+' 秒',
+    fork:'分叉额外命中 '+s.extraHits+' 次',
+    boost:'白塔共开火 '+s.shots+' 次',
+    armor:'累计抵消 '+s.blocked+' 点伤害',
+    save:'审判中已消耗 '+s.repaired/3*2+' 养分，修补 '+s.repaired+' 点耐久',
+    hunt:'已摧毁 '+s.stolen+' 份储备，旧造物初始生命减少 '+s.stolen*80+' 点',
+    raid:'已出击得手 '+s.raids+' 次',
+    guard:'共补充 '+s.regrown+' 名卫士，消耗 '+s.regrown*3+' 养分',
+    hatch:'共补充 '+s.regrown+' 名卫士',
+    seed:s.echo?'迁出者已在远方繁衍':'迁出者尚未定居',
+    rest:'完成 '+s.spores+' 次蜕变，白塔伤害增加 '+2*s.spores+' 点'
+  }
+  return effects[k]||''
+}
+function showBrain(){
+  const s=game
+  const net=$('network')
+  net.querySelectorAll('button').forEach(b=>b.remove())
+  $('connections').replaceChildren()
+  setText($('stats'),'母巢 '+s.home.hp+'/'+s.home.max+'　·　采集体 '+s.workers.length+'　·　卫士 '+s.guards.length+'　·　袭扰 '+s.raids+' 次')
+  const intel=s.day===7?'审判':s.informed?'侦察':'迹象'
+  setText($('clue'),s.t<18?'六天演化，第七天守住母巢、猎杀旧造物或留下后代。':intel+'  ·  '+hint(s))
+  const origin=s.legacy?'继承了「'+traits[s.legacy][0]+'」。':''
+  setText($('detail'),origin+'青绿节点已习得，点选查看效果。\n'+(s.echo?'迁出者已在远处繁衍。':'卫士阵亡后消耗 3 养分再生。'))
+  for(const [side,keys] of branches.entries())keys.forEach((k,i)=>{
+    const [x0,y]=positions[i],x=side?320-x0:x0
+    const [name,desc]=traits[k],lv=s.level[k],available=s.prompt?.ids.includes(k)
+    const b=document.createElement('button')
+    b.classList.toggle('active',!!lv)
+    b.classList.toggle('available',!!available)
+    const label=document.createElement('b')
+    label.textContent=name+(lv>1?' '+lv:'')
+    b.append(label);b.title=desc
+    b.style.left=(x/3.2)+'%';b.style.top=(y/2.7)+'%'
+    b.setAttribute('aria-pressed','false')
+    b.onclick=()=>{
+      net.querySelectorAll('button').forEach(v=>v.setAttribute('aria-pressed',String(v===b)))
+      const effect=lv&&evidence(s,k)
+      setText($('detail'),name+'  ·  '+(effect||(lv?'已获得 '+lv+' 次':available?'本次可选':'尚未获得'))+'\n'+desc)
+    }
+    net.append(b)
+    if(lv){
+      const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+      const cx=side?183:137,cy=y<130?105:156
+      line.setAttribute('d','M160 135 L'+cx+' '+cy+' L'+x+' '+y)
+      line.setAttribute('stroke','#488b83')
+      line.setAttribute('stroke-width','1.25')
+      $('connections').append(line)
+    }
+  })
+  $('brain').showModal()
+  $('back').focus({preventScroll:true})
+}
+const modal=()=>$('brain').open||$('restart').open||$('legacy').open||$('archive').open
+$('back').onclick=()=>$('brain').close()
+$('map').onclick=showBrain
+$('pause').onclick=pauseGame
+$('reset').onclick=()=>$('restart').showModal()
+$('cancel').onclick=()=>$('restart').close()
+$('again').onclick=()=>restart(game.seed,game.legacy)
+$('new').onclick=()=>restart(freshSeed())
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='KeyB'&&!$('restart').open&&!$('archive').open&&!$('legacy').open){
+    if($('brain').open)$('brain').close()
+    else showBrain()
+    return
+  }
+  if(modal())return
+  if(e.code==='Space'&&!game.prompt&&!game.result){e.preventDefault();pauseGame()}
+  if(game.prompt&&['1','2','3'].includes(e.key))choose(Number(e.key)-1)
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    if(!game.prompt&&!game.result)paused=true
+    save();update()
+  }
+  last=performance.now()
+})
+window.addEventListener('pagehide',()=>save())
+function loop(now){
+  if(!document.hidden&&!paused&&!modal()&&!game.prompt&&!game.result){
+    accum+=clamp((now-last)/1000,0,.25)
+    if(accum>=STEP){
+      let checkpoint=false
+      while(accum>=STEP&&!game.prompt&&!game.result){
+        tick(game);accum-=STEP
+        if(game.frame%150===0)checkpoint=true
+      }
+      if(game.prompt||game.result||checkpoint)save()
+      update();draw(game)
+    }
+  }
+  last=now
+  requestAnimationFrame(loop)
+}
+new ResizeObserver(resize).observe(field)
+update();resize();last=performance.now();requestAnimationFrame(loop)
+</script>
+</body>
+</html>

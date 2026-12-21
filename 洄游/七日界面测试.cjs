@@ -1,0 +1,182 @@
+// 自动验收。需要 Node、Playwright 和 Chrome，游戏本身不依赖这些测试工具。
+const fs=require('node:fs')
+const path=require('node:path')
+const os=require('node:os')
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const filename=process.argv[2]||path.join(__dirname,'七日.html')
+const html=fs.readFileSync(filename,'utf8')
+const out=fs.mkdtempSync(path.join(process.env.QA_OUTPUT||os.tmpdir(),'huiyou-qa-'))
+console.log(out)
+;(async()=>{
+  const browser=await chromium.launch({headless:true,channel:'chrome'})
+  try{
+    // 仅为测试提供内存中的 HTML 响应。没有本地服务、远程请求或个人浏览器配置。
+    const ctx=await browser.newContext({viewport:{width:1280,height:720},hasTouch:true,offline:true})
+    const fixture='https://huiyou.test/'
+    const errors=[]
+    await ctx.route('**/*',route=>{
+      if(route.request().url()!==fixture){
+        errors.push(route.request().url())
+        return route.abort()
+      }
+      return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+    })
+    const page=await ctx.newPage()
+    page.on('pageerror',e=>{errors.push(e);console.error(e)})
+    page.setDefaultTimeout(4500)
+    const shot=name=>page.screenshot({path:path.join(out,name+'.png')})
+    const size=async(width,height)=>{
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(90)
+    }
+    const tap=selector=>page.locator(selector).tap()
+    const checkFit=async()=>{
+      const over=await page.evaluate(()=>{
+        const buttons=Array.from(document.querySelectorAll('button:not([hidden])'))
+        return buttons.filter(el=>{
+          const r=el.getBoundingClientRect()
+          return r.width&&r.height&&(r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1||r.top<0)
+        }).map(b=>b.innerText)
+      })
+      assert.deepEqual(over,[])
+    }
+    await page.goto(fixture)
+    assert.equal(await page.title(),'洄游 · 七日')
+    // 实时等待第一笔养分，检验计时器和自动暂停。
+    const started=Date.now()
+    await page.locator('#decision').waitFor({state:'visible',timeout:23000})
+    assert(Date.now()-started>11000)
+    assert.deepEqual(await page.evaluate(()=>[game.t,game.food,game.history.length]),[12,4,0])
+    await checkFit()
+    await shot('开始')
+    await size(320,568)
+    await checkFit()
+    await shot('手机')
+    await tap('#map')
+    assert.equal(await page.locator('#network button').count(),24)
+    await tap('#files')
+    const code=await page.locator('#currentCode').inputValue()
+    assert(code.startsWith('HY1-'))
+    await page.locator('#importCode').fill('不是有效的存档')
+    await tap('#readCode')
+    assert.match(await page.locator('#codeStatus').innerText(),/已保留/)
+    await shot('存档')
+    await tap('#leaveFiles')
+    await tap('#back')
+    assert.equal(await page.evaluate(()=>game.t),12)
+    await tap('#options button:nth-child(2)')
+    await page.waitForFunction(()=>game.frame>363)
+    await page.keyboard.press('Space')
+    assert(await page.evaluate(()=>paused&&game.level.twin))
+    const when=await page.evaluate(()=>game.frame)
+    await page.reload()
+    assert.deepEqual(await page.evaluate(()=>[game.frame,paused,game.level.twin]),[when,true,1])
+    await page.keyboard.press('KeyB')
+    await tap('#files')
+    await page.locator('#importCode').fill(code)
+    await tap('#readCode')
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate(()=>game.frame),when)
+    await tap('#readCode')
+    assert.equal(await page.evaluate(()=>game.history.length),0)
+    assert.equal(await page.locator('#decision').isVisible(),true)
+    await page.keyboard.press('Digit1')
+    assert(await page.evaluate(()=>game.workers.length===3))
+    await tap('#reset')
+    await checkFit()
+    await tap('#cancel')
+    // 固定编号重放一次。只推进两次决策之间的自动部分，选择通过真实按键和点击完成。
+    await page.evaluate(()=>restart(9))
+    await size(1280,720)
+    for(let i=0;i<30;i++){
+      const next=await page.evaluate(()=>{
+        while(!game.prompt&&!game.result&&game.day<7)tick(game)
+        refresh()
+        const plan=['split','guard','hunt','eye','fang','rush','armor','hatch','thorn','raid','boost','vigor','fork']
+        const options=game.prompt.ids.filter(k=>traits[k][2]<=game.food)
+        return [game.day,game.history.length,game.prompt.ids.indexOf(plan.find(k=>options.includes(k))||options[0])]
+      })
+      assert.deepEqual(next.slice(0,2),[Math.floor(i/5)+1,i])
+      if(i===16||i===29){
+        await size(320,568);await checkFit();await shot('小屏'+i)
+        await size(640,320);await checkFit();await shot('横屏'+i)
+        await size(1280,720)
+      }
+      if(i===16){
+        await page.reload()
+        assert(await page.evaluate(()=>game.prompt&&game.history.length===16))
+        assert(await page.locator('#scouting').isVisible())
+      }
+      if(i%2)await tap('#options button:nth-child('+(next[2]+1)+')')
+      else await page.keyboard.press('Digit'+(next[2]+1))
+      assert.equal(await page.evaluate(()=>game.history.length),i+1)
+    }
+    await page.evaluate(()=>{
+      while(!game.result&&game.t<1856){
+        tick(game)
+        if(game.t>=1828&&game.enemies.length>=3&&game.fx.some(f=>f.type==='beam'&&f.t===game.t&&f.b.id==='boss'))break
+      }
+      refresh()
+    })
+    assert(await page.evaluate(()=>game.t>=1800&&game.day===7&&game.boss.hp>0))
+    await shot('审判')
+    await tap('#map')
+    await page.getByRole('button',{name:/追猎/}).tap()
+    assert.match(await page.locator('#detail').innerText(),/已摧毁/)
+    await shot('脑图')
+    await tap('#back')
+    await page.evaluate(()=>{while(!game.result&&game.t<=1890)tick(game);refresh()})
+    assert.equal(await page.evaluate(()=>game.result),'猎杀')
+    await page.reload()
+    await size(360,640)
+    await checkFit()
+    await shot('结算')
+    await page.getByRole('button',{name:'传给下一代'}).tap()
+    await checkFit()
+    await shot('传承')
+    await page.locator('#bequests button').filter({hasText:'分叉'}).tap()
+    assert(await page.evaluate(()=>game.level.fork===1&&!game.history.length&&game.t<2))
+    const inheritedSeed=await page.evaluate(()=>game.seed)
+    await tap('#reset');await tap('#again')
+    assert.deepEqual(await page.evaluate(()=>[game.seed,game.legacy]),[inheritedSeed,'fork'])
+    await tap('#reset');await tap('#new')
+    assert(await page.evaluate(()=>!game.legacy&&game.history.length===0))
+    // 从开局完整模拟，检查各类结果的画面和存档。7 号开局能在母巢失守后反杀。
+    for(const [seed,outcome] of [[1,'延续'],[2,'覆灭'],[3,'坚守'],[7,'猎杀 · 延续']]){
+      await page.evaluate(seed=>{
+        restart(seed)
+        const plan=['split','guard','hunt','eye','fang','rush','armor','hatch','thorn','raid','boost','vigor','fork']
+        while(!game.result&&game.frame<=56700){
+          if(game.prompt){
+            const options=game.prompt.ids.filter(k=>traits[k][2]<=game.food)
+            if(!select(game,plan.find(k=>options.includes(k))||options[0]))throw Error('无法继续选择')
+          }
+          tick(game)
+        }
+        refresh()
+      },seed)
+      await page.reload()
+      assert((await page.locator('#question').innerText()).startsWith(outcome))
+      assert.equal(await page.getByRole('button',{name:'传给下一代'}).isVisible(),outcome!=='覆灭')
+      await checkFit()
+    }
+    await page.getByRole('button',{name:'同一开局'}).tap()
+    assert.equal(await page.evaluate(()=>game.seed),7)
+    await size(1280,720)
+    await page.evaluate(()=>{
+      restart(9)
+      while(!game.prompt)tick(game)
+      select(game,'twin')
+      while(game.t<25){
+        tick(game)
+        if(game.t>=19&&game.fx.some(f=>f.type==='beam'&&f.a.id==='cube'&&f.t===game.t))break
+      }
+      refresh()
+    })
+    await shot('双塔')
+    assert.deepEqual(errors,[])
+    console.log('界面测试通过。实时开场、触屏、键盘、存档、30 次选择、七日结算、遗传与重开。')
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})
+
