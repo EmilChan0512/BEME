@@ -12,6 +12,8 @@ const out=makeOutput('clip')
 const ffmpeg=process.env.FFMPEG||'ffmpeg'
 const draft=process.env.CLIP_DRAFT==='1'
 const fps=30
+const portrait=process.env.FOLD_PHONE==='1'
+const size=portrait?'780:1688':'1280:800'
 const output=name=>path.join(out,name)
 const pipeOptions={windowsHide:true,stdio:['pipe','ignore','inherit']}
 console.log(out)
@@ -32,7 +34,7 @@ launch(async({p,pos})=>{
     }
   })
   const video=!draft&&spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
-    '-vf','scale=1280:800:flags=lanczos','-an','-vcodec','libx264','-threads','3','-pix_fmt','yuv420p','-crf','16',output('silent.mp4')],pipeOptions)
+    '-vf','scale='+size+':flags=lanczos','-an','-vcodec','libx264','-threads','3','-pix_fmt','yuv420p','-crf','16',output('silent.mp4')],pipeOptions)
   const finish=video&&new Promise((resolve,reject)=>{
     video.on('error',reject)
     video.on('exit',resolve)
@@ -112,10 +114,33 @@ launch(async({p,pos})=>{
     else hud()
     resetClock()
   },until)
-  try{
+  const lesson=async()=>{
+    await frames(26);await still('01-cover');await frames(13)
+    await press('manual')
+    await frames(34);await still('02-help');await frames(24)
+    await press('lesson','blade')
+    await frames(16);await still('03-wait');await frames(13)
+    await press('speed')
+    await press('start')
+    await frames(40);await still('04-leak')
+    await frames(65)
+    assert.equal(await p.evaluate(()=>game.phase),'lost')
+    await still('05-loss');await frames(28)
+    await press('repeatPractice')
+    await frames(16);await tap(-2.83,3.91);await frames(28)
+    await press('start')
+    await frames(42);await still('06-catch')
+    await frames(61);await still('07-pursuit')
+    await frames(65);await still('08-defend')
+    for(let i=0;i<5&&await p.evaluate(()=>game.phase==='fight');i++)await frames(16)
+    assert.equal(await p.evaluate(()=>game.phase),'gift')
+    await frames(23);await still('09-win');await frames(50)
+  }
+  const run=async()=>{
     // One seed from the first choice to the end. All changes to the layout use the UI.
     await frames(18);await still('01-title');await frames(24)
     await press('new');await press('mode','rush')
+    await press('origin','forge');await frames(24);await still('02-forge');await frames(12);await press('origin','arc')
     await p.fill('#seed','4')
     await frames(19);await still('02-setup');await frames(19)
     await press('play')
@@ -188,6 +213,10 @@ launch(async({p,pos})=>{
     assert.equal(await p.evaluate(()=>game.phase),'won')
     await press('wear','1')
     await frames(35);await still('16-crown');await frames(28)
+  }
+  try{
+    if(portrait)await lesson()
+    else await run()
     console.log('frames',frame,'seconds',frame/fps)
     if(draft)return
     video.stdin.end()
@@ -208,7 +237,7 @@ launch(async({p,pos})=>{
     },frame/fps)
     const mux=spawnSync(ffmpeg,['-loglevel','error','-i',output('silent.mp4'),'-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
       '-af','loudnorm=I=-17:TP=-2:LRA=9,afade=t=out:st='+(frame/fps-.39)+':d=0.39',
-      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output('折阵·第七日-实机.mp4')],
+      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output(portrait?'折阵·第七日-最后六秒.mp4':'折阵·第七日-实机.mp4')],
       {windowsHide:true,input:Buffer.from(result,'base64'),stdio:['pipe','ignore','inherit']})
     assert.equal(mux.status,0)
     console.log('实机剪辑导出完成')
@@ -218,5 +247,5 @@ launch(async({p,pos})=>{
     await still('error')
     throw e
   }
-},{viewport:{width:1280,height:800},deviceScaleFactor:1.25})
+},portrait?{viewport:{width:390,height:844},deviceScaleFactor:2}:{viewport:{width:1280,height:800},deviceScaleFactor:1.25})
 .catch(e=>{console.error(e);process.exitCode=1})
