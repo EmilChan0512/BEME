@@ -400,6 +400,31 @@ button.close .icon{width:20px;height:20px}
  #drawer .catalog button{gap:4px}
  #drawer .catalog small{font-size:11px}
 }
+.prize{display:flex;align-items:center;gap:12px;padding:9px 0;margin:12px 0;border-block:1px solid var(--grey);color:var(--blue)}
+.prize .icon{height:36px;width:36px}
+.prize small{display:block;color:var(--quiet);font-size:12px}
+.prize button:disabled{opacity:1;border-color:transparent}
+#veil.victory{background:none;justify-content:flex-start;padding-left:max(7vw,var(--x1))}
+.victory #sheet{width:min(490px,43vw);box-shadow:7px 7px 0 var(--blue)}
+.victory #sheet h2{font-size:33px;color:var(--blue);letter-spacing:.14em}
+.victory #sheet .kicker{color:var(--ink)}
+@media(max-width:980px) and (orientation:landscape){
+ #veil.victory{padding-left:max(4vw,var(--x1))}
+ .victory #sheet{width:47vw}
+ .victory #sheet .results strong{font-size:20px}
+ .victory #sheet .results{gap:8px}
+}
+@media(max-width:890px) and (orientation:portrait){
+ #veil.victory{align-items:flex-end;padding-inline:15px}
+ .victory #sheet{width:100%;max-height:min(71dvh,calc(100dvh - 132px));padding:17px 18px}
+ .victory #sheet .sheetHeader{margin-bottom:5px}
+ .victory #sheet .lead,.victory #sheet .sub{font-size:13px;margin:5px 0}
+ .victory #sheet h2{font-size:24px}
+ .victory #sheet .results{gap:8px;margin:9px 0}
+ .victory #sheet .results strong{font-size:21px}
+ .victory #sheet .actions{margin-top:8px}
+ .prize{margin:8px 0 4px;gap:8px}
+}
 </style>
 </head>
 <body>
@@ -649,7 +674,7 @@ function schedule(seed, mode, index) {
   const mirror = side()
   const regular = (at,k,x,extra=0) => {
     const count = {bud:5+Math.floor(day*.72),split:2+Math.floor(day/3),
-      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>5?2:1}
+      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>=7?2:day===6&&Math.floor(at)%3!==0?2:1}
     add(at,k,x,count[k]+(k==='bud'?extra:0))
     if(k==='ward') add(at,'bud',x,4+Math.floor(day*.65))
   }
@@ -694,6 +719,21 @@ function schedule(seed, mode, index) {
     if(day>=5 && i>0 && (i%5===3 || (night && i===beats-1))) {
       const third = x===0?-flank:0
       regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
+    }
+  }
+  // A visible pincer between the regular packs. Its early warning uses the same coordinates.
+  if(chapter>0&&day<=5){
+    const r=seeded(seed^Math.imul(1977,chapter+39))
+    const times=day===1?1:(short||night)?2:1
+    for(let i=0;i<times;i++){
+      const at=Math.round(seconds*(i+1)/(times+1))+1
+      const x=r()>.5?3.82:-3.82
+      const insert=(delay,k,n,side,y)=>wave.push({at:at+delay,k,n,x:side,y,flank:true})
+      const k=day===1?'bud':day===2?'dart':day===3?'wing':day===4?'ram':i===1?'ward':'split'
+      const crown=day===5||day>=3&&i>0
+      insert(0,crown?'crown':'drum',1,-x,9.72)
+      insert(.88,k,(short?[0,8,7,7,2,4]:[0,6,3,4,1,2])[day],x,short?7.75:8.65)
+      if(day>=4)insert(1.38,'bud',6,x,10.5)
     }
   }
   // Separate stream for side events. The player's actions never reroll the next wave.
@@ -773,9 +813,30 @@ function layout(s) {
     scouted:s.intel.includes(day),day
   }
 }
+function occupies(p,x,y,k,l){
+  const [w,h]=sizeOf(k,l)
+  return Math.abs(p.x-x)<w+.36&&Math.abs(p.y-y)<h+.36
+}
+function canStation(s,x,y){
+  return Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=5.45&&y>=.12&&y<=9.65&&Math.hypot(x,y)>=1.68&&
+    !s.towers.some(t=>occupies({x,y},t.x,t.y,t.k,t.l))
+}
+function station(s,x,y){
+  if(s.phase!=='plan')return false
+  if(x===null&&y===null){
+    if(!s.rally)return false
+    s.rally=null
+  }else{
+    if(!canStation(s,x,y))return false
+    s.rally={x,y}
+  }
+  prepare(s)
+  return true
+}
 function room(s,x,y,k,skip=-1,l=1){
   if(!Object.hasOwn(types,k)||!Number.isFinite(x)||!Number.isFinite(y))return false
   const [w,h]=sizeOf(k,l)
+  if(s.rally&&occupies(s.rally,x,y,k,l))return false
   if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
   return s.towers.every((t,i)=>{
     const [a,b]=sizeOf(t.k,t.l)
@@ -789,7 +850,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
-    report:null
+    report:null,rally:null
   }
   prepare(s)
   return s
@@ -923,7 +984,7 @@ function serialize(s){
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
   return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
-    overrun,repaired,towers,record,report,checkpoint:phase==='lost'?s.checkpoint:undefined})
+    overrun,repaired,towers,record,report,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
 const count=n=>whole(n,0,1e9)
@@ -968,6 +1029,8 @@ function deserialize(raw){
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }
     if(s.phase==='lost'&&typeof s.checkpoint!=='string')return null
+    if(s.rally!=null&&!canStation(s,s.rally.x,s.rally.y))return null
+    s.rally=s.rally?{x:s.rally.x,y:s.rally.y}:null
     s.maxHp=maxHP
     s.towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
     prepare(s)
@@ -1060,7 +1123,7 @@ function spawnPack(s,p,rows){
   const cols=small?4:k==='split'||k==='ram'?2:1
   const w=small?1.03:1.34
   const depth=small?1.12:1.64
-  const y=10.42+(rows[key]||0)
+  const y=(p.y||10.42)+(rows[key]||0)
   for(let j=0;j<n;j++){
     const count=Math.min(cols,n-Math.floor(j/cols)*cols)
     const dx=w*(j%cols-(count-1)/2) + sin((j+x)*17)*.09
@@ -1070,10 +1133,11 @@ function spawnPack(s,p,rows){
   rows[key]=(rows[key]||0)+Math.ceil(n/cols)*depth
 }
 function prepare(s){
+  const start=s.rally||home
   Object.assign(s,{t:0,id:0,wait:0,pain:0,breaches:0,shield:has(s,'shell')?2:0,pulse:has(s,'tide'),
     impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
-    hero:{...home,tx:home.x,ty:home.y,manual:false,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
+    hero:{...start,tx:start.x,ty:start.y,manual:!!s.rally,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
     waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}
@@ -2458,7 +2522,8 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
   box(joint(body,0,-.188,.021),.13,.08,.224,'dark',1,.46)
   diamond(joint(body,0,-.248,.043),.126,.143,accent)
   for(const j of [-1,1]){
-    const arm=joint(body,j*.237,0,.103,0,-j*move*.58*sin(step)-up*.84,-j*(.32+.056*breath+up*.84))
+    const greeting=h.cheer&&j<0?1.42+.29*sin(time*3.3):0
+    const arm=joint(body,j*.237,0,.103,0,-j*move*.58*sin(step)-up*.84-greeting*.35,-j*(.32+.056*breath+up*.84+greeting))
     disc(joint(arm,0,0,-.118),.219,.231,.292,'white',6,.69,.66)
     disc(joint(arm,0,0,-.23),.23,.244,.068,'onyx',6,1,.62)
     oval(joint(arm,0,-.006,-.308),.167,.213,.197,'metal',7)
@@ -2476,7 +2541,7 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
       tip=joint(tip,0,.24,0)
     }
   }
-  const head=joint(body,0,0,.645,detail?.08*sin(time*.89):.06*sin(time*1.3),-.165-.075*breath,.03*sin(time*1.6))
+  const head=joint(body,0,0,.645,detail?.08*sin(time*.89):.06*sin(time*1.3),-.165-.075*breath,.03*sin(time*1.6)+(h.cheer?.095:0))
   pilotHead(head,s.origin,accent,time,detail)
   const halo=joint(body,0,.395-.23*up,.7+.047*breath+.64*up,0,1.16-.99*up)
   arcModel(halo,.718,.079,'metal',detail?26:14,3,time*.37)
@@ -2622,7 +2687,7 @@ function signals(s,calm){
     const lane=Math.sign(p.x)
     if(marked.has(lane))continue
     marked.add(lane)
-    const [x,y]=project(p.x,10.55)
+    const [x,y]=project(p.x,(p.y||10.42)+.13)
     const pulse=calm?0:.12*sin(6.3*remaining)
     const size=clamp(S*.33,10,22)
     ctx.save()
@@ -2633,7 +2698,7 @@ function signals(s,calm){
     ctx.globalAlpha=.87
     ctx.strokeStyle='#f8f8fd'
     ctx.lineWidth=.08
-    ctx.fillStyle=foe[p.k].boss||p.risk?'#682ba5':'#353746'
+    ctx.fillStyle=foe[p.k].boss||p.risk||p.flank?'#682ba5':'#353746'
     for(const step of [-.68,0]){
       ctx.beginPath()
       ctx.moveTo(step+pulse,-.58)
@@ -2678,6 +2743,51 @@ function markHusk(s,a,opt){
   ctx.lineWidth=1.55;ctx.strokeStyle='#fff'
   ctx.beginPath();ctx.arc(x,y,clamp(S*.95,21,59),-TAU/4,-TAU/4+t*TAU);ctx.stroke()
   ctx.restore()
+}
+function buildMask(s,opt){
+  const t=opt.moving!=null?s.towers[opt.moving]:null
+  const [w,h]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
+  const span=opt.stationing?5.45:6.25-w
+  ctx.save()
+  ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
+  ctx.beginPath()
+  ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
+  ctx.clip()
+  const exclude=(x,y,r,v)=>{
+    ctx.beginPath();ctx.rect(-14,-14,28,28)
+    if(v)ctx.rect(x-r,y-v,r*2,v*2)
+    else {ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU)}
+    ctx.clip('evenodd')
+  }
+  exclude(0,0,opt.stationing?1.68:2)
+  if(!opt.stationing){
+    exclude(0,0,w+.85,1.55)
+    if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+  }
+  for(const u of s.towers){
+    if(t===u)continue
+    const [x,y]=sizeOf(u.k,u.l)
+    exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+  }
+  ctx.fillStyle='#f6f8ff62'
+  ctx.fillRect(-10,-1,20,12)
+  ctx.restore()
+}
+function footprint(x,y,t,ok){
+  const [w,h]=sizeOf(t.k,t.l)
+  const poly=[[-w,-h],[-w,h],[w,h],[w,-h]]
+  ctx.beginPath()
+  for(const [u,v] of poly)ctx.lineTo(...project(x+u,y+v))
+  ctx.closePath()
+  ctx.lineWidth=1.45
+  ctx.strokeStyle=ok?'#102db4':'#793395'
+  ctx.fillStyle=ok?'#8ea1ef6b':'#9d51cf59'
+  ctx.fill();ctx.stroke()
+  if(ok&&types[t.k].range){
+    ctx.setLineDash([5,6])
+    groundRing(x,y,rangeOf(t),'#f9faffce')
+    ctx.setLineDash([])
+  }
 }
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
@@ -2728,6 +2838,12 @@ function worldMarks(s,opt) {
   }
   if(s.phase==='plan'){
     const {selected,cursor,moving,hoverType}=opt
+    if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
+    if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
+    if(opt.stationing&&cursor){
+      groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?'#102db4':'#763797')
+      return
+    }
     if(selected){
       const t=selected.i!=null?s.towers[selected.i]:selected,k=t.k||hoverType
       if(k&&types[k].range){
@@ -2738,7 +2854,8 @@ function worldMarks(s,opt) {
     if(cursor&&(!selected||moving!=null)){
       const [x,y]=cursor,t=moving!=null?s.towers[moving]:null
       const ok=t?room(s,x,y,t.k,moving,t.l):room(s,x,y,'rail')||room(s,x,y,'wall')
-      if(ok||t){
+      if(t||opt.placing)footprint(x,y,t||{k:'rail',l:1},ok)
+      if(ok||t||opt.placing){
         const [u,v]=project(x,y)
         ctx.fillStyle=ok?'#fff':'#3e3451'
         ctx.fillRect(u-7,v-1,14,2);if(ok)ctx.fillRect(u-1,v-7,2,14)
@@ -2747,9 +2864,28 @@ function worldMarks(s,opt) {
     }
   }
 }
+function ceremony(s,time,opt){
+  const sheet=$('sheet').getBoundingClientRect()
+  const vertical=sheet.width>W*.76
+  const area=vertical?W:W-sheet.right
+  const bottom=vertical?sheet.top:H
+  A=cos(.47);B=sin(.47);C=.38;V=Math.sqrt(1-C*C)
+  S=Math.max(1,Math.min(area/5.7,(bottom-18)/5.3))
+  cx=vertical?W*.5:sheet.right+area*.475
+  cy=bottom*.5+1.55*S
+  const actor={...s,hero:{...s.hero,x:0,y:0,move:0,wave:0,walk:0,cheer:true}}
+  for(let i=0;i<7;i++){
+    const a=TAU*i/7+time*.41
+    const m=at(1.92*cos(a),1.92*sin(a),.3+.14*sin(i+time*1.54),time*1.25+i)
+    diamond(m,i===0?.42:.26,i===0?.58:.34,i===0?'blue':i===3?'lime':'white')
+  }
+  pilot(actor,time,true,1.74,opt.decor)
+  flush()
+}
 function drawWorld(s,time,opt={}){
   ctx.clearRect(0,0,W,H)
   if(opt.screen==='title')return drawCover(s,time,opt)
+  if(opt.screen==='victory')return ceremony(s,time,opt)
   camera()
   heart(s,time)
   for(const t of s.towers)towerModel(t,s,time)
@@ -3031,7 +3167,7 @@ let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
   screen:'title', tape:null, view:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
-  paused:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
+  paused:false, stationing:false, zone:false, placing:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
 const rates=[1,2,4,8]
@@ -3128,6 +3264,7 @@ function modal(key,title,body,opts={}){
   ui.modal=key;ui.parent=opts.parent||''
   $('screen').inert=true
   $('veil').hidden=false
+  $('veil').classList.toggle('victory',!!opts.victory)
   const sheet=$('sheet')
   sheet.className=opts.wide?'wide':''
   sheet.innerHTML=(opts.kicker?'<p class="kicker">'+opts.kicker+'</p>':'')+
@@ -3139,6 +3276,7 @@ function clearSheet(){
   ui.modal='';ui.parent=''
   $('screen').inert=false
   $('veil').hidden=true
+  $('veil').classList.remove('victory')
   $('sheet').innerHTML=''
   if(ui.previousFocus?.isConnected)ui.previousFocus.focus({preventScroll:true})
   ui.previousFocus=null
@@ -3197,9 +3335,9 @@ function showSettings(){
 function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
-    item('布防','点空地建塔，点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
+    item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
-    item('角色与回程','点地面或按方向键移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
+    item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
@@ -3364,7 +3502,7 @@ function hud(){
   $('menu').innerHTML=icon('menu')
   $('speed').textContent=ui.aim?'慢速':rates[ui.rate]+'×'
   $('start').innerHTML=icon(plan||ui.paused?'go':'pause')+(plan?'开战':ui.paused?'继续':'暂停')
-  $('start').disabled=!plan&&!fight||ui.moving!=null
+  $('start').disabled=!plan&&!fight||ui.moving!=null||ui.stationing
   $('coreButton').innerHTML=icon('part')+'<span>工房</span>'
   $('coreButton').setAttribute('aria-label','工房')
   $('bookButton').innerHTML=icon('eye')+'<span>敌情</span>'
@@ -3372,17 +3510,19 @@ function hud(){
   $('undo').innerHTML=icon('undo')
   $('undo').hidden=!plan||!ui.undo.length
   $('recall').innerHTML=icon('pilot')+'<span>归位</span>'
-  $('recall').hidden=!fight||!s.hero.manual
+  $('recall').hidden=!(fight&&s.hero.manual||plan&&s.rally)
   $('recall').setAttribute('aria-label','归位')
   $('fit').innerHTML=icon('fit')
   $('paused').hidden=!fight||!ui.paused
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.stationing)tip=phone?'点空地驻守\n点角色取消':'点空地驻守，每波自动就位　 /　点角色取消'
+  else if(ui.placing)tip=phone?'浅色区域内\n松手选位置':'拖到浅色区域，松手选择位置'
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装'
+    if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
     else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
@@ -3396,7 +3536,7 @@ function hud(){
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  if(plan&&s.report?.rows&&tip&&ui.moving==null){
+  if(plan&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
     $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
   }else $('tip').textContent=tip
   if(plan){
@@ -3423,7 +3563,7 @@ function progress(){
   const brief=W<740
   let next=''
   if(settings().warnings&&p&&(s.scouted||time<=3)){
-    next='　'+sideName(p.x)+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
+    next='　'+sideName(p.x)+(p.flank?'突袭':'')+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
@@ -3432,9 +3572,10 @@ function forecast(){
   const visible=s.packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
   const seen=[...new Set(visible.map(p=>p.k).concat(s.enemies.map(e=>e.k),s.husks.length?['husk']:[]))]
   const detail=(s.scouted?visible:s.packs.filter(p=>p.at===0)).filter(p=>plan||p.at>=s.t)
-  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':'')+'</div>').join('')
+  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=sub(trialClue(s))
+  if(s.packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
   if(s.packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
@@ -3458,6 +3599,7 @@ function coreShop(){
     html+=item('修复浮核',s.repaired?'本波已修复。':'恢复 3 点耐久，每波一次。',btn('repair','修复 '+price(3),'line','',s.repaired||s.hp>=s.maxHp||s.money<3))
     html+=item('扩建阵地',l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。',l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
     html+=sub('回收返还全部投入。最多放置两口回收井。')
+    html+=item('角色驻守',s.rally?'已驻守，每波自动到位。战斗中归位仅对当波生效。':'指定位置后，角色会在每一波开始时自动接锯。',btn('setPost',s.rally?'更换位置':'指定位置','line'))
     if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
   }else html+=sub('战斗结束后可修复浮核和扩建。')
   html+=heading('本局成长')+
@@ -3480,15 +3622,19 @@ function resultView(){
   const m=s.report
   const defeat=(m?.lane?laneName[m.lane]+'失守。':'')+
     (r.final?foe[s.trial.boss].tip:'可以把后排火力向漏敌方向挪一点，给接锯手留出回程。')
-  const lead=win?s.trial.story+' 这是浮核记住的第一个明天。':defeat
+  const lead=win?s.trial.story+' 天亮了，浮核还在。':defeat
+  const reward=s.danger?2:1,wearing=settings().decor===reward
+  const prize=win?'<div class="prize">'+icon('badge')+'<div class="stretch"><strong>'+
+    (reward===2?'双环':'白冠')+'</strong><small>'+(reward===2?'险境通关':'七日通关')+' · 角色装饰</small></div>'+
+    btn('wear',wearing?'已佩戴':'佩戴','line small',reward,wearing)+'</div>':''
   const html='<p class="lead">'+lead+'</p>'+
     '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
-    '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(s.record.seconds)+'</strong></span></div>'+
+    '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(Math.round(s.record.seconds))+'</strong></span></div>'+
     sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
-    reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
+    prize+reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
     '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
     btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
-  modal('result',headline,html,{lock:true,kicker:cnDay(r.day)+' · '+r.name+'　 /　'+formations[s.origin].title})
+  modal('result',headline,html,{lock:true,victory:win,kicker:(win?'已击退 '+foe[s.trial.boss].name:cnDay(r.day)+' · '+r.name)+'　 /　'+formations[s.origin].title})
 }
 function settle(){
   if(!slot.reported&&saveResult(slot.book,game))slot.reported=true
@@ -3519,9 +3665,11 @@ function change(fn){
 }
 
 function clearDrawer(){
+  ui.zone=false
   ui.cursor=null
   ui.selected=null
   ui.moving=null
+  ui.stationing=false
   ui.hoverType=null
   $('drawer').hidden=true
   $('drawer').innerHTML=''
@@ -3536,6 +3684,7 @@ function locate(){
   el.style.top=clamp(vert?(y>H*.5?Math.max(9,Math.min(54,y-h-25)):H-h-15):y-h*.46,9,H-h-15)+'px'
 }
 function showDrawer(selection){
+  toast('')
   clearDrawer()
   ui.selected=selection
   const t=game.towers[selection.i]
@@ -3578,7 +3727,7 @@ function showDrawer(selection){
   hud()
 }
 function start(){
-  if(ui.modal||ui.aim||ui.moving!=null||ui.screen!=='field')return
+  if(ui.modal||ui.aim||ui.stationing||ui.moving!=null||ui.screen!=='field')return
   clearDrawer()
   if(game.phase==='plan'){
     if(!game.towers.length){
@@ -3637,7 +3786,18 @@ Object.assign(actions,{
   start,
   speed(){ui.rate=(ui.rate+1)%rates.length;hud()},
   fit(){fit()},
-  recall(){if(guide(game,null,null))hud()},
+  setPost(){
+    if(game.phase!=='plan')return
+    const active=ui.stationing
+    clearSheet();clearDrawer()
+    ui.stationing=!active
+    hud()
+  },
+  recall(){
+    if(game.phase==='plan'){
+      if(change(()=>station(game,null,null)))toast('已取消驻守',1100)
+    }else if(guide(game,null,null))hud()
+  },
   retry(){
     const next=retry(game)
     if(!next)return toast('这次回溯不可用。')
@@ -3645,6 +3805,13 @@ Object.assign(actions,{
     enterField(next)
     checkpoint()
     toast('回到开战前　·　剩余 '+game.retries+' 次')
+  },
+  wear(arg){
+    if(game.phase!=='won'||+arg!==(game.danger?2:1))return
+    settings().decor=+arg
+    writeSlot()
+    playSound('gift')
+    resultView()
   },
   replay(){askEnd(true)},
   finish(){askEnd(false)},
@@ -3854,7 +4021,21 @@ function targetAt(x,y,activeOnly=false){
   })
   return best
 }
-function tapGround(x,y){
+let zoneTimer=0
+function showSites(ms=2450){
+  if(ui.screen!=='field'||game.phase!=='plan')return
+  clearTimeout(zoneTimer)
+  ui.zone=true
+  zoneTimer=setTimeout(()=>{ui.zone=false},ms)
+}
+function pilotAt(x,y){
+  const h=game.hero
+  return [.21,.77,1.27].some(z=>{
+    const [u,v]=project(h.x,h.y,z)
+    return Math.hypot(x-u,y-v)<Math.max(14,S*.48)
+  })
+}
+function tapGround(x,y,floorOnly=false){
   if(ui.modal||ui.screen!=='field')return
   const [a,b]=unproject(x,y)
   if(game.phase==='fight'){
@@ -3871,7 +4052,14 @@ function tapGround(x,y){
     return
   }
   if(game.phase!=='plan')return
-  const i=targetAt(x,y)
+  if(ui.stationing){
+    if(pilotAt(x,y)){actions.dismiss();return}
+    if(change(()=>station(game,a,b)))toast('驻守生效　·　每波自动就位',1550)
+    else toast('选一块能站立的空地',900)
+    return
+  }
+  if(ui.moving==null&&!ui.selected&&!floorOnly&&pilotAt(x,y))return actions.setPost()
+  const i=floorOnly?null:targetAt(x,y)
   if(ui.moving!=null){
     if(i===ui.moving){actions.dismiss();return}
     if(!change(()=>move(game,ui.moving,a,b)))toast('留些间距，换块空地',950)
@@ -3879,8 +4067,10 @@ function tapGround(x,y){
   else if(ui.selected)actions.dismiss()
   else if(Math.hypot(a,b)<1.44)coreShop()
   else if(room(game,a,b,'rail')||room(game,a,b,'wall'))showDrawer({x:a,y:b})
-  else if(b>7.95||b<.2||Math.abs(a)>5.6)toast('在浮核与来敌之间布防',1200)
-  else toast('这里放不下，换块空地',1000)
+  else {
+    showSites()
+    toast('点浅色区域建塔，长按可挑选位置',1680)
+  }
 }
 function fit(){
   Object.assign(view,{x:0,y:0,zoom:1})
@@ -3905,7 +4095,7 @@ function cancelAim(){
 function clearGestures(){
   fingers.clear()
   cancelAim()
-  pinch=0;drag=null;ui.cursor=null
+  pinch=0;drag=null;ui.cursor=null;ui.placing=false
 }
 function aimAt(i,x,y){
   const t=game.towers[i]
@@ -3924,7 +4114,17 @@ canvas.addEventListener('pointerdown',e=>{
     const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
     drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
-  }else{cancelAim();drag=null;pinch=0}
+    if(ui.screen==='field'&&game.phase==='plan'&&!ui.selected&&!ui.stationing){
+      const current=drag
+      setTimeout(()=>{
+        if(drag!==current||drag.moved||ui.modal||game.phase!=='plan'||ui.screen!=='field')return
+        ui.placing=true
+        ui.cursor=unproject(current.x,current.y)
+        showSites()
+        hud()
+      },335)
+    }
+  }else{cancelAim();drag=null;pinch=0;ui.placing=false}
 })
 canvas.addEventListener('pointermove',e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
@@ -3932,8 +4132,8 @@ canvas.addEventListener('pointermove',e=>{
   if(!fingers.size){
     if(ui.screen==='review'){canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
-    ui.cursor=i==null||ui.moving!=null?unproject(x,y):null
-    canvas.style.cursor=i!=null||huskAt(game,x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
+    ui.cursor=i==null||ui.moving!=null||ui.stationing?unproject(x,y):null
+    canvas.style.cursor=i!=null||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
     return
   }
   if(!fingers.has(e.pointerId))return
@@ -3944,6 +4144,7 @@ canvas.addEventListener('pointermove',e=>{
     if(pinch&&len)zoom((a+u)/2,(b+v)/2,len/pinch)
     pinch=len
   }else if(drag){
+    if(ui.placing){ui.cursor=unproject(x,y);return}
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
@@ -3966,6 +4167,10 @@ function finishPointer(e){
       if(!commandRelease(game,ui.tape,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
     }
     cancelAim()
+  }else if(ui.placing){
+    ui.placing=false
+    if(e.type==='pointerup'&&drag)tapGround(e.clientX,e.clientY,true)
+    hud()
   }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
   drag=null;ui.cursor=null;pinch=0
 }
@@ -3980,6 +4185,7 @@ canvas.onwheel=e=>{
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(ui.placing)return
   if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
@@ -4071,9 +4277,11 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return
   switch(e.code){
     case 'Space':e.preventDefault();start();break
-    case 'Escape':ui.moving!=null||ui.selected?actions.dismiss():actions.menu();break
+    case 'Escape':ui.moving!=null||ui.stationing||ui.selected?actions.dismiss():actions.menu();break
     case 'KeyF':fit();break
     case 'KeyZ':actions.undo();break
+    case 'KeyG':showSites(4500);break
+    case 'KeyC':actions.setPost();break
     case 'KeyX':actions.speed();break
     case 'KeyR':actions.recall();break
     case 'KeyI':actions.forecast();break
@@ -4127,6 +4335,7 @@ function frame(ms){
   }
   const live=ui.screen==='field',s=live?game:cover
   const prefs=settings()
+  const victory=live&&s.phase==='won'&&ui.modal==='result'
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
     const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
@@ -4146,13 +4355,13 @@ function frame(ms){
       progress()
       lastMeters=ms
     }
-  }else if(!frozen()&&!prefs.calm)animTime+=sec
+  }else if((victory||!frozen())&&!prefs.calm)animTime+=sec
   soundtrack(s)
   if(s.sounds.length)s.sounds.length=0
-  const rate=active?(prefs.low?30:72):frozen()?12:30
+  const rate=active?(prefs.low?30:72):frozen()&&!victory?12:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:victory?'victory':live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
   }
   requestAnimationFrame(frame)
 }

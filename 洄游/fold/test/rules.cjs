@@ -44,3 +44,13 @@ assert.equal(new Set(Array.from({length:120},(_,i)=>trialInfo(i+1).boss)).size,3
 assert.equal(seeded(77)(),seeded(77)())
 assert.equal(Object.keys(formations).length,3)
 console.log('战役生成检查通过')
+for(const mode of ['rush','journey']){
+  for(let i=0;i<(mode==='rush'?7:28);i++){
+    const r=runInfo(mode,i)
+    const events=schedule(317,mode,i).filter(p=>p.flank)
+    if(r.day>=2&&r.day<=5)assert(events.length>=2)
+    if(i===0||r.day>5)assert.equal(events.length,0)
+    for(const a of events)assert(a.y>7.25&&a.y<=11&&a.at>3&&a.at<r.seconds-1)
+  }
+}
+console.log('第一波安全区、侧袭方向与时机通过')

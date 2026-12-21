@@ -172,7 +172,7 @@ function schedule(seed, mode, index) {
   const mirror = side()
   const regular = (at,k,x,extra=0) => {
     const count = {bud:5+Math.floor(day*.72),split:2+Math.floor(day/3),
-      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>5?2:1}
+      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>=7?2:day===6&&Math.floor(at)%3!==0?2:1}
     add(at,k,x,count[k]+(k==='bud'?extra:0))
     if(k==='ward') add(at,'bud',x,4+Math.floor(day*.65))
   }
@@ -217,6 +217,21 @@ function schedule(seed, mode, index) {
     if(day>=5 && i>0 && (i%5===3 || (night && i===beats-1))) {
       const third = x===0?-flank:0
       regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
+    }
+  }
+  // A visible pincer between the regular packs. Its early warning uses the same coordinates.
+  if(chapter>0&&day<=5){
+    const r=seeded(seed^Math.imul(1977,chapter+39))
+    const times=day===1?1:(short||night)?2:1
+    for(let i=0;i<times;i++){
+      const at=Math.round(seconds*(i+1)/(times+1))+1
+      const x=r()>.5?3.82:-3.82
+      const insert=(delay,k,n,side,y)=>wave.push({at:at+delay,k,n,x:side,y,flank:true})
+      const k=day===1?'bud':day===2?'dart':day===3?'wing':day===4?'ram':i===1?'ward':'split'
+      const crown=day===5||day>=3&&i>0
+      insert(0,crown?'crown':'drum',1,-x,9.72)
+      insert(.88,k,(short?[0,8,7,7,2,4]:[0,6,3,4,1,2])[day],x,short?7.75:8.65)
+      if(day>=4)insert(1.38,'bud',6,x,10.5)
     }
   }
   // Separate stream for side events. The player's actions never reroll the next wave.

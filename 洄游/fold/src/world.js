@@ -132,7 +132,7 @@ function signals(s,calm){
     const lane=Math.sign(p.x)
     if(marked.has(lane))continue
     marked.add(lane)
-    const [x,y]=project(p.x,10.55)
+    const [x,y]=project(p.x,(p.y||10.42)+.13)
     const pulse=calm?0:.12*sin(6.3*remaining)
     const size=clamp(S*.33,10,22)
     ctx.save()
@@ -143,7 +143,7 @@ function signals(s,calm){
     ctx.globalAlpha=.87
     ctx.strokeStyle='#f8f8fd'
     ctx.lineWidth=.08
-    ctx.fillStyle=foe[p.k].boss||p.risk?'#682ba5':'#353746'
+    ctx.fillStyle=foe[p.k].boss||p.risk||p.flank?'#682ba5':'#353746'
     for(const step of [-.68,0]){
       ctx.beginPath()
       ctx.moveTo(step+pulse,-.58)
@@ -188,6 +188,51 @@ function markHusk(s,a,opt){
   ctx.lineWidth=1.55;ctx.strokeStyle='#fff'
   ctx.beginPath();ctx.arc(x,y,clamp(S*.95,21,59),-TAU/4,-TAU/4+t*TAU);ctx.stroke()
   ctx.restore()
+}
+function buildMask(s,opt){
+  const t=opt.moving!=null?s.towers[opt.moving]:null
+  const [w,h]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
+  const span=opt.stationing?5.45:6.25-w
+  ctx.save()
+  ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
+  ctx.beginPath()
+  ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
+  ctx.clip()
+  const exclude=(x,y,r,v)=>{
+    ctx.beginPath();ctx.rect(-14,-14,28,28)
+    if(v)ctx.rect(x-r,y-v,r*2,v*2)
+    else {ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU)}
+    ctx.clip('evenodd')
+  }
+  exclude(0,0,opt.stationing?1.68:2)
+  if(!opt.stationing){
+    exclude(0,0,w+.85,1.55)
+    if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+  }
+  for(const u of s.towers){
+    if(t===u)continue
+    const [x,y]=sizeOf(u.k,u.l)
+    exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+  }
+  ctx.fillStyle='#f6f8ff62'
+  ctx.fillRect(-10,-1,20,12)
+  ctx.restore()
+}
+function footprint(x,y,t,ok){
+  const [w,h]=sizeOf(t.k,t.l)
+  const poly=[[-w,-h],[-w,h],[w,h],[w,-h]]
+  ctx.beginPath()
+  for(const [u,v] of poly)ctx.lineTo(...project(x+u,y+v))
+  ctx.closePath()
+  ctx.lineWidth=1.45
+  ctx.strokeStyle=ok?'#102db4':'#793395'
+  ctx.fillStyle=ok?'#8ea1ef6b':'#9d51cf59'
+  ctx.fill();ctx.stroke()
+  if(ok&&types[t.k].range){
+    ctx.setLineDash([5,6])
+    groundRing(x,y,rangeOf(t),'#f9faffce')
+    ctx.setLineDash([])
+  }
 }
 function worldMarks(s,opt) {
   if(s.phase==='fight'){
@@ -238,6 +283,12 @@ function worldMarks(s,opt) {
   }
   if(s.phase==='plan'){
     const {selected,cursor,moving,hoverType}=opt
+    if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
+    if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
+    if(opt.stationing&&cursor){
+      groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?'#102db4':'#763797')
+      return
+    }
     if(selected){
       const t=selected.i!=null?s.towers[selected.i]:selected,k=t.k||hoverType
       if(k&&types[k].range){
@@ -248,7 +299,8 @@ function worldMarks(s,opt) {
     if(cursor&&(!selected||moving!=null)){
       const [x,y]=cursor,t=moving!=null?s.towers[moving]:null
       const ok=t?room(s,x,y,t.k,moving,t.l):room(s,x,y,'rail')||room(s,x,y,'wall')
-      if(ok||t){
+      if(t||opt.placing)footprint(x,y,t||{k:'rail',l:1},ok)
+      if(ok||t||opt.placing){
         const [u,v]=project(x,y)
         ctx.fillStyle=ok?'#fff':'#3e3451'
         ctx.fillRect(u-7,v-1,14,2);if(ok)ctx.fillRect(u-1,v-7,2,14)
@@ -257,9 +309,28 @@ function worldMarks(s,opt) {
     }
   }
 }
+function ceremony(s,time,opt){
+  const sheet=$('sheet').getBoundingClientRect()
+  const vertical=sheet.width>W*.76
+  const area=vertical?W:W-sheet.right
+  const bottom=vertical?sheet.top:H
+  A=cos(.47);B=sin(.47);C=.38;V=Math.sqrt(1-C*C)
+  S=Math.max(1,Math.min(area/5.7,(bottom-18)/5.3))
+  cx=vertical?W*.5:sheet.right+area*.475
+  cy=bottom*.5+1.55*S
+  const actor={...s,hero:{...s.hero,x:0,y:0,move:0,wave:0,walk:0,cheer:true}}
+  for(let i=0;i<7;i++){
+    const a=TAU*i/7+time*.41
+    const m=at(1.92*cos(a),1.92*sin(a),.3+.14*sin(i+time*1.54),time*1.25+i)
+    diamond(m,i===0?.42:.26,i===0?.58:.34,i===0?'blue':i===3?'lime':'white')
+  }
+  pilot(actor,time,true,1.74,opt.decor)
+  flush()
+}
 function drawWorld(s,time,opt={}){
   ctx.clearRect(0,0,W,H)
   if(opt.screen==='title')return drawCover(s,time,opt)
+  if(opt.screen==='victory')return ceremony(s,time,opt)
   camera()
   heart(s,time)
   for(const t of s.towers)towerModel(t,s,time)

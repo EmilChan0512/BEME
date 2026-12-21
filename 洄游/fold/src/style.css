@@ -392,3 +392,28 @@ button.close .icon{width:20px;height:20px}
  #drawer .catalog button{gap:4px}
  #drawer .catalog small{font-size:11px}
 }
+.prize{display:flex;align-items:center;gap:12px;padding:9px 0;margin:12px 0;border-block:1px solid var(--grey);color:var(--blue)}
+.prize .icon{height:36px;width:36px}
+.prize small{display:block;color:var(--quiet);font-size:12px}
+.prize button:disabled{opacity:1;border-color:transparent}
+#veil.victory{background:none;justify-content:flex-start;padding-left:max(7vw,var(--x1))}
+.victory #sheet{width:min(490px,43vw);box-shadow:7px 7px 0 var(--blue)}
+.victory #sheet h2{font-size:33px;color:var(--blue);letter-spacing:.14em}
+.victory #sheet .kicker{color:var(--ink)}
+@media(max-width:980px) and (orientation:landscape){
+ #veil.victory{padding-left:max(4vw,var(--x1))}
+ .victory #sheet{width:47vw}
+ .victory #sheet .results strong{font-size:20px}
+ .victory #sheet .results{gap:8px}
+}
+@media(max-width:890px) and (orientation:portrait){
+ #veil.victory{align-items:flex-end;padding-inline:15px}
+ .victory #sheet{width:100%;max-height:min(71dvh,calc(100dvh - 132px));padding:17px 18px}
+ .victory #sheet .sheetHeader{margin-bottom:5px}
+ .victory #sheet .lead,.victory #sheet .sub{font-size:13px;margin:5px 0}
+ .victory #sheet h2{font-size:24px}
+ .victory #sheet .results{gap:8px;margin:9px 0}
+ .victory #sheet .results strong{font-size:21px}
+ .victory #sheet .actions{margin-top:8px}
+ .prize{margin:8px 0 4px;gap:8px}
+}

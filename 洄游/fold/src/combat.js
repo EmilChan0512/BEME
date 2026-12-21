@@ -82,7 +82,7 @@ function spawnPack(s,p,rows){
   const cols=small?4:k==='split'||k==='ram'?2:1
   const w=small?1.03:1.34
   const depth=small?1.12:1.64
-  const y=10.42+(rows[key]||0)
+  const y=(p.y||10.42)+(rows[key]||0)
   for(let j=0;j<n;j++){
     const count=Math.min(cols,n-Math.floor(j/cols)*cols)
     const dx=w*(j%cols-(count-1)/2) + sin((j+x)*17)*.09
@@ -92,10 +92,11 @@ function spawnPack(s,p,rows){
   rows[key]=(rows[key]||0)+Math.ceil(n/cols)*depth
 }
 function prepare(s){
+  const start=s.rally||home
   Object.assign(s,{t:0,id:0,wait:0,pain:0,breaches:0,shield:has(s,'shell')?2:0,pulse:has(s,'tide'),
     impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
-    hero:{...home,tx:home.x,ty:home.y,manual:false,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
+    hero:{...start,tx:start.x,ty:start.y,manual:!!s.rally,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
     waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}

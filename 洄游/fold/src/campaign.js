@@ -22,9 +22,30 @@ function layout(s) {
     scouted:s.intel.includes(day),day
   }
 }
+function occupies(p,x,y,k,l){
+  const [w,h]=sizeOf(k,l)
+  return Math.abs(p.x-x)<w+.36&&Math.abs(p.y-y)<h+.36
+}
+function canStation(s,x,y){
+  return Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=5.45&&y>=.12&&y<=9.65&&Math.hypot(x,y)>=1.68&&
+    !s.towers.some(t=>occupies({x,y},t.x,t.y,t.k,t.l))
+}
+function station(s,x,y){
+  if(s.phase!=='plan')return false
+  if(x===null&&y===null){
+    if(!s.rally)return false
+    s.rally=null
+  }else{
+    if(!canStation(s,x,y))return false
+    s.rally={x,y}
+  }
+  prepare(s)
+  return true
+}
 function room(s,x,y,k,skip=-1,l=1){
   if(!Object.hasOwn(types,k)||!Number.isFinite(x)||!Number.isFinite(y))return false
   const [w,h]=sizeOf(k,l)
+  if(s.rally&&occupies(s.rally,x,y,k,l))return false
   if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
   return s.towers.every((t,i)=>{
     const [a,b]=sizeOf(t.k,t.l)
@@ -38,7 +59,7 @@ function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
-    report:null
+    report:null,rally:null
   }
   prepare(s)
   return s
@@ -172,7 +193,7 @@ function serialize(s){
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
   return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
-    overrun,repaired,towers,record,report,checkpoint:phase==='lost'?s.checkpoint:undefined})
+    overrun,repaired,towers,record,report,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
 const count=n=>whole(n,0,1e9)
@@ -217,6 +238,8 @@ function deserialize(raw){
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }
     if(s.phase==='lost'&&typeof s.checkpoint!=='string')return null
+    if(s.rally!=null&&!canStation(s,s.rally.x,s.rally.y))return null
+    s.rally=s.rally?{x:s.rally.x,y:s.rally.y}:null
     s.maxHp=maxHP
     s.towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
     prepare(s)

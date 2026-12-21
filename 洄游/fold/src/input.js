@@ -19,7 +19,21 @@ function targetAt(x,y,activeOnly=false){
   })
   return best
 }
-function tapGround(x,y){
+let zoneTimer=0
+function showSites(ms=2450){
+  if(ui.screen!=='field'||game.phase!=='plan')return
+  clearTimeout(zoneTimer)
+  ui.zone=true
+  zoneTimer=setTimeout(()=>{ui.zone=false},ms)
+}
+function pilotAt(x,y){
+  const h=game.hero
+  return [.21,.77,1.27].some(z=>{
+    const [u,v]=project(h.x,h.y,z)
+    return Math.hypot(x-u,y-v)<Math.max(14,S*.48)
+  })
+}
+function tapGround(x,y,floorOnly=false){
   if(ui.modal||ui.screen!=='field')return
   const [a,b]=unproject(x,y)
   if(game.phase==='fight'){
@@ -36,7 +50,14 @@ function tapGround(x,y){
     return
   }
   if(game.phase!=='plan')return
-  const i=targetAt(x,y)
+  if(ui.stationing){
+    if(pilotAt(x,y)){actions.dismiss();return}
+    if(change(()=>station(game,a,b)))toast('驻守生效　·　每波自动就位',1550)
+    else toast('选一块能站立的空地',900)
+    return
+  }
+  if(ui.moving==null&&!ui.selected&&!floorOnly&&pilotAt(x,y))return actions.setPost()
+  const i=floorOnly?null:targetAt(x,y)
   if(ui.moving!=null){
     if(i===ui.moving){actions.dismiss();return}
     if(!change(()=>move(game,ui.moving,a,b)))toast('留些间距，换块空地',950)
@@ -44,8 +65,10 @@ function tapGround(x,y){
   else if(ui.selected)actions.dismiss()
   else if(Math.hypot(a,b)<1.44)coreShop()
   else if(room(game,a,b,'rail')||room(game,a,b,'wall'))showDrawer({x:a,y:b})
-  else if(b>7.95||b<.2||Math.abs(a)>5.6)toast('在浮核与来敌之间布防',1200)
-  else toast('这里放不下，换块空地',1000)
+  else {
+    showSites()
+    toast('点浅色区域建塔，长按可挑选位置',1680)
+  }
 }
 function fit(){
   Object.assign(view,{x:0,y:0,zoom:1})
@@ -70,7 +93,7 @@ function cancelAim(){
 function clearGestures(){
   fingers.clear()
   cancelAim()
-  pinch=0;drag=null;ui.cursor=null
+  pinch=0;drag=null;ui.cursor=null;ui.placing=false
 }
 function aimAt(i,x,y){
   const t=game.towers[i]
@@ -89,7 +112,17 @@ canvas.addEventListener('pointerdown',e=>{
     const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
     drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
-  }else{cancelAim();drag=null;pinch=0}
+    if(ui.screen==='field'&&game.phase==='plan'&&!ui.selected&&!ui.stationing){
+      const current=drag
+      setTimeout(()=>{
+        if(drag!==current||drag.moved||ui.modal||game.phase!=='plan'||ui.screen!=='field')return
+        ui.placing=true
+        ui.cursor=unproject(current.x,current.y)
+        showSites()
+        hud()
+      },335)
+    }
+  }else{cancelAim();drag=null;pinch=0;ui.placing=false}
 })
 canvas.addEventListener('pointermove',e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
@@ -97,8 +130,8 @@ canvas.addEventListener('pointermove',e=>{
   if(!fingers.size){
     if(ui.screen==='review'){canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
-    ui.cursor=i==null||ui.moving!=null?unproject(x,y):null
-    canvas.style.cursor=i!=null||huskAt(game,x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
+    ui.cursor=i==null||ui.moving!=null||ui.stationing?unproject(x,y):null
+    canvas.style.cursor=i!=null||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
     return
   }
   if(!fingers.has(e.pointerId))return
@@ -109,6 +142,7 @@ canvas.addEventListener('pointermove',e=>{
     if(pinch&&len)zoom((a+u)/2,(b+v)/2,len/pinch)
     pinch=len
   }else if(drag){
+    if(ui.placing){ui.cursor=unproject(x,y);return}
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
@@ -131,6 +165,10 @@ function finishPointer(e){
       if(!commandRelease(game,ui.tape,i,{x,y}))toast(game.t<game.towers[i].erect+.8?'拼合后才能发射':'已取消集火',820)
     }
     cancelAim()
+  }else if(ui.placing){
+    ui.placing=false
+    if(e.type==='pointerup'&&drag)tapGround(e.clientX,e.clientY,true)
+    hud()
   }else if(e.type==='pointerup'&&drag&&!drag.moved)tapGround(e.clientX,e.clientY)
   drag=null;ui.cursor=null;pinch=0
 }
@@ -145,6 +183,7 @@ canvas.onwheel=e=>{
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(ui.placing)return
   if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
@@ -236,9 +275,11 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return
   switch(e.code){
     case 'Space':e.preventDefault();start();break
-    case 'Escape':ui.moving!=null||ui.selected?actions.dismiss():actions.menu();break
+    case 'Escape':ui.moving!=null||ui.stationing||ui.selected?actions.dismiss():actions.menu();break
     case 'KeyF':fit();break
     case 'KeyZ':actions.undo();break
+    case 'KeyG':showSites(4500);break
+    case 'KeyC':actions.setPost();break
     case 'KeyX':actions.speed();break
     case 'KeyR':actions.recall();break
     case 'KeyI':actions.forecast();break

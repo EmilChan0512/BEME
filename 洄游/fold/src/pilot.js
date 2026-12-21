@@ -132,7 +132,8 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
   box(joint(body,0,-.188,.021),.13,.08,.224,'dark',1,.46)
   diamond(joint(body,0,-.248,.043),.126,.143,accent)
   for(const j of [-1,1]){
-    const arm=joint(body,j*.237,0,.103,0,-j*move*.58*sin(step)-up*.84,-j*(.32+.056*breath+up*.84))
+    const greeting=h.cheer&&j<0?1.42+.29*sin(time*3.3):0
+    const arm=joint(body,j*.237,0,.103,0,-j*move*.58*sin(step)-up*.84-greeting*.35,-j*(.32+.056*breath+up*.84+greeting))
     disc(joint(arm,0,0,-.118),.219,.231,.292,'white',6,.69,.66)
     disc(joint(arm,0,0,-.23),.23,.244,.068,'onyx',6,1,.62)
     oval(joint(arm,0,-.006,-.308),.167,.213,.197,'metal',7)
@@ -150,7 +151,7 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
       tip=joint(tip,0,.24,0)
     }
   }
-  const head=joint(body,0,0,.645,detail?.08*sin(time*.89):.06*sin(time*1.3),-.165-.075*breath,.03*sin(time*1.6))
+  const head=joint(body,0,0,.645,detail?.08*sin(time*.89):.06*sin(time*1.3),-.165-.075*breath,.03*sin(time*1.6)+(h.cheer?.095:0))
   pilotHead(head,s.origin,accent,time,detail)
   const halo=joint(body,0,.395-.23*up,.7+.047*breath+.64*up,0,1.16-.99*up)
   arcModel(halo,.718,.079,'metal',detail?26:14,3,time*.37)

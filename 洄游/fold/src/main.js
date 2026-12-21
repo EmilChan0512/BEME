@@ -17,6 +17,7 @@ function frame(ms){
   }
   const live=ui.screen==='field',s=live?game:cover
   const prefs=settings()
+  const victory=live&&s.phase==='won'&&ui.modal==='result'
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
     const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
@@ -36,13 +37,13 @@ function frame(ms){
       progress()
       lastMeters=ms
     }
-  }else if(!frozen()&&!prefs.calm)animTime+=sec
+  }else if((victory||!frozen())&&!prefs.calm)animTime+=sec
   soundtrack(s)
   if(s.sounds.length)s.sounds.length=0
-  const rate=active?(prefs.low?30:72):frozen()?12:30
+  const rate=active?(prefs.low?30:72):frozen()&&!victory?12:30
   if(!document.hidden&&ms-lastDraw>=1000/rate-.89){
     lastDraw=ms
-    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
+    drawWorld(s,animTime,{...ui,setup:ui.screen==='setup',screen:victory?'victory':live?'field':'title',decor:prefs.decor,warnings:prefs.warnings,calm:prefs.calm,tips:prefs.tips})
   }
   requestAnimationFrame(frame)
 }

@@ -6,7 +6,7 @@ let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
   screen:'title', tape:null, view:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
-  paused:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
+  paused:false, stationing:false, zone:false, placing:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
 const rates=[1,2,4,8]
@@ -103,6 +103,7 @@ function modal(key,title,body,opts={}){
   ui.modal=key;ui.parent=opts.parent||''
   $('screen').inert=true
   $('veil').hidden=false
+  $('veil').classList.toggle('victory',!!opts.victory)
   const sheet=$('sheet')
   sheet.className=opts.wide?'wide':''
   sheet.innerHTML=(opts.kicker?'<p class="kicker">'+opts.kicker+'</p>':'')+
@@ -114,6 +115,7 @@ function clearSheet(){
   ui.modal='';ui.parent=''
   $('screen').inert=false
   $('veil').hidden=true
+  $('veil').classList.remove('victory')
   $('sheet').innerHTML=''
   if(ui.previousFocus?.isConnected)ui.previousFocus.focus({preventScroll:true})
   ui.previousFocus=null
@@ -172,9 +174,9 @@ function showSettings(){
 function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
-    item('布防','点空地建塔，点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
+    item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
-    item('角色与回程','点地面或按方向键移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
+    item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
