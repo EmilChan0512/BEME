@@ -5,7 +5,7 @@ const sideName=x=>laneName[x<-1.7?'left':x>1.7?'right':'mid']
 const levelName=['Ⅰ','Ⅱ','Ⅲ']
 function lastSummary(r){
   if(!r)return ''
-  return (r.leaks?r.lane?laneName[r.lane]+'漏过 '+r.leaks+' 个':'漏过 '+r.leaks+' 个':'完整守住')+'　+'+r.parts+' 零件'
+  return (r.leaks?r.lane?laneName[r.lane]+'漏过 '+r.leaks+' 个':'漏过 '+r.leaks+' 个':'无损守住')+'　+'+r.parts+' 零件'
 }
 function trialClue(s){
   const {trial,info,intel}=s
@@ -111,7 +111,7 @@ function forecast(index=game.index){
   if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
-    if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。本波不漏敌才能拿到额外零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
+    if(!r.final)body+=item('引敌 · 额外 '+extra+' 零件','额外来敌，普通敌人耐久提高 26%。守住即计入徽记，浮核在战斗中未受伤才奖励零件。',btn('risk',s.overrun?'取消引敌':'主动引敌',s.overrun?'solid':'line'))
   }
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'

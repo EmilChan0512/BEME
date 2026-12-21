@@ -16,6 +16,13 @@ function showReport(parent=''){
   const barrier=rows.reduce((a,t)=>a+t.blocks,0)
   let body='<div class="results"><span>击破<strong>'+m.killed+'</strong></span><span>拦截<strong>'+barrier+'</strong></span>'+
     '<span>损失耐久<strong>'+m.lostHp+'</strong></span><span>战斗时间<strong>'+asClock(m.frames*dt)+'</strong></span></div>'
+  if(m.absorbed||m.healed){
+    const parts=[]
+    if(m.absorbed)parts.push('钝甲抵挡 '+m.absorbed+' 点伤害')
+    if(m.healed)parts.push('回收井补回 '+m.healed+' 点耐久')
+    body+=sub(parts.join('，')+'。')
+  }
+  if(m.risk&&!loss)body+=sub(m.bounty?'引敌成功，额外获得 '+m.bounty+' 个零件。':'守住了引敌波次。浮核受损，未获额外零件。')
   if(canReview()){
     body+='<div class="actions">'+btn('watch',icon('go')+'回放本波','solid','start')+
       (m.impacts.length?btn('watch','看首次漏敌','line','leak'):'')+'</div>'
@@ -30,7 +37,9 @@ function showReport(parent=''){
   body+=heading('各塔表现')+'<div class="contributions">'
   for(const t of rows){
     const tier=t.path?types[t.k].branches[t.path-1][0]:levelName[t.l-1]
-    const stat=t.k==='wall'?'拦截 '+t.blocks+' 次':t.k==='well'?'井中 '+t.yield+' 零件':'击破 '+t.kills
+    let stat='击破 '+t.kills
+    if(t.k==='wall')stat='拦截 '+t.blocks+(t.volleys?' · 齐射击破 '+t.rodKills:'')
+    if(t.k==='well')stat='井中 '+t.yield+' 零件'+(t.bursts?' · 震爆 '+t.bursts+' 次':'')
     body+='<div class="entry">'+icon(t.k)+'<div class="stretch"><h4>'+types[t.k].name+' '+tier+'</h4>'+
       '<small>'+sideName(t.x)+'　·　'+stat+'</small></div>'+
       '<div class="amount"><strong>'+t.damage+'</strong> 伤害<i><em style="width:'+t.damage*100/peak+'%"></em></i></div></div>'

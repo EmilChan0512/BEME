@@ -9,7 +9,7 @@ const has = (s,key) => s.owned.includes(key)
 function markGift(s,k,n=1){
   if(n>0)s.record.uses[k]=(s.record.uses[k]||0)+n
 }
-const statsFor = () => ({kills:0,damage:0,blocks:0})
+const statsFor = () => ({kills:0,damage:0,blocks:0,volleys:0,rodKills:0,bursts:0})
 const branch = (t,p) => t.l===3 && t.path===p
 function rangeOf(t) {
   if(t.k==='bell'&&branch(t,1))return 4.1
@@ -180,6 +180,8 @@ function huskLanding(s,p){
 function begin(s){
   if(s.phase!=='plan')return false
   s.checkpoint=serialize(s)
+  s.waveStart.hp=s.hp
+  s.waveStart.saved=s.record.saved
   s.queue=s.queue.map(p=>huskLanding(s,p))
   s.phase='fight'
   s.heat=has(s,'overdrive')?1.5:0
@@ -240,12 +242,15 @@ function deserialize(raw){
       for(const k of ['index','leaks','lostHp','killed','parts','well','bounty','blocks','catches']){
         if(!count(m[k]))return null
       }
-      if(m.tamed!==undefined&&!count(m.tamed))return null
+      if(['tamed','absorbed','healed'].some(k=>m[k]!==undefined&&!count(m[k])))return null
+      if(m.risk!==undefined&&typeof m.risk!=='boolean')return null
       if(m.rows!==undefined){
         if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>12||!m.rows.every(t=>
           typeof t.k==='string'&&Object.hasOwn(types,t.k)&&whole(t.l,1,3)&&
           (t.l===3?[1,2].includes(t.path):t.path===0)&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&
-          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)))return null
+          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)&&
+          (t.volleys===undefined||count(t.volleys))&&(t.bursts===undefined||count(t.bursts))&&
+          (t.rodKills===undefined||whole(t.rodKills,0,t.kills))))return null
         if(!Array.isArray(m.impacts)||m.impacts.length>64||!m.impacts.every(a=>typeof a.k==='string'&&
           Object.hasOwn(foe,a.k)&&['left','right','mid'].includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
       }else if(m.impacts!==undefined||m.frames!==undefined)return null

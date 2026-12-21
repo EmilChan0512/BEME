@@ -5,9 +5,9 @@ const badges = [
   {id:'swarm',name:'萌发',desc:'遇见 5 种敌人，解锁花群开局',test:b=>b.seen.length>=5},
   {id:'relay',name:'折返',desc:'一局接住 20 枚锯片',test:b=>b.caught>=20},
   {id:'wall',name:'离弦',desc:'一局发射 6 面墙',test:b=>b.walls>=6},
-  {id:'risk',name:'逆流',desc:'一局打赢 3 次引敌',test:b=>b.risk>=3},
+  {id:'risk',name:'逆流',desc:'一局守住 3 次引敌，受损也计数',test:b=>b.risk>=3},
   {id:'win',name:'第八日',desc:'守住第七天，解锁白冠装饰',test:b=>b.wins>0},
-  {id:'perfect',name:'无缺',desc:'一局不漏敌人，抵达终局',test:b=>b.perfect>0},
+  {id:'perfect',name:'无缺',desc:'一局内浮核从未受伤，抵达终局',test:b=>b.perfect>0},
   {id:'all',name:'重逢',desc:'击退三位不同的审判者',test:b=>b.judges.length===3},
   {id:'hard',name:'孤注',desc:'在险境中通关，解锁双环装饰',test:b=>b.hard>0}
 ]

@@ -39,7 +39,7 @@ function resetTowers(s){
   for(const t of s.towers){
     const hp=t.k==='wall'?[112,188,278][t.l-1]:0
     Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
-      angle:0,charge:0,healed:false,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
+      angle:0,charge:0,healed:false,volleyAt:null,volleyStart:0,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
     if(t.k==='pod'){
       const count=(branch(t,1)?6:branch(t,2)?4:t.l+2)+Number(s.origin==='swarm')+Number(has(s,'bloom'))
       for(let n=0;n<count;n++){
@@ -137,6 +137,7 @@ function release(s,i,aim=null){
   if(t.k==='well'){
     if(t.charge===0)return false
     const r=rangeOf(t),power=burstReward(t)
+    t.stats.bursts++
     t.charge=0
     soundEvent(s,'bell')
     ring(s,t,r,'lime')
@@ -160,6 +161,9 @@ function throwRods(s,t,broken,aim=null){
   t.hp=0
   t.spent=true
   if(!broken&&branch(t,2)&&!t.revived){t.revived=true;t.reviveIn=9}
+  t.stats.volleys++
+  t.volleyAt=s.t
+  t.volleyStart=t.stats.rodKills
   soundEvent(s,'launch')
   s.record.walls++
   remnants(s,t)
@@ -216,7 +220,7 @@ function gainCharge(s,e){
   if(best.charge<wellCap(best))return
   soundEvent(s,'charge')
   ring(s,best,1.5,'lime')
-  note(s,best,'+'+wellYield(best)+' 零件')
+  note(s,best,'已存 '+wellYield(best)+' 零件')
   if(branch(best,2)&&!best.healed&&s.hp>0){
     best.healed=true
     s.hp=Math.min(s.maxHp,s.hp+1)
@@ -274,7 +278,10 @@ function hit(s,e,amount,source,kind){
     }
     return
   }
-  if(source?.stats)source.stats.kills++
+  if(source?.stats){
+    source.stats.kills++
+    if(kind==='rod')source.stats.rodKills++
+  }
   s.record.kills++
   const big=a.heavy||e.k==='split', color=big||e.k==='ward'?'violet':'lime'
   soundEvent(s,a.boss?'collapse':big?'break':'hit')
@@ -381,6 +388,11 @@ function fire(s,t){
   t.flash=Math.max(0,t.flash-dt)
   t.disable=Math.max(0,t.disable-dt)
   if(t.k==='wall'){
+    if(t.volleyAt!=null&&(s.wait>.08||!s.shots.some(p=>p.kind==='rod'&&p.base===t))){
+      const kills=t.stats.rodKills-t.volleyStart
+      if(kills>=2)note(s,t,'齐射击破 '+kills)
+      t.volleyAt=null
+    }
     if(t.reviveIn>0 && (t.reviveIn-=dt)<=0){
       t.spent=false;t.hp=t.max*.56;t.erect=s.t;soundEvent(s,'charge')
     }
@@ -650,13 +662,14 @@ function reachCore(s,e) {
     ring(s,core,1.8,'white')
   }
   if(damage){
-    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:Math.min(damage,s.hp)})
+    const taken=Math.min(damage,s.hp)
+    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:taken})
     s.hp=Math.max(0,s.hp-damage)
     s.leakMap[e.lane]+=damage
     s.breaches++
     s.pain=.4
     soundEvent(s,'hurt')
-    note(s,core,'−'+Math.min(s.maxHp,damage))
+    note(s,core,'−'+taken)
   }
   burst(s,e,'blue',10)
 }
@@ -711,11 +724,14 @@ function endWave(s,won){
   const parts=won&&!r.final?moneyFor(s.mode,s.index)+well+bounty+interest:0
   const star=s.towers.slice().sort((a,b)=>b.stats.damage-a.stats.damage)[0]
   const lane=Object.keys(s.leakMap).sort((a,b)=>s.leakMap[b]-s.leakMap[a])[0]
+  const lostHp=s.impacts.reduce((n,impact)=>n+impact.damage,0)
   s.report={
+    risk:s.overrun,absorbed:s.record.saved-s.waveStart.saved,healed:s.hp+lostHp-s.waveStart.hp,
     frames:Math.round(s.t/dt),impacts:s.impacts.slice(),
     rows:s.towers.map(t=>({k:t.k,l:t.l,path:t.path,x:t.x,y:t.y,damage:Math.round(t.stats.damage),
-      kills:t.stats.kills,blocks:t.stats.blocks,yield:t.k==='well'?wellYield(t):0})),
-    index:s.index,killed:s.record.kills-s.waveStart.kills,leaks:s.breaches,lostHp:Math.max(0,s.waveStart.hp-s.hp),
+      kills:t.stats.kills,blocks:t.stats.blocks,volleys:t.stats.volleys,rodKills:t.stats.rodKills,bursts:t.stats.bursts,
+      yield:t.k==='well'?wellYield(t):0})),
+    index:s.index,killed:s.record.kills-s.waveStart.kills,leaks:s.breaches,lostHp,
     lane:s.breaches?lane:'',tamed:s.record.tamed-s.waveStart.tamed,catches:s.record.catches-s.waveStart.catches,parts,well,bounty,
     star:star?.stats.damage?star.k:'',blocks:s.towers.reduce((n,t)=>n+t.stats.blocks,0)
   }
