@@ -12,13 +12,15 @@ const badges = [
   {id:'hard',name:'孤注',desc:'在险境中通关，解锁双环装饰',test:b=>b.hard>0}
 ]
 function emptyBook(){
-  return {v:version,seen:[],judges:[],wins:0,losses:0,best:0,caught:0,walls:0,risk:0,perfect:0,hard:0,history:[]}
+  return {v:version,seen:[],judges:[],legacy:[],day:0,wins:0,losses:0,best:0,caught:0,walls:0,risk:0,perfect:0,hard:0,history:[]}
 }
 function parseBook(raw){
   try{
     const b=JSON.parse(raw)
     if(b?.v!==version||!oneOf(b.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k))||
       !oneOf(b.judges,k=>typeof k==='string'&&foe[k]?.boss))return emptyBook()
+    if(b.day!==undefined&&!whole(b.day,0,7))return emptyBook()
+    if(b.legacy!==undefined&&!oneOf(b.legacy,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return emptyBook()
     const counters=['wins','losses','best','caught','walls','risk','perfect','hard']
     if(!counters.every(k=>count(b[k])))return emptyBook()
     if(!Array.isArray(b.history)||b.history.length>16||!b.history.every(r=>
@@ -31,6 +33,7 @@ function parseBook(raw){
 }
 function discover(book,s){
   for(const k of s.record.seen)if(!book.seen.includes(k))book.seen.push(k)
+  book.day=Math.max(book.day||0,runInfo(s.mode,s.index).day)
   book.best=Math.max(book.best,s.record.repelled)
   book.caught=Math.max(book.caught,s.record.catches)
   book.walls=Math.max(book.walls,s.record.walls)
@@ -43,6 +46,7 @@ function saveResult(book,s){
   if(won){
     const {boss}=trialInfo(s.seed)
     if(!book.judges.includes(boss))book.judges.push(boss)
+    book.legacy=[...new Set([...(book.legacy||[]),...s.owned])]
     book.wins++
     if(s.danger)book.hard++
     if(s.record.perfect===s.record.repelled)book.perfect++

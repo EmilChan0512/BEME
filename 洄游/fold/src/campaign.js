@@ -55,11 +55,13 @@ function room(s,x,y,k,skip=-1,l=1){
     return i===skip || Math.abs(t.x-x)>=w+a+.13 || Math.abs(t.y-y)>=h+b+.16
   })
 }
-function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
+const legacyFee=3
+function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited=''}={}){
+  if(typeof inherited!=='string'||!Object.hasOwn(gifts,inherited))inherited=''
   const start=formations[origin]
   const s={
-    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
-    retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
+    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
+    retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], inherited, owned:inherited?[inherited]:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null,rally:null
@@ -191,7 +193,7 @@ function retry(s,data=s.checkpoint){
   if(s.phase!=='lost'||!s.retries)return null
   const restored=deserialize(data)
   if(!restored||restored.phase!=='plan'||restored.index!==s.index||
-    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger)return null
+    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
   restored.retries=s.retries-1
   return restored
 }
@@ -201,7 +203,7 @@ function serialize(s){
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
   return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
-    overrun,repaired,towers,record,report,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
+    overrun,repaired,towers,record,report,inherited:s.inherited,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
 const count=n=>whole(n,0,1e9)
@@ -217,7 +219,9 @@ function deserialize(raw){
     if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,3)||!whole(s.retries,0,3)||
       typeof s.overrun!=='boolean'||typeof s.repaired!=='boolean'||
       !oneOf(s.intel,d=>whole(d,1,r.day))||!oneOf(s.owned,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return null
-    if(s.phase==='gift'&&(r.beat!==1||r.day<2)||s.phase==='won'&&!r.final)return null
+    if(s.inherited===undefined)s.inherited=''
+    if(s.inherited!==''&&s.owned[0]!==s.inherited)return null
+    if(s.phase==='gift'&&(r.beat!==1||r.day<2||s.owned.length>r.day-1)||s.phase==='won'&&!r.final)return null
     if(!Array.isArray(s.towers)||s.towers.length>layout(s).cap||
       s.towers.filter(t=>t.k==='well').length>2||
       !s.towers.every((t,i)=>typeof t.k==='string'&&whole(t.l,1,3)&&

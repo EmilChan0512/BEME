@@ -86,6 +86,8 @@ function buildSetup(){
     '<h3>开局阵容</h3><div class="options">'+
     Object.entries(formations).map(([k,f])=>selectBtn('origin',k,icon(locked&&k==='swarm'?'lock':k)+f.name,k===c.origin)).join('')+
     '</div><div class="charInfo"><strong>'+hero.title+'　·　'+hero.skill+'</strong>'+sub(hero.text)+'</div>'+
+    (slot.book.legacy?.length?btn('legacy',icon('gift')+'遗传　'+(c.inherited?gifts[c.inherited].name:'未选择')+
+      '<span class="stretch"></span>开局 '+price(hero.parts-(c.inherited?legacyFee:0))+icon('arrow'),'legacyLine'):'')+
     '<div class="optionSettings">'+checkBtn('hard','','险境',c.danger)+
     '<input id="seed" value="'+esc(c.seed)+'" placeholder="随机种子" aria-label="种子编号，留空则随机" inputmode="numeric" maxlength="10"></div>'+
     (c.danger?sub('险境中敌人耐久提高 22%，失守无法回溯。'):'')+
@@ -94,6 +96,19 @@ function buildSetup(){
     e.currentTarget.value=e.currentTarget.value.replace(/[^0-9]/g,'')
     c.seed=e.currentTarget.value
   }
+}
+function legacyChoice(){
+  const hero=formations[ui.config.origin],current=ui.config.inherited||''
+  const list=slot.book.legacy||[]
+  const entry=k=>{
+    const a=gifts[k],active=current===k
+    return btn('inherit',icon(a?a.k:'part')+'<span><strong>'+(a?a.name:'保留全部零件')+
+      '</strong>'+(active?'　<b>已选</b>':'')+'<small>'+(a?a.desc:'不携带改装，保留 '+hero.parts+' 个开局零件。')+'</small></span>',
+      'trait'+(active?' active':''),k)
+  }
+  modal('legacy','遗传',sub('把一项旧改装带到第一天，开局少拿 '+legacyFee+' 个零件。通关时用过的改装会永久收录。')+
+    '<div class="inventory traits">'+entry('')+Object.keys(gifts).filter(k=>list.includes(k)).map(entry).join('')+'</div>',
+    {wide:true,kicker:'已收录 '+list.length+' / '+Object.keys(gifts).length})
 }
 function modal(key,title,body,opts={}){
   toast('')
@@ -180,13 +195,29 @@ function manual(){
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
+    item('遗传','通关后，选过的改装会记入图鉴里的手记。开始新局时，可以用 '+legacyFee+' 个开局零件换一项已收录的改装。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
     sub('常规长局可回溯三次，速战一次。险境没有回溯。审判者受到的减速较弱，冲入浮核时会直接摧毁它。'),
     {wide:true,parent:ui.screen==='field'?'menu':''})
 }
+function journal(b){
+  const reached=Math.max(b.day||0,b.wins?7:0,...b.history.map(r=>runInfo(r.mode,r.index).day))
+  const unlocked=b.legacy||[]
+  const entries=journalPages.slice(0,reached).map(([title,body],i)=>
+    '<section class="entryDay"><h3>'+cnDay(i+1)+'　'+title+'</h3><p>'+body+'</p></section>').join('')
+  const endings=b.judges.map(k=>'<section class="entryEnd"><h3>第八日　'+foe[k].name+'</h3><p>'+afterwords[k]+'</p></section>').join('')
+  const entriesLeft=reached<7?sub('进入'+cnDay(reached+1)+'后可以读到下一页。'):''
+  const legacy='<details class="heredity"><summary>遗传目录　'+unlocked.length+' / '+Object.keys(gifts).length+'</summary>'+
+    sub('通关时持有的改装会保留下来。开始新局时，少拿 '+legacyFee+' 个零件就能带走一项。')+
+    '<div class="inventory">'+Object.entries(gifts).filter(([k])=>unlocked.includes(k)).map(([,a])=>
+      '<div class="item">'+icon(a.k)+'<div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('')+'</div></details>'
+  return legacy+heading('值夜手记　'+reached+' / 7')+
+    '<div class="pages">'+entries+entriesLeft+'</div>'+heading('尾声　'+b.judges.length+' / 3')+
+    (endings||sub('守住第七日，留下一页尾声。'))
+}
 function archive(){
   const b=slot.book,marks=checkBadges(b)
-  let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩']]
+  let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩'],['journal','手记']]
     .map(([k,n])=>selectBtn('tab',k,n,k===ui.tab)).join('')+'</div>'
   if(ui.tab==='enemies'){
     html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种敌人后，开放花群阵容。')
@@ -202,6 +233,8 @@ function archive(){
     html+=sub('已点亮 '+marks.length+' / '+badges.length+' 枚徽记。')+'<div class="inventory">'+badges.map(a=>
       '<div class="item '+(marks.includes(a.id)?'tint':'lock')+'">'+icon(marks.includes(a.id)?'badge':'lock')+
       '<div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('')+'</div>'
+  }else if(ui.tab==='journal'){
+    html+=journal(b)
   }else{
     html+=sub('已通关 '+b.wins+' 局　失守 '+b.losses+' 局。保留最近 16 局。')
     html+=b.history.length?b.history.map(r=>item((r.won?'守住':'失守')+' · '+formations[r.origin].title+' · '+modeName(r.mode)+(r.danger?' · 险境':''),
@@ -211,7 +244,7 @@ function archive(){
 }
 function giftStatus(k){
   const n=game.record.uses[k]||0
-  return item(gifts[k].name,gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
+  return item(gifts[k].name+(game.inherited===k?' · 遗传':''),gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
 }
 function loadout(){
   const hero=formations[game.origin]
@@ -233,7 +266,8 @@ function startRun(configuration){
     return
   }
   if(slot.game?.phase==='lost'&&!slot.reported)saveResult(slot.book,slot.game)
-  const fresh=newRun({seed,mode:c.mode,origin:c.origin,danger:c.danger})
+  const inherited=slot.book.legacy?.includes(c.inherited)?c.inherited:''
+  const fresh=newRun({seed,mode:c.mode,origin:c.origin,danger:c.danger,inherited})
   ui.config={mode:c.mode,origin:c.origin,danger:c.danger,seed:''}
   ui.rate=0
   slot.reported=false
@@ -244,6 +278,13 @@ function startRun(configuration){
 Object.assign(actions,{
   new(){
     ui.config={mode:ui.config.mode,origin:ui.config.origin,danger:false,seed:''}
+    buildSetup()
+  },
+  legacy:legacyChoice,
+  inherit(arg){
+    if(arg&&!slot.book.legacy?.includes(arg))return
+    ui.config.inherited=arg
+    clearSheet()
     buildSetup()
   },
   mode(arg){ui.config.mode=arg;buildSetup()},

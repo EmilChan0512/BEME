@@ -30,6 +30,10 @@ function team(){
   assert.equal(uses.thorns,1)
   assert.equal(uses.relay,s.record.catches)
   assert.equal(uses.overdrive,new Set(g.schedule(s.seed,s.mode,0).map(p=>p.at)).size)
+  // The all-effects fixture cannot draw three more cards. An imported file must not get stuck here.
+  assert.equal(s.phase,'gift')
+  assert(!g.deserialize(g.serialize(s)))
+  s.phase='plan'
   assert.deepEqual(g.deserialize(g.serialize(s)).record.uses,uses)
   const v=g.openReplay(tape)
   g.seekReplay(v,tape.frames)

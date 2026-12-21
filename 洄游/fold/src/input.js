@@ -201,7 +201,7 @@ function keyboardPilot(dtSeconds){
   h.ty=clamp(h.y+(B*x-A*y)*step,-.2,10.3)
 }
 function trapFocus(e){
-  const list=[...$('sheet').querySelectorAll('button:enabled,input:not([hidden])')]
+  const list=[...$('sheet').querySelectorAll('button:enabled,input:not([hidden]),summary')]
   if(!list.length)return
   if(e.shiftKey&&[list[0],$('sheet')].includes(document.activeElement)){
     e.preventDefault();list.at(-1).focus()

@@ -163,7 +163,7 @@ function resultView(){
   const html='<p class="lead">'+lead+'</p>'+
     '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
     '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(Math.round(s.record.seconds))+'</strong></span></div>'+
-    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
+    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?(win?'可遗传的改装有':'本局改装有')+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
     prize+reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
     '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
     btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
@@ -308,9 +308,9 @@ function askEnd(playAgain){
   else endToTitle()
 }
 function again(){
-  const {mode,origin,seed,danger}=game
+  const {mode,origin,seed,danger,inherited}=game
   settle()
-  startRun({mode,origin,seed,danger})
+  startRun({mode,origin,seed,danger,inherited})
 }
 Object.assign(actions,{
   core(){clearDrawer();coreShop()},

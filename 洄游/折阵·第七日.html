@@ -440,6 +440,28 @@ button.close .icon{width:20px;height:20px}
  .victory #sheet .actions button{min-height:31px;font-size:13px}
  .victory #sheet .reportLink{min-height:22px;font-size:13px}
 }
+
+#setup .legacyLine{display:flex;align-items:center;padding:5px 0;border-block:1px solid #34374c4a;width:100%;font-size:14px}
+#setup .legacyLine:hover{color:var(--blue)}
+#setup .legacyLine+.optionSettings{margin-top:6px}
+#sheet .traits{gap:8px;align-items:stretch;margin-top:16px}
+#sheet .trait{border:1px solid #babdc7;padding:11px;white-space:normal;text-align:left;align-items:flex-start;justify-content:flex-start;gap:13px}
+#sheet .trait .icon{color:var(--blue);margin-top:3px}
+#sheet .trait small{display:block;line-height:1.6;color:var(--quiet);font-weight:400;margin-top:2px}
+#sheet .trait.active,#sheet .trait:hover{background:white;border-color:var(--blue)}
+#sheet .trait.active b{font-size:12px;color:var(--blue)}
+@media(max-height:570px){
+ #setup .legacyLine{min-height:30px;padding:3px 0;font-size:13px}
+ #setup .legacyLine .icon{width:16px;height:16px}
+ #setup .legacyLine+.optionSettings{margin-top:1px}
+}
+
+#sheet .heredity summary{color:var(--blue);font-weight:600;cursor:pointer;min-height:34px;padding-block:5px}
+#sheet .entryDay,#sheet .entryEnd{border-top:1px solid var(--grey);padding:11px 0 13px}
+#sheet .entryDay p,#sheet .entryEnd p{margin-top:4px;line-height:1.78;font-size:14px}
+#sheet .pages{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+@media(max-width:640px){#sheet .pages{grid-template-columns:1fr}}
+@media(max-width:370px){#sheet .options{gap:4px}#sheet .options button{padding-inline:3px}}
 </style>
 </head>
 <body>
@@ -809,6 +831,21 @@ const giftUnits={
   shell:'抵挡伤害',relay:'接锯联动'
 }
 
+const journalPages=[
+  ['缺口','弥把锯片递给刚出舱的小家伙。它伸出一根手指，勾住了中间的孔。弥低头看着手上的绷带。这个动作，她昨天练了五十六遍。'],
+  ['背面','折墙背面刻着一排身高线。最矮的那条才到我膝盖。岑说，昨天这面墙刚从他手里铸出来。'],
+  ['旧课本','“二十一世纪是生物的世纪。”扉页上有人补了一行小字。2025 年，我们还在教机器学习。五十四年后，第一只幼体生来就记得母亲的手艺。'],
+  ['认亲','初跑出去，抱回一枚紫壳。她把耳朵贴上去，敲了两下，又敲一下。茧里也响了两下，又一下。这是我们换岗的暗号。'],
+  ['门牌','挖开浮核底下的灰，找到一块旧门牌。上面有十三个名字。最后三个，弥、岑、初。前十个在我们的敌情簿上。'],
+  ['第六封信','“给下一班值夜的人。我们守了六天。天快亮的时候，门外有人叫了我的小名。你要是听到我喊你，千万别开门。”'],
+  ['安息日','第七日，造物者休息了。整座工房静下来。门外那东西走得很慢，每过一面墙，它都要停下来量一次身高。']
+]
+const afterwords={
+  king:'岑卸下铁冕最厚的一块甲，翻过来，钉在墙背面。最矮的那条身高线，终于有了名字。',
+  nest:'清早，孵化室里多了十三枚卵。初在每只壳上敲了三下。最远的那只没按暗号回敲，它自己编了一段。',
+  gale:'弥从风里捡回一片旧翼。她伸出食指去勾中间的孔，停了一下。这是她第一回见到这种东西。'
+}
+
 // campaign.js
 'use strict'
 
@@ -867,11 +904,13 @@ function room(s,x,y,k,skip=-1,l=1){
     return i===skip || Math.abs(t.x-x)>=w+a+.13 || Math.abs(t.y-y)>=h+b+.16
   })
 }
-function newRun({seed=1,mode='journey',origin='arc',danger=false}={}){
+const legacyFee=3
+function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited=''}={}){
+  if(typeof inherited!=='string'||!Object.hasOwn(gifts,inherited))inherited=''
   const start=formations[origin]
   const s={
-    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts,
-    retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], owned:[], overrun:false, repaired:false,
+    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
+    retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], inherited, owned:inherited?[inherited]:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
     report:null,rally:null
@@ -1003,7 +1042,7 @@ function retry(s,data=s.checkpoint){
   if(s.phase!=='lost'||!s.retries)return null
   const restored=deserialize(data)
   if(!restored||restored.phase!=='plan'||restored.index!==s.index||
-    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger)return null
+    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
   restored.retries=s.retries-1
   return restored
 }
@@ -1013,7 +1052,7 @@ function serialize(s){
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
   return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
-    overrun,repaired,towers,record,report,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
+    overrun,repaired,towers,record,report,inherited:s.inherited,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
 const count=n=>whole(n,0,1e9)
@@ -1029,7 +1068,9 @@ function deserialize(raw){
     if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,3)||!whole(s.retries,0,3)||
       typeof s.overrun!=='boolean'||typeof s.repaired!=='boolean'||
       !oneOf(s.intel,d=>whole(d,1,r.day))||!oneOf(s.owned,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return null
-    if(s.phase==='gift'&&(r.beat!==1||r.day<2)||s.phase==='won'&&!r.final)return null
+    if(s.inherited===undefined)s.inherited=''
+    if(s.inherited!==''&&s.owned[0]!==s.inherited)return null
+    if(s.phase==='gift'&&(r.beat!==1||r.day<2||s.owned.length>r.day-1)||s.phase==='won'&&!r.final)return null
     if(!Array.isArray(s.towers)||s.towers.length>layout(s).cap||
       s.towers.filter(t=>t.k==='well').length>2||
       !s.towers.every((t,i)=>typeof t.k==='string'&&whole(t.l,1,3)&&
@@ -1861,13 +1902,15 @@ const badges = [
   {id:'hard',name:'孤注',desc:'在险境中通关，解锁双环装饰',test:b=>b.hard>0}
 ]
 function emptyBook(){
-  return {v:version,seen:[],judges:[],wins:0,losses:0,best:0,caught:0,walls:0,risk:0,perfect:0,hard:0,history:[]}
+  return {v:version,seen:[],judges:[],legacy:[],day:0,wins:0,losses:0,best:0,caught:0,walls:0,risk:0,perfect:0,hard:0,history:[]}
 }
 function parseBook(raw){
   try{
     const b=JSON.parse(raw)
     if(b?.v!==version||!oneOf(b.seen,k=>typeof k==='string'&&Object.hasOwn(foe,k))||
       !oneOf(b.judges,k=>typeof k==='string'&&foe[k]?.boss))return emptyBook()
+    if(b.day!==undefined&&!whole(b.day,0,7))return emptyBook()
+    if(b.legacy!==undefined&&!oneOf(b.legacy,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return emptyBook()
     const counters=['wins','losses','best','caught','walls','risk','perfect','hard']
     if(!counters.every(k=>count(b[k])))return emptyBook()
     if(!Array.isArray(b.history)||b.history.length>16||!b.history.every(r=>
@@ -1880,6 +1923,7 @@ function parseBook(raw){
 }
 function discover(book,s){
   for(const k of s.record.seen)if(!book.seen.includes(k))book.seen.push(k)
+  book.day=Math.max(book.day||0,runInfo(s.mode,s.index).day)
   book.best=Math.max(book.best,s.record.repelled)
   book.caught=Math.max(book.caught,s.record.catches)
   book.walls=Math.max(book.walls,s.record.walls)
@@ -1892,6 +1936,7 @@ function saveResult(book,s){
   if(won){
     const {boss}=trialInfo(s.seed)
     if(!book.judges.includes(boss))book.judges.push(boss)
+    book.legacy=[...new Set([...(book.legacy||[]),...s.owned])]
     book.wins++
     if(s.danger)book.hard++
     if(s.record.perfect===s.record.repelled)book.perfect++
@@ -3334,6 +3379,8 @@ function buildSetup(){
     '<h3>开局阵容</h3><div class="options">'+
     Object.entries(formations).map(([k,f])=>selectBtn('origin',k,icon(locked&&k==='swarm'?'lock':k)+f.name,k===c.origin)).join('')+
     '</div><div class="charInfo"><strong>'+hero.title+'　·　'+hero.skill+'</strong>'+sub(hero.text)+'</div>'+
+    (slot.book.legacy?.length?btn('legacy',icon('gift')+'遗传　'+(c.inherited?gifts[c.inherited].name:'未选择')+
+      '<span class="stretch"></span>开局 '+price(hero.parts-(c.inherited?legacyFee:0))+icon('arrow'),'legacyLine'):'')+
     '<div class="optionSettings">'+checkBtn('hard','','险境',c.danger)+
     '<input id="seed" value="'+esc(c.seed)+'" placeholder="随机种子" aria-label="种子编号，留空则随机" inputmode="numeric" maxlength="10"></div>'+
     (c.danger?sub('险境中敌人耐久提高 22%，失守无法回溯。'):'')+
@@ -3342,6 +3389,19 @@ function buildSetup(){
     e.currentTarget.value=e.currentTarget.value.replace(/[^0-9]/g,'')
     c.seed=e.currentTarget.value
   }
+}
+function legacyChoice(){
+  const hero=formations[ui.config.origin],current=ui.config.inherited||''
+  const list=slot.book.legacy||[]
+  const entry=k=>{
+    const a=gifts[k],active=current===k
+    return btn('inherit',icon(a?a.k:'part')+'<span><strong>'+(a?a.name:'保留全部零件')+
+      '</strong>'+(active?'　<b>已选</b>':'')+'<small>'+(a?a.desc:'不携带改装，保留 '+hero.parts+' 个开局零件。')+'</small></span>',
+      'trait'+(active?' active':''),k)
+  }
+  modal('legacy','遗传',sub('把一项旧改装带到第一天，开局少拿 '+legacyFee+' 个零件。通关时用过的改装会永久收录。')+
+    '<div class="inventory traits">'+entry('')+Object.keys(gifts).filter(k=>list.includes(k)).map(entry).join('')+'</div>',
+    {wide:true,kicker:'已收录 '+list.length+' / '+Object.keys(gifts).length})
 }
 function modal(key,title,body,opts={}){
   toast('')
@@ -3428,13 +3488,29 @@ function manual(){
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
+    item('遗传','通关后，选过的改装会记入图鉴里的手记。开始新局时，可以用 '+legacyFee+' 个开局零件换一项已收录的改装。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
     sub('常规长局可回溯三次，速战一次。险境没有回溯。审判者受到的减速较弱，冲入浮核时会直接摧毁它。'),
     {wide:true,parent:ui.screen==='field'?'menu':''})
 }
+function journal(b){
+  const reached=Math.max(b.day||0,b.wins?7:0,...b.history.map(r=>runInfo(r.mode,r.index).day))
+  const unlocked=b.legacy||[]
+  const entries=journalPages.slice(0,reached).map(([title,body],i)=>
+    '<section class="entryDay"><h3>'+cnDay(i+1)+'　'+title+'</h3><p>'+body+'</p></section>').join('')
+  const endings=b.judges.map(k=>'<section class="entryEnd"><h3>第八日　'+foe[k].name+'</h3><p>'+afterwords[k]+'</p></section>').join('')
+  const entriesLeft=reached<7?sub('进入'+cnDay(reached+1)+'后可以读到下一页。'):''
+  const legacy='<details class="heredity"><summary>遗传目录　'+unlocked.length+' / '+Object.keys(gifts).length+'</summary>'+
+    sub('通关时持有的改装会保留下来。开始新局时，少拿 '+legacyFee+' 个零件就能带走一项。')+
+    '<div class="inventory">'+Object.entries(gifts).filter(([k])=>unlocked.includes(k)).map(([,a])=>
+      '<div class="item">'+icon(a.k)+'<div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('')+'</div></details>'
+  return legacy+heading('值夜手记　'+reached+' / 7')+
+    '<div class="pages">'+entries+entriesLeft+'</div>'+heading('尾声　'+b.judges.length+' / 3')+
+    (endings||sub('守住第七日，留下一页尾声。'))
+}
 function archive(){
   const b=slot.book,marks=checkBadges(b)
-  let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩']]
+  let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩'],['journal','手记']]
     .map(([k,n])=>selectBtn('tab',k,n,k===ui.tab)).join('')+'</div>'
   if(ui.tab==='enemies'){
     html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种敌人后，开放花群阵容。')
@@ -3450,6 +3526,8 @@ function archive(){
     html+=sub('已点亮 '+marks.length+' / '+badges.length+' 枚徽记。')+'<div class="inventory">'+badges.map(a=>
       '<div class="item '+(marks.includes(a.id)?'tint':'lock')+'">'+icon(marks.includes(a.id)?'badge':'lock')+
       '<div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('')+'</div>'
+  }else if(ui.tab==='journal'){
+    html+=journal(b)
   }else{
     html+=sub('已通关 '+b.wins+' 局　失守 '+b.losses+' 局。保留最近 16 局。')
     html+=b.history.length?b.history.map(r=>item((r.won?'守住':'失守')+' · '+formations[r.origin].title+' · '+modeName(r.mode)+(r.danger?' · 险境':''),
@@ -3459,7 +3537,7 @@ function archive(){
 }
 function giftStatus(k){
   const n=game.record.uses[k]||0
-  return item(gifts[k].name,gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
+  return item(gifts[k].name+(game.inherited===k?' · 遗传':''),gifts[k].desc,'<div class="giftStat"><strong>'+n+'</strong><small>'+giftUnits[k]+'</small></div>')
 }
 function loadout(){
   const hero=formations[game.origin]
@@ -3481,7 +3559,8 @@ function startRun(configuration){
     return
   }
   if(slot.game?.phase==='lost'&&!slot.reported)saveResult(slot.book,slot.game)
-  const fresh=newRun({seed,mode:c.mode,origin:c.origin,danger:c.danger})
+  const inherited=slot.book.legacy?.includes(c.inherited)?c.inherited:''
+  const fresh=newRun({seed,mode:c.mode,origin:c.origin,danger:c.danger,inherited})
   ui.config={mode:c.mode,origin:c.origin,danger:c.danger,seed:''}
   ui.rate=0
   slot.reported=false
@@ -3492,6 +3571,13 @@ function startRun(configuration){
 Object.assign(actions,{
   new(){
     ui.config={mode:ui.config.mode,origin:ui.config.origin,danger:false,seed:''}
+    buildSetup()
+  },
+  legacy:legacyChoice,
+  inherit(arg){
+    if(arg&&!slot.book.legacy?.includes(arg))return
+    ui.config.inherited=arg
+    clearSheet()
     buildSetup()
   },
   mode(arg){ui.config.mode=arg;buildSetup()},
@@ -3732,7 +3818,7 @@ function resultView(){
   const html='<p class="lead">'+lead+'</p>'+
     '<div class="results"><span>守住波次<strong>'+s.record.repelled+'</strong></span><span>击破<strong>'+s.record.kills+'</strong></span>'+
     '<span>无损波次<strong>'+s.record.perfect+'</strong></span><span>战斗用时<strong>'+asClock(Math.round(s.record.seconds))+'</strong></span></div>'+
-    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?'本局改装有'+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
+    sub('角色接锯 '+s.record.catches+' 枚，射出折墙 '+s.record.walls+' 次。'+(s.record.tamed?'收养花瓣兵 '+s.record.tamed+' 名。':'')+(s.owned.length?(win?'可遗传的改装有':'本局改装有')+s.owned.map(k=>gifts[k].name).join('、')+'。':''))+
     prize+reportLink(canReview()?'战报与回放':'本波战报')+sub('种子 '+s.seed+'　'+modeName(s.mode)+(s.danger?' · 险境':''))+
     '<div class="actions">'+(!win&&s.retries?btn('retry','回溯本波 · 余 '+s.retries,'solid'):'')+
     btn('replay','同种子重开','line')+btn('finish','返回标题',!win&&s.retries?'line':'solid')+'</div>'
@@ -3877,9 +3963,9 @@ function askEnd(playAgain){
   else endToTitle()
 }
 function again(){
-  const {mode,origin,seed,danger}=game
+  const {mode,origin,seed,danger,inherited}=game
   settle()
-  startRun({mode,origin,seed,danger})
+  startRun({mode,origin,seed,danger,inherited})
 }
 Object.assign(actions,{
   core(){clearDrawer();coreShop()},
@@ -4306,7 +4392,7 @@ function keyboardPilot(dtSeconds){
   h.ty=clamp(h.y+(B*x-A*y)*step,-.2,10.3)
 }
 function trapFocus(e){
-  const list=[...$('sheet').querySelectorAll('button:enabled,input:not([hidden])')]
+  const list=[...$('sheet').querySelectorAll('button:enabled,input:not([hidden]),summary')]
   if(!list.length)return
   if(e.shiftKey&&[list[0],$('sheet')].includes(document.activeElement)){
     e.preventDefault();list.at(-1).focus()
