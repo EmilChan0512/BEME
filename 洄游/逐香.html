@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>洄游 · 逐香</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#24262c;--teal:#11554d;--clay:#85321f;--ground:#b9b9bd}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 "Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;user-select:none;overflow:hidden;overscroll-behavior:none}
+#field{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+header,nav,#tools,#resource,.row{display:flex;align-items:center}
+header{position:fixed;top:max(10px,env(safe-area-inset-top));left:3%;right:3%;justify-content:space-between;pointer-events:none}
+nav,#tools{pointer-events:auto;gap:5px}
+nav{gap:clamp(10px,1.8vw,28px)}
+button{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:42px;padding:3px 6px;color:inherit;cursor:pointer;font:inherit;white-space:nowrap;border:none;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+button:hover:enabled,button:focus-visible{color:var(--teal)}
+button:focus-visible{outline:2px solid var(--teal)}
+button:disabled{opacity:.36;cursor:default}
+button:active:enabled{transform:scale(.95)}
+nav button{letter-spacing:.09em;padding:0;min-width:35px;font-weight:500;color:#555660}
+nav [aria-pressed=true],.link{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px;font-weight:700;color:var(--ink)}
+#speed{font-weight:600}
+#undo{gap:5px}
+#undo span{font-size:13px}
+#resource{gap:7px;color:#4b3716;position:fixed;top:max(22px,calc(env(safe-area-inset-top) + 12px));left:50%;transform:translateX(-50%);font-weight:600;white-space:nowrap}
+#resource svg{width:15px;height:20px}
+#headline{position:fixed;left:3%;right:3%;top:max(67px,calc(env(safe-area-inset-top) + 54px));text-align:center;pointer-events:none}
+#headline h1{font-size:clamp(17px,1.6vw,22px);font-weight:600;letter-spacing:.04em;margin:0 0 5px}
+#sub{color:#404248;font-size:14px}
+#headline.live h1{font-size:16px;font-weight:500}
+#headline.live #sub{font-size:13px;color:var(--teal)}
+#headline .row{justify-content:center;gap:14px}
+.row button{pointer-events:auto}
+#center{position:fixed;right:3%;bottom:3%;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+dialog{background:#d1d1d4;border:0;margin:auto;color:inherit;max-width:min(424px,94%);max-height:94%;padding:22px 24px;line-height:1.65}
+dialog::backdrop{background:rgba(38,40,45,.28)}
+dialog h2{font-size:18px;margin:0 0 12px}
+dialog p{font-size:14px;margin:8px 0}
+dialog .row{justify-content:space-between;margin-top:13px;gap:9px}
+dialog .row button{font-size:14px}
+#danger{color:var(--clay)}
+#hintFoot{color:#484b52;font-size:12px;border-top:1px solid #aeafb4;padding-top:9px;margin-top:12px}
+#toPlay{margin-left:auto}
+[hidden]{display:none!important}
+@media(max-width:820px){
+  header{left:2.8%;right:2.3%}
+  #tools{gap:0} #tools button{min-width:35px;padding:0 6px}
+  #undo span{display:none}
+  nav{gap:10px}
+  nav button{font-size:14px;min-width:30px}
+  #sub{font-size:13px}
+  #resource{font-size:14px}
+}
+@media(max-width:650px){
+  #resource{position:static;transform:none;justify-content:center;font-size:13px;margin-bottom:6px}
+  #headline{top:max(52px,calc(env(safe-area-inset-top) + 47px));left:2%;right:2%}
+  #resource svg{height:15px;width:12px}
+  #headline.live h1{font-size:14px}
+  #sub,#headline.live #sub{font-size:12px}
+  #headline h1{font-size:16px}
+}
+@media(max-width:375px){
+  #tools button{min-width:30px;padding:0 4px}
+  button svg{width:17px;height:17px}
+  nav{gap:7px}nav button{font-size:13px}
+  #headline h1{font-size:15px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  header{top:0} #resource{top:11px}
+  #headline{top:39px}
+  #headline h1,#headline.live h1{font-size:14px;margin:0}
+  #sub,#headline.live #sub{font-size:12px}
+  #resource{font-size:12px}
+  #resource svg{height:15px}
+  #headline .row button{min-height:30px}
+}
+</style>
+</head>
+<body>
+<canvas id="field" tabindex="0" aria-label="点空地或活物散香，按住可停表瞄准。拖动平移，用方向键可移动光标，回车放香。"></canvas>
+<header>
+ <nav aria-label="切换实验">
+  <button data-mode="0">逐香</button>
+  <button data-mode="1">寄生</button>
+  <button data-mode="2">迁巢</button>
+ </nav>
+ <div id="tools">
+  <button id="undo" title="回到上一次放香前 (Z)" aria-label="回溯" disabled><svg viewBox="0 0 24 24"><path d="M10 5 2 12 10 19ZM22 5 14 12 22 19Z"/></svg><span>回溯</span></button>
+  <button id="speed" title="切换倍速 (F)">1×</button>
+  <button id="pause" title="开始 / 暂停 (空格)" aria-label="播放"><svg viewBox="0 0 24 24"><path id="symbol" fill="currentColor" d="M7 4 20 12 7 20Z"/></svg></button>
+  <button id="reset" title="重开 (R)" aria-label="重开"><svg viewBox="0 0 24 24"><path d="M4 5V11H10M4 11A8 8 0 1 1 5 17"/></svg></button>
+  <button id="audio" title="开关音效 (M)" aria-label="开启音效"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="soundPath" d="M16 10 21 15M21 10 16 15"/></svg></button>
+  <button id="info" aria-label="玩法" title="玩法 (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9A3 3 0 1 1 14 11.3L12 13V14M12 17V17.1"/></svg></button>
+ </div>
+</header>
+<div id="headline">
+ <div id="resource"><svg viewBox="0 0 18 24"><path fill="#f3bd4d" stroke="#604824" stroke-width="1.3" d="M9 1 17 11 9 23 1 11Z"/><path fill="#ffedac" d="M9 2 10 14 2 11Z"/><path fill="#b77721" d="M10 14 16 11 9 22Z"/></svg><span id="balance"></span></div>
+ <h1 id="message" role="status"></h1>
+ <div id="sub"></div>
+ <div class="row" id="end" hidden><button class="link" id="retry">重来</button><button class="link" id="back">回溯</button><button class="link" id="next"></button></div>
+</div>
+<button id="center" hidden>回到场上</button>
+<dialog id="menu" aria-labelledby="menuTitle">
+ <h2 id="menuTitle"></h2>
+ <div id="explain"></div>
+ <div class="row"><button id="danger" hidden></button><button id="shuffle" hidden>换个开局</button><button id="toPlay" class="link">继续</button></div>
+</dialog>
+<script id="life">
+// 所有生命共享同一个空间。世界坐标独立于屏幕和镜头，30 步为一秒。
+const dt=1/30,W=1000,H=540,tau=Math.PI*2
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const alive=(s,k)=>s.units.filter(u=>u.hp>0&&u.kind===k)
+function rand(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296}
+function add(s,kind,x,y){
+  const max=kind==='worker'?2:3
+  const u={kind,x,y,id:++s.uid,vx:0,vy:0,hp:max,max,root:0,load:0,work:0,stuck:0,
+    cool:0,stop:0,flash:0,shield:0,embryo:false,run:0,facing:kind==='worker'?0:Math.PI}
+  s.units.push(u)
+  return u
+}
+function spawn(mode=0,seed=9){
+  const s={mode,seed,rng:seed,frame:0,t:0,uid:0,units:[],mines:[],trail:[],fx:[],signal:null,
+    food:mode===0?4:6,home:{kind:'home',id:0,x:mode===2?107:144,y:275,hp:10,max:10,flash:0},
+    goal:{x:891,y:273},next:6,wave:0,refill:0,stats:{returned:0,bites:0,hits:0,hatched:0,lost:0,casts:0},
+    result:'',notice:'',until:0}
+  const scatter=([x,y])=>seed===9?[x,y]:[clamp(x+(rand(s)-.5)*80,65,934),clamp(y+(rand(s)-.5)*116,58,484)]
+  const mines=mode===2?[[343,125],[645,408]]:[[454,112],[495,433],[788,265]]
+  if(mode!==1)for(const [x,y] of mines.map(scatter))s.mines.push({x,y,kind:'mine',n:mode===2?5:3,value:1})
+  const team=mode===1?[[350,218],[374,330],[275,272],[240,152],[211,396]]:
+    [[362,149],[300,364],[206,217],[233,336],[422,416],[283,126]]
+  for(const [i,[x,y]] of team.map(scatter).entries()){
+    const w=add(s,'worker',x,y)
+    if(i<2&&mode!==1){
+      w.load=1
+      const p=s.mines[i]
+      for(let j=0;j<7;j++)trace(s,{x:x+(p.x-x)*j/7,y:y+(p.y-y)*j/7},1)
+    }
+  }
+  const pack=mode===1?[[482,250],[545,167],[631,330],[703,195],[799,272]]:
+    mode===2?[[540,100],[614,176],[700,245],[796,413]]:
+    [[591,178],[708,94],[777,162],[840,381],[678,412]]
+  for(const [x,y] of pack.map(scatter))add(s,'hunter',x,y)
+  return s
+}
+function effect(s,type,p,extra={}){
+  s.fx.push({type,x:p.x,y:p.y,t:s.t,...extra})
+}
+function note(s,msg,seconds=2.6){s.notice=msg;s.until=s.t+seconds}
+function mark(s,p,id=null){
+  if(s.result||s.food<1||!Number.isFinite(p.x+p.y))return false
+  const target=id==null?null:s.units.find(u=>u.id===id&&u.hp>0)
+  if(id!=null&&!target)return false
+  if(!target&&(p.x<0||p.y<0||p.x>W||p.y>H))return false
+  s.food--;s.stats.casts++
+  s.signal={id,x:p.x,y:p.y,until:s.t+6.5,chain:0}
+  effect(s,'pulse',target||p)
+  if(target?.kind==='worker'){target.stuck=0;target.root=0}
+  note(s,target?.kind==='hunter'?'它带上了香味。同类正在转向。':
+    target?'带香的个体无法扎根。':s.mode===2?'母巢和猎群都闻到了。':'香味会把两边一起引来。',1.9)
+  return true
+}
+function scent(s){
+  const m=s.signal
+  if(!m||m.until<=s.t)return null
+  return m.id==null?m:s.units.find(u=>u.id===m.id&&u.hp>0)||null
+}
+function trace(s,p,power){
+  // 搬运形成的痕迹会叠加，也会随时间衰减。沿原路往返更容易招来追踪者。
+  let i=s.trail.length
+  while(i--){
+    const a=s.trail[i]
+    if(Math.abs(p.x-a.x)<16&&Math.abs(p.y-a.y)<16){
+      a.power=Math.min(5,a.power+power);a.life=8
+      return
+    }
+  }
+  s.trail.push({x:p.x,y:p.y,power,life:8,kind:'trail'})
+}
+function nearest(list,p,range,test){
+  let best=null
+  for(const u of list){
+    if(u===p||u.hp<=0||!test(u))continue
+    const d=dist(p,u)
+    if(d<range){range=d;best=u}
+  }
+  return best
+}
+// 同一气味的两种读法。采集体顺着返程留下的足迹向外找食，猎手追逐新鲜的部分。
+function choose(s,u){
+  const hunter=u.kind==='hunter',m=scent(s)
+  if(!hunter&&u.load)return s.home
+  if(m&&m!==u&&(!hunter||dist(u,m)<600))return m
+  if(hunter&&u.embryo)return u.exit
+  let score=0,best=null
+  const weigh=(p,v)=>{if(v>score){score=v;best=p}}
+  if(hunter){
+    weigh(s.home,1.35/(dist(u,s.home)+90))
+    for(const a of s.units){
+      if(a.hp<=0||a.kind!=='worker'||a.shield>0)continue
+      const r=dist(u,a)
+      if(r<255||a.load)weigh(a,(a.load?3.5:1.6)/(r+44))
+    }
+  }else{
+    for(const p of s.mines)if(p.n){
+      const crowd=s.units.filter(a=>a.kind==='worker'&&dist(a,p)<53).length
+      weigh(p,(p.value===2?2.2:1)/((dist(u,p)+58)*(1+crowd*.42)))
+    }
+  }
+  const radius=dist(s.home,u)
+  for(const t of s.trail){
+    const d=dist(u,t)
+    if(d>388||d<30)continue
+    const out=dist(s.home,t)-radius
+    if(hunter?out>48:out<28)continue
+    const w=(hunter?1.4:1)*t.power*(t.life/8)/(d+60)
+    weigh(t,w)
+  }
+  if(best)return best
+  const a=u.id*2.4+s.t*.24
+  return {x:s.home.x+100+Math.cos(a)*122,y:s.home.y+Math.sin(a)*137}
+}
+function walk(u,p,speed,s,spread=20){
+  const d=dist(u,p)||1
+  let vx=(p.x-u.x)/d*Math.min(speed,d*6),vy=(p.y-u.y)/d*Math.min(speed,d*6)
+  for(const a of s.units){
+    if(a===u||a.hp<=0||a===p)continue
+    const gap=dist(a,u)
+    if(gap>0&&gap<spread){
+      const f=(spread-gap)*6/gap
+      vx+=(u.x-a.x)*f;vy+=(u.y-a.y)*f
+    }
+  }
+  u.vx+=(vx-u.vx)*.2;u.vy+=(vy-u.vy)*.2
+  if(Math.hypot(u.vx,u.vy)>8)u.facing=Math.atan2(u.vy,u.vx)
+  u.x=clamp(u.x+u.vx*dt,12,W-12);u.y=clamp(u.y+u.vy*dt,16,H-12)
+}
+function spill(s,p,value=2){
+  s.mines.push({x:p.x,y:p.y,kind:'drop',value,n:1,until:s.t+11})
+  effect(s,'spark',p,{color:'gold'})
+}
+function hatch(s,p,count){
+  for(let i=0;i<count;i++){
+    const a=i*tau/count+s.t
+    const w=add(s,'worker',clamp(p.x+Math.cos(a)*32,25,975),clamp(p.y+Math.sin(a)*31,24,516))
+    w.shield=1.35
+  }
+  s.stats.hatched+=count
+  effect(s,'birth',p,{text:'+'+count})
+}
+function die(s,u){
+  u.hp=0
+  effect(s,'shatter',u,{color:u.kind==='hunter'?'red':'teal'})
+  if(u.kind==='worker'){s.stats.lost++;if(u.load)spill(s,u,u.load)}
+  if(s.signal?.id===u.id){s.signal.id=null;s.signal.x=u.x;s.signal.y=u.y}
+}
+function shoot(s,w,target){
+  w.cool=.96
+  s.stats.hits++
+  effect(s,'beam',w,{toX:target.x,toY:target.y})
+  target.flash=.14;target.hp--
+  if(target.hp<=0){
+    if(target.embryo){hatch(s,target,1);note(s,'白塔击破宿主，救回了一只。')}
+    die(s,target)
+    if(target.max>3)spill(s,target,Math.min(10,target.max-1))
+  }
+}
+function collect(s,w){
+  const host=scent(s)===w
+  const red=nearest(s.units,w,153,a=>a.kind==='hunter'&&!a.embryo)
+    ||nearest(s.units,w,153,a=>a.kind==='hunter')
+  if(!host&&!w.load&&red&&dist(w,red)<(w.root>0?151:115))w.stuck=s.t+.85
+  const anchoring=w.stuck>s.t&&!host&&!w.load
+  w.root=clamp(w.root+(anchoring?dt*2.65:-dt*3.6),0,1)
+  if(w.root>0){
+    w.vx=w.vy=0
+    if(red&&w.root>=1&&w.cool<=0)shoot(s,w,red)
+    return
+  }
+  if(w.load){
+    walk(w,s.home,83,s,26)
+    if(s.frame%6===0)trace(s,w,1)
+    if(dist(w,s.home)<49){
+      s.food+=w.load;s.stats.returned+=w.load
+      s.home.hp=Math.min(s.home.max,s.home.hp+1)
+      effect(s,'bank',w,{text:'+'+w.load})
+      w.load=0
+      if(s.mode!==1&&s.stats.returned>=s.stats.hatched*4+4&&alive(s,'worker').length<13)hatch(s,s.home,1)
+    }
+    return
+  }
+  const p=nearest(s.mines,w,30,m=>m.n>0)
+  if(p){
+    w.work+=dt
+    if(w.work>=(p.kind==='drop'?.18:.74)){
+      w.work=0;w.load=p.value;p.n--;trace(s,p,1.8)
+      effect(s,'pick',p)
+    }
+  }else{
+    w.work=0
+    walk(w,choose(s,w),host?86:96,s,37)
+  }
+}
+function eat(s,red,prey){
+  const marked=scent(s)===prey,kin=prey.kind==='hunter'
+  red.stop=.47;red.cool=.75;red.vx=red.vy=0
+  effect(s,'snap',prey,{color:'red'})
+  if(kin){
+    s.stats.bites++
+    if(prey.embryo){
+      hatch(s,prey,3)
+      note(s,'宿主被吞，三只幼体破壳。')
+    }
+    const bulk=1+prey.max-3
+    red.max=Math.min(19,red.max+bulk);red.hp=Math.min(red.max,red.hp+bulk)
+    effect(s,'grow',red,{fromX:prey.x,fromY:prey.y})
+  }else if(s.mode===1){
+    red.embryo=true
+    red.exit={x:red.x>500?990:10,y:red.y<270?16:524}
+    note(s,'胚胎在红色体内。让另一只吞掉它。')
+  }
+  if(marked){
+    const m=s.signal
+    m.id=red.id;m.chain++;m.bond=s.t+.32
+    red.run=1.35
+    if(kin){
+      effect(s,'chain',red,{text:'×'+m.chain})
+      if(!prey.embryo)note(s,'香味转到了吞食者身上。',1.6)
+    }
+  }
+  die(s,prey)
+}
+function hunt(s,u){
+  if(u.stop>0)return
+  const m=scent(s),p=choose(s,u)
+  const escape=u.embryo&&(!m||m===u)
+  const speed=escape?71:m&&m!==u&&p===m?136:u.run>0?96:68+Math.min(26,s.t*.37)
+  walk(u,p,speed,s,31)
+  if(escape&&dist(u,u.exit)<22){
+    die(s,u);note(s,'宿主逃走了，胚胎也被带走了。')
+    return
+  }
+  if(u.cool>0||escape)return
+  // 气味覆盖平时的猎食偏好。地面的假气味会很快被第一只咬到它的猎手沾上。
+  if(m&&m!==u&&p===m){
+    if(dist(u,m)<28){
+      if(s.signal.bond>s.t)return
+      if(m===s.signal){
+        s.signal.id=u.id;s.signal.bond=s.t+.3;u.stop=.32
+        effect(s,'pulse',u);note(s,'第一只碰到香味的猎手沾上了它。',1.8)
+      }else eat(s,u,m)
+      return
+    }
+    if(dist(u,s.home)>47)return
+  }
+  const victim=nearest(s.units,u,29,a=>a.kind==='worker'&&a.shield<=0)
+  if(victim){
+    if(victim.root>.6&&victim.hp>1){
+      victim.hp--;victim.flash=.18;u.cool=.8;u.stop=.44
+      effect(s,'snap',victim,{color:'red'})
+    }else eat(s,u,victim)
+  }else if(dist(u,s.home)<48){
+    u.cool=1;u.stop=.72
+    s.home.hp--;s.home.flash=.2
+    effect(s,'snap',s.home,{color:'red'})
+  }
+}
+function arrive(s){
+  const a=rand(s),n=(s.mode===1?4:3)+Math.min(4,Math.floor(s.wave/2))
+  for(let j=0;j<n;j++){
+    const b=(a+j*.05)%1
+    const edge=s.wave%3===1
+    const x=edge?310+650*b:967-j%2*37
+    const y=edge?(a>.5?21:519):45+450*b
+    add(s,'hunter',x,y)
+  }
+  s.next=s.t+Math.max(4.1,8.25-s.wave*.53)
+  s.wave++
+}
+function step(s){
+  if(s.result)return
+  s.t=++s.frame*dt
+  if(s.signal&&s.t>=s.signal.until)s.signal=null
+  s.fx=s.fx.filter(f=>s.t-f.t<1)
+  for(const a of s.trail)a.life-=dt
+  s.trail=s.trail.filter(a=>a.life>0)
+  s.mines=s.mines.filter(p=>p.n>0&&(!p.until||p.until>s.t))
+  if(s.t>=s.next)arrive(s)
+  if(s.food<=0||s.mode!==0&&s.food<6){
+    s.refill+=dt
+    if(s.refill>=6){s.refill=0;s.food++;effect(s,'bank',s.home,{text:'+1'})}
+  }
+  s.home.flash-=dt
+  if(s.mode===2){
+    const m=scent(s)
+    if(m&&dist(s.home,m)<285){
+      const d=dist(s.home,m)
+      if(d>12){
+        s.home.x+=(m.x-s.home.x)*dt*34/d
+        s.home.y+=(m.y-s.home.y)*dt*34/d
+      }
+    }
+  }
+  for(const u of [...s.units]){
+    if(u.hp<=0)continue
+    u.cool-=dt;u.flash-=dt;u.shield-=dt;u.stop-=dt;u.run-=dt
+    if(u.kind==='worker')collect(s,u)
+    else hunt(s,u)
+  }
+  s.units=s.units.filter(u=>u.hp>0)
+  // 各自占住一小块空间。塔展开时会把身边尚未扎根的个体推开。
+  const group=alive(s,'worker')
+  for(let i=0;i<group.length;i++)for(let j=0;j<i;j++){
+    const a=group[i],b=group[j],d=dist(a,b),gap=25+11*(a.root+b.root)
+    if(d>=gap)continue
+    const dx=d?(b.x-a.x)/d:1,dy=d?(b.y-a.y)/d:0,push=(gap-d)*.36
+    const f=push*(1+.85*(b.root-a.root)),g=push*2-f
+    a.x=clamp(a.x-dx*f,12,W-12);a.y=clamp(a.y-dy*f,16,H-12)
+    b.x=clamp(b.x+dx*g,12,W-12);b.y=clamp(b.y+dy*g,16,H-12)
+  }
+  const n=group.length
+  if(s.home.hp<=0)s.result='母巢被攻破'
+  else if(n===0&&!s.units.some(u=>u.embryo))s.result='最后一只也消失了'
+  else if(s.mode===0&&s.food>=24)s.result='新巢成熟'
+  else if(s.mode===1&&n>=12)s.result='寄生群落诞生'
+  else if(s.mode===2&&dist(s.home,s.goal)<58)s.result='迁巢成功'
+  s.won=!!s.result&&n>0&&s.home.hp>0
+}
+</script>
+<script id="scene">
+const $=id=>document.getElementById(id)
+const field=$('field'), ctx=field.getContext('2d')
+const TAU=2*Math.PI
+const white=['#fcfcfd','#e4e5e8','#a0a4ad','#cdd0d5']
+const teal=['#a4e5d8','#51b6a6','#236d68','#368e84']
+const clay=['#ffb39c','#e47a5f','#ae4839','#cb5944']
+const gold=['#fff1b1','#f6c55f','#bd7c26','#df9f38']
+const dark=['#676972','#535762','#373b45','#454954']
+const ink='#343842', shade='#81838e'
+
+let game=spawn(0),past=[],paused=true,ready=true,rate=1,time=0,stamp=performance.now()
+let width,height,pixel,portrait,zoom,physical,mid,offsetX=0,offsetY=0,drag=null,cursor=null
+const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)').matches
+const modes=['逐香','寄生','迁巢']
+const rgb={teal,red:clay,gold}
+function project(p){
+  return portrait?[width/2+(p.y-H/2)*physical+offsetX,mid-(p.x-W/2)*physical+offsetY]:
+    [width/2+(p.x-W/2)*physical+offsetX,mid+(p.y-H/2)*physical+offsetY]
+}
+function world(x,y){
+  const a=(x-width/2-offsetX)/physical,b=(y-mid-offsetY)/physical
+  return {x:W/2+(portrait?-b:a),y:H/2+(portrait?a:b)}
+}
+function sizeOf(u){return u.kind==='hunter'?Math.min(1.94,.92+(u.max-3)*.114):.83+u.root*.13}
+function spritePoint(u){
+  const q=project(u)
+  q[1]-=zoom*sizeOf(u)*(u.kind==='hunter'?14:13+u.root*42)
+  return q
+}
+function resize(){
+  width=field.clientWidth;height=field.clientHeight;pixel=Math.min(3,devicePixelRatio||1)
+  field.width=Math.round(width*pixel);field.height=Math.round(height*pixel)
+  portrait=height>width*1.13
+  const top=portrait?Math.max(146,$('headline').getBoundingClientRect().bottom+11):height<=480?94:136
+  const room=Math.max(80,height-top-12)
+  mid=top+room/2
+  physical=portrait?Math.min(width/(H+22),room/(W+52)):Math.min(width/(W+25),room/(H+15))
+  zoom=physical*(width<520?1.16:1.06)
+  offsetX=offsetY=0;drag=null;cursor=null;$('center').hidden=true
+  paint()
+}
+function polygon(points,color,line=ink,weight=1){
+  ctx.beginPath()
+  for(const p of points)ctx.lineTo(p[0],p[1])
+  if(color){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+  if(line){ctx.lineWidth=weight;ctx.strokeStyle=line;ctx.stroke()}
+}
+function place(x,y){
+  ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom)
+}
+function ring(r,z,n=4,angle=.28){
+  return Array.from({length:n},(_,i)=>{
+    const a=angle+i*TAU/n
+    return [Math.cos(a)*r,Math.sin(a)*r*.66-z]
+  })
+}
+// 正交投影下的棱柱及投影。所有物体共用一束斜光。
+function solid(r1,r2,z,h,p=white,n=4,angle=.28){
+  const bottom=ring(r1,z,n,angle),top=ring(r2,z+h,n,angle)
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    if(bottom[i][0]<bottom[j][0])continue
+    const normal=Math.cos(angle+(i+.5)*TAU/n)
+    polygon([bottom[i],bottom[j],top[j],top[i]],normal>.29?p[2]:normal<-.27?p[1]:p[3],ink,.85)
+  }
+  polygon(top,p[0],ink,.95)
+}
+function shadow(w,h,offset=0){
+  polygon([[-w,-4],[w,1],[w*.52,9],[-w*.56,9],
+    [-h*.4-w*.62,3-h*.16],[-h*.45-w*.62,-h*.23],
+    [-h-w*.43,-h*.41+offset],[-h,-h*.48+offset],[-h+w*.51,-h*.43+offset],
+    [-h*.41+w*.5,-h*.26],[-h*.33+w*.64,-h*.24]],shade,null)
+}
+function diamond(x,y,r,p,angle=0){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+  const a=[0,-r*1.33],b=[-r,0],c=[0,r*1.12],d=[r,0],m=[r*.12,r*.21]
+  polygon([a,b,c,d],p[3])
+  polygon([a,b,m],p[0],null)
+  polygon([a,d,m],p[1],null)
+  polygon([m,c,d],p[2],null)
+  polygon([a,b,c,d,a],null,ink,1.05)
+  polygon([b,m,d],null,ink,.65)
+  ctx.restore()
+}
+function crystal(){
+  for(const [x,y,r,tilt] of [[-14,-7,10,-.4],[4,-17,15,.2],[16,-3,8,.56],[-3,-3,9,-.12]]){
+    diamond(x,y,r,gold,tilt)
+  }
+}
+function core(s,u){
+  const style=u.id==='home'?teal:clay
+  if(!u.hp){solid(36,32,0,7,white);solid(23,20,7,4,dark);return}
+  solid(51,48,0,7,white,6)
+  solid(45,42,7,9,style,6)
+  solid(43,34,16,18,white,6)
+  solid(29,29,34,3,dark,6)
+  solid(20,20,37,3,style,6)
+  for(const d of [-1,1]){
+    ctx.save();ctx.translate(28*d,-4)
+    solid(11,8,18,36,white)
+    solid(8,8,54,3,style)
+    ctx.restore()
+  }
+  diamond(0,-65+Math.sin(2.8*s.t)*2.2,17,style)
+  if(u.hp<u.max){
+    ctx.fillStyle='#555862';ctx.fillRect(-30,43,60,4)
+    ctx.fillStyle=style[0];ctx.fillRect(-30,43,60*u.hp/u.max,4)
+  }
+}
+
+function worker(s,u){
+  const k=u.root*u.root*(3-2*u.root)
+  const lift=(1-k)*(5+1.4*Math.sin(6*s.t+u.id))
+  const z=lift+43*k
+  if(k>0){
+    solid(16+18*k,16+15*k,0,k*6,white)
+    solid(15+15*k,14+15*k,k*6,k*5,teal)
+    solid(15+15*k,12+6*k,k*11,k*29,white)
+    solid(12+8*k,12+8*k,k*40,k*5,dark)
+  }
+  solid(19,19,z,18,teal)
+  if(k>.02){
+    for(const d of [-1,1]){
+      ctx.save();ctx.translate(d*16*k,d*3*k)
+      solid(7,6,z+1,27*k,white)
+      ctx.restore()
+    }
+    solid(13,12,z+18,3*k,white)
+    diamond(0,-z-24,5,teal)
+  }
+  if(u.returning)diamond(0,-z-29,7.5,gold)
+  else if(u.load>0&&k===0)diamond(0,-z-28,7.5*Math.min(u.load/.74,1),gold)
+}
+
+function hunter(u){
+  const wobble=reduceMotion?0:1.9*Math.sin(5*game.t+u.id)
+  ctx.translate(0,-14+wobble)
+  ctx.rotate(u.facing+(portrait?-Math.PI/2:0))
+  const jaw=u.stop>0?5:0
+  const a=[21,0],b=[-11,-15-jaw],c=[-17,0],d=[-11,15+jaw],m=[-4,2]
+  polygon([a,b,c,d],clay[1])
+  polygon([a,m,b],clay[0],null)
+  polygon([a,m,d],clay[2],null)
+  polygon([a,b,c,d,a],null,ink,1)
+  polygon([a,m,c],null,ink,.8)
+  if(u.max>3){
+    for(const j of [-1,1])polygon([[-9,2*j],[-10,13*j],[-22,11*j]],clay[3],ink,.8)
+    diamond(-6,0,Math.min(7,3+(u.max-3)*.48),gold)
+  }
+  if(u.embryo)diamond(0,0,8,teal)
+}
+function ellipse(x,y,r,c,a=1,thick=1,progress=1){
+  ctx.save()
+  ctx.strokeStyle=c;ctx.lineWidth=thick;ctx.globalAlpha*=a
+  ctx.beginPath();ctx.ellipse(x,y,r,r*.63,0,-Math.PI/2,-Math.PI/2+tau*progress);ctx.stroke()
+  ctx.restore()
+}
+function puff(p,r,t,c=gold){
+  const [x,y]=project(p)
+  place(x,y)
+  ellipse(0,0,r+25*t,c[2],.78*(1-t),1.8)
+  for(let j=0;j<7;j++){
+    const a=tau*j/7+3*t
+    const dx=Math.cos(a)*(r+2),dy=Math.sin(a)*r*.68-25*t
+    ctx.globalAlpha=1-t
+    polygon([[dx-2,dy],[dx,dy-4],[dx+2,dy]],c[0],null)
+  }
+  ctx.restore()
+}
+function aroma(s,m){
+  const [x,y]=project(m),r=m.kind?29*sizeOf(m):25
+  const f=clamp((s.signal.until-s.t)/6.5,0,1)
+  place(x,y)
+  ellipse(0,0,r+1.3,ink,.4,4.1)
+  ellipse(0,0,r+1.3,gold[1],1,3.1,f)
+  ctx.restore()
+  for(const n of [0,.5])puff(m,r,reduceMotion?.25:(s.t*1.2+n)%1)
+}
+function spray(f,t){
+  const [x,y]=project(f),p=rgb[f.color]||gold
+  place(x,y);ctx.globalAlpha=1-t
+  for(let j=0;j<9;j++){
+    const a=tau*j/9+f.t,r=(23+(j%3)*10)*Math.sqrt(t)
+    const dx=Math.cos(a)*r,dy=Math.sin(a)*r*.65-12-62*t+72*t*t
+    polygon([[dx-4,dy+3],[dx+1,dy-5],[dx+4,dy]],p[j%3],null)
+  }
+  ctx.restore()
+}
+function feedback(s){
+  for(const f of s.fx){
+    const t=s.t-f.t
+    const [x,y]=project(f)
+    if(f.type==='beam'&&t<.25){
+      const q=project({x:f.toX,y:f.toY})
+      ctx.save();ctx.globalAlpha=1-t*4
+      const path=[[x,y-62*zoom],[q[0],q[1]-16*zoom]]
+      polygon(path,null,teal[2],5.8*zoom);polygon(path,null,white[0],2.2*zoom)
+      ctx.restore()
+    }
+    if(f.type==='pulse'&&t<.5)puff(f,44,t*2)
+    if(f.type==='grow'&&t<.32){
+      const k=t/.32,[x0,y0]=project({x:f.fromX,y:f.fromY})
+      place(x0+(x-x0)*k,y0+(y-y0)*k)
+      diamond(0,-19-30*Math.sin(k*Math.PI),7-2*k,gold);ctx.restore()
+    }
+    if(f.type==='snap'&&t<.45)puff(f,16,t/.45,clay)
+    if(f.type==='shatter'||f.type==='spark'||f.type==='birth')spray(f,t)
+    if(f.text&&!(f.type==='chain'&&s.fx.some(a=>a.type==='chain'&&a.t>f.t))){
+      ctx.save()
+      ctx.textAlign='center';ctx.globalAlpha=Math.min(1,2-2*t)
+      ctx.font='bold '+Math.max(14,19*zoom)+'px "Segoe UI",sans-serif'
+      ctx.fillStyle=f.type==='chain'?'#842c1b':f.type==='birth'?'#145550':'#694412'
+      ctx.fillText(f.text,x,y-((f.type==='chain'?75:46)+35*t)*zoom);ctx.restore()
+    }
+  }
+}
+function scene(s){
+  ctx.setTransform(pixel,0,0,pixel,0,0)
+  ctx.fillStyle='#b9b9bd';ctx.fillRect(0,0,width,height)
+  ctx.lineJoin='round';ctx.lineCap='round'
+  ctx.save()
+  ctx.beginPath()
+  const clipTop=$('headline').getBoundingClientRect().bottom+2
+  ctx.rect(0,clipTop,width,height-clipTop);ctx.clip()
+  if(s.mode===2){
+    const [x,y]=project(s.home)
+    ctx.save();ctx.setLineDash([2*zoom,9*zoom])
+    ctx.strokeStyle='#16605a';ctx.lineWidth=1.4*zoom;ctx.globalAlpha=.52
+    ctx.beginPath();ctx.arc(x,y,285*physical,0,tau);ctx.stroke();ctx.restore()
+    const [a,b]=project(s.goal)
+    place(a,b)
+    ellipse(0,0,64,'#6b4815',.8,1.5)
+    ellipse(0,0,54,'#fff0b7',.86,3)
+    for(let i=0;i<6;i++)diamond(Math.cos(i*tau/6)*54,Math.sin(i*tau/6)*34-4,6,gold)
+    ctx.restore()
+  }
+  for(const t of s.trail){
+    const [x,y]=project(t)
+    place(x,y);ctx.globalAlpha=.18+.42*(t.life/8)
+    const r=Math.sqrt(t.power)*3.8*(.4+t.life*.075)
+    polygon([[-r,0],[0,-r*.62],[r,0],[0,r*.62]],teal[2],null)
+    ctx.restore()
+  }
+  const m=scent(s)
+  if(m)aroma(s,m)
+  if(ready&&!cursor&&!reduceMotion){
+    const target=s.mode===2?{x:327,y:264}:alive(s,s.mode===1?'worker':'hunter')[0]
+    if(target)puff(target,26,(time*.77)%1)
+  }
+  const list=[]
+  function put(p,w,h,draw){
+    const [x,y]=project(p)
+    list.push({x,y,p,w,h,draw})
+  }
+  for(const p of s.mines)put(p,p.kind==='mine'?24:14,32,()=>{
+    if(p.kind==='mine'){
+      ctx.scale(.72+.085*p.n,.72+.085*p.n)
+      crystal()
+    }else{
+      diamond(0,-17,14,gold)
+      if(p.value>=4)diamond(13,-8,7,gold)
+    }
+  })
+  put(s.home,47,96,()=>core(s,{...s.home,id:'home'}))
+  for(const u of s.units){
+    const r=sizeOf(u)
+    put(u,(18+12*u.root)*r,(32+48*u.root)*r,()=>{
+      if(u.shield>0)ellipse(0,0,23,teal[0],.8,2)
+      ctx.scale(r,r)
+      if(u.kind==='worker')worker(s,{...u,returning:!!u.load,load:u.work})
+      else hunter(u)
+    })
+  }
+  list.sort((a,b)=>a.y-b.y)
+  for(const a of list){
+    place(a.x,a.y);ctx.globalAlpha=.95
+    shadow(a.w,a.h);ctx.restore()
+  }
+  for(const a of list){
+    place(a.x,a.y)
+    if(m?.kind&&a.p!==m&&a.p.root>.15){
+      const [cx,cy]=spritePoint(m)
+      if(Math.abs(cx-a.x)<40*zoom&&cy<a.y+8*zoom&&cy>a.y-88*zoom)ctx.globalAlpha=.44
+    }
+    if(a.p.flash>0&&!reduceMotion)ctx.translate(Math.sin(80*s.t)*3,0)
+    if(!reduceMotion&&a.p.kind==='hunter'&&a.p.stop>.22){
+      const k=1+.18*Math.sin((a.p.stop-.22)*4*Math.PI)
+      ctx.scale(k,k)
+    }
+    a.draw();ctx.restore()
+    if(a.p.kind==='hunter'&&a.p.hp<a.p.max){
+      place(a.x,a.y)
+      ctx.fillStyle=ink;ctx.fillRect(-14,15,28,3)
+      ctx.fillStyle=clay[0];ctx.fillRect(-14,15,28*a.p.hp/a.p.max,3);ctx.restore()
+    }
+  }
+  if(m){
+    const [x,y]=project(m)
+    place(x,y)
+    const z=m.kind?sizeOf(m)*(m.kind==='hunter'?43:52):20
+    diamond(0,-z-2*Math.sin(7*s.t),m.embryo?11:7,m.embryo?teal:gold)
+    ctx.restore()
+  }
+  feedback(s)
+  if(cursor&&!s.result&&!$('menu').open){
+    const [x,y]=project(cursor)
+    place(x,y)
+    ellipse(0,0,31,ink,.8,1.4)
+    if(!cursor.id)ellipse(0,0,4,ink,1,1.7)
+    ctx.restore()
+  }
+  ctx.restore()
+}
+const slogans=['点一只红色猎手，看谁会回头。','试着让一只青绿个体被吃掉。','在虚线圈内放香，带母巢去金环。']
+const intro=['攒够 24 养分。每次放香花 1 点，双方都会闻到。','宿主再被同类吞掉，就会孵出三只。目标 12 只。','虚线圈外只能引诱猎群，母巢闻不到。']
+const tips=[
+ ['红色猎手会咬带香的同类。香味也会跟着转移。吞得越多，最后那只就越大。','青绿个体空手遇敌会扎根成塔。想办法让它们打倒吃饱的猎手，把掉出的金晶运回巢里。','只有矿物不够分巢。留出放香的成本，库存达到 24 就能孵出新巢。'],
+ ['标记一个青绿个体，它会放弃扎根。吃下它的猎手体内会亮起青绿胚胎。','趁宿主逃出边界前，让另一只猎手把它吞掉。每次能孵出三只。只靠白塔杀死宿主，只能救回一只。','场上同时活着 12 个青绿个体，就能建立寄生群落。'],
+ ['母巢也能循香移动，但只能闻到虚线圈内的气味。让它抵达远处的金环。','香味沾到活物身上，母巢也会跟着转向。可以试试用圈外的气味把猎手引开。','母巢碰到猎手会失去耐久。送回养分可以修补母巢。']
+]
+let rewind=false,acc=0,dialogMode=null,sound=null,audible=false
+const set=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
+function tone(hz,duration=.18,level=.035,bend=1){
+  if(!audible||!sound)return
+  const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime
+  o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*bend,t+duration)
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(level,t+.012)
+  g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+duration+.02)
+}
+function audioToggle(){
+  if(!window.AudioContext)return
+  sound=sound||new AudioContext()
+  sound.resume();audible=!audible
+  $('soundPath').setAttribute('d',audible?'M16 8Q20 12 16 16M19 5Q26 12 19 19':'M16 10 21 15M21 10 16 15')
+  $('audio').setAttribute('aria-label',audible?'关闭音效':'开启音效')
+  tone(440,.22,.037,1.5)
+}
+function paint(){
+  const s=game,k=s.mode,n=alive(s,'worker').length
+  const m=scent(s)
+  set('balance','养分 '+s.food+(k===0?' / 24':'')+'　'+(k===1?'族群 '+n+' / 12':'母巢 '+Math.max(0,s.home.hp)+' / 10'))
+  let title=slogans[k],sub=intro[k]
+  if(s.result){
+    title=s.result
+    sub='存活 '+Math.floor(s.t)+' 秒　·　同类相食 '+s.stats.bites+' 次　·　'+(k===1?'孵出 '+s.stats.hatched+' 只':'运回 '+s.stats.returned+' 养分')
+    set('next','试试「'+modes[(k+1)%3]+'」')
+  }else if(!ready){
+    const goal=['攒够 24 养分，让新巢成熟','让 12 只青绿个体同时存活','让母巢进入金环'][k]
+    title=rewind?'回到放香前。换个地方试试。':paused?'已暂停 · '+goal:s.t<s.until?s.notice:goal
+    sub=!s.food?'养分耗尽，母巢会慢慢补充。':
+      k===1&&s.units.some(u=>u.embryo)?'点带青绿胚胎的猎手，引来它的同类。':
+      k===0&&m&&m.kind==='hunter'&&m.max>3?'它吞下了同类，击倒后掉落 '+Math.min(10,m.max-1)+' 养分。':
+      k===1?'宿主带有青绿胚胎，让同类吞掉它。':k===2?'母巢只能闻到圈内的气味。':
+      !m&&s.mines.every(p=>p.kind!=='mine')?'矿已耗尽。让猎手吞掉同类，再靠白塔取回养分。':
+      '放香消耗 1 养分 · 按住停表，松手放香'
+  }
+  $('headline').classList.toggle('live',!ready&&!s.result)
+  set('message',title);set('sub',sub)
+  $('end').hidden=!s.result
+  $('back').hidden=!past.length
+  $('undo').disabled=!past.length
+  $('pause').disabled=!!s.result
+  $('speed').disabled=!!s.result
+  const toggle=paused||s.result?'播放':'暂停'
+  if($('pause').getAttribute('aria-label')!==toggle){
+    $('symbol').setAttribute('d',paused||s.result?'M7 4 20 12 7 20Z':'M6 5H9V19H6ZM15 5H18V19H15Z')
+    $('pause').setAttribute('aria-label',toggle)
+  }
+  scene(s)
+}
+function cast(p,id=null){
+  if(game.result)return
+  const old=structuredClone(game)
+  if(!mark(game,p,id)){
+    note(game,game.food?'点场内的空地或个体。':'养分不足，稍等它们送回养分。')
+    tone(140,.2,.04,.5);paint();return
+  }
+  if(game.mode===2&&dist(p,game.home)>=285)note(game,'母巢闻不到这里，猎手能闻到。')
+  past.push(old);if(past.length>12)past.shift()
+  ready=paused=rewind=false
+  cursor=null;acc=0;stamp=performance.now()
+  tone(330,.3,.045,2);paint()
+}
+function undo(){
+  if(!past.length)return
+  game=past.pop()
+  paused=true;rewind=true;ready=false
+  cursor=null;drag=null;acc=0
+  tone(500,.36,.04,.5);paint()
+}
+function reset(k,seed=game.seed){
+  game=spawn(k,seed);ready=paused=true;rewind=false;past=[];cursor=null;drag=null;acc=0
+  for(const btn of document.querySelectorAll('[data-mode]'))btn.setAttribute('aria-pressed',String(+btn.dataset.mode===k))
+  resize()
+}
+function toggle(){
+  if(game.result)return
+  paused=!paused;ready=rewind=false;stamp=performance.now();paint()
+}
+function speed(){rate=rate===4?1:rate*2;set('speed',rate+'×')}
+function showMenu(k=null){
+  const help=k===null,same=k===game.mode
+  dialogMode=k
+  set('menuTitle',help?'洄游 · '+modes[game.mode]:same?'重新开始？':'换到「'+modes[k]+'」？')
+  const info=$('explain');info.replaceChildren()
+  for(const t of help?tips[game.mode]:['这段实验会结束，原版《七日》的进度不受影响。']){
+    const p=document.createElement('p');p.textContent=t;info.append(p)
+  }
+  if(help){
+    const p=document.createElement('p');p.id='hintFoot'
+    p.textContent='点活物或地面放香，持续 6.5 秒。新气味会盖住旧气味。按住停表，拖动平移。Z 回溯，空格暂停，F 倍速。'
+    info.append(p)
+  }
+  $('danger').hidden=help;$('shuffle').hidden=help||!same
+  set('danger',same?'同一开局':'切换实验');set('toPlay',help?'明白了':'取消')
+  $('menu').showModal();$('toPlay').focus()
+}
+$('danger').onclick=()=>{$('menu').close();reset(dialogMode)}
+$('shuffle').onclick=()=>{$('menu').close();reset(dialogMode,crypto.getRandomValues(new Uint32Array(1))[0])}
+$('toPlay').onclick=()=>$('menu').close()
+$('reset').onclick=()=>showMenu(game.mode)
+$('info').onclick=()=>showMenu()
+$('audio').onclick=audioToggle
+$('speed').onclick=speed
+$('pause').onclick=toggle
+$('undo').onclick=$('back').onclick=undo
+$('retry').onclick=()=>reset(game.mode)
+$('next').onclick=()=>reset((game.mode+1)%3)
+$('center').onclick=()=>resize()
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+  const k=+b.dataset.mode
+  if(k===game.mode)showMenu()
+  else if(ready||game.result||!game.frame&&!game.stats.casts)reset(k)
+  else showMenu(k)
+}
+function pick(x,y){
+  let best=null,r=Math.max(18,24*zoom)
+  for(const u of game.units){
+    const q=spritePoint(u)
+    const d=Math.min(Math.hypot(q[0]-x,q[1]-y),Math.hypot(q[0]-x,project(u)[1]-y))
+    if(d<r){best=u;r=d}
+  }
+  return best||world(x,y)
+}
+field.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||drag)return
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY}
+  field.setPointerCapture(e.pointerId)
+  cursor=pick(e.clientX,e.clientY)
+  paint()
+}
+field.onpointermove=e=>{
+  if(!drag){
+    if(e.pointerType==='mouse')cursor=pick(e.clientX,e.clientY)
+    return
+  }
+  if(e.pointerId!==drag.id)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.pan&&Math.hypot(dx,dy)<9)return
+  drag.pan=true;cursor=null
+  offsetX=clamp(drag.ox+dx,-width*.6,width*.6)
+  offsetY=clamp(drag.oy+dy,-height*.6,height*.6)
+  $('center').hidden=false
+  scene(game)
+}
+field.onpointerup=e=>{
+  if(!drag||e.pointerId!==drag.id)return
+  const p=cursor,can=!drag.pan&&p&&!game.result
+  drag=null;cursor=null
+  if(can)cast(p,p.id)
+}
+field.onpointercancel=field.onlostpointercapture=()=>{drag=null;cursor=null}
+field.onpointerleave=()=>{if(!drag)cursor=null}
+document.addEventListener('keydown',e=>{
+  if($('menu').open||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.key.startsWith('Arrow')){
+    e.preventDefault()
+    const [x,y]=cursor?project(cursor):project({x:500,y:270})
+    cursor=world(x+({'ArrowLeft':-22,'ArrowRight':22}[e.key]||0),y+({'ArrowUp':-22,'ArrowDown':22}[e.key]||0))
+    cursor.x=clamp(cursor.x,10,990);cursor.y=clamp(cursor.y,10,530)
+    field.focus({preventScroll:true});paint();return
+  }
+  if(e.repeat)return
+  if(e.key==='Enter'&&cursor&&document.activeElement===field){
+    const p=pick(...project(cursor));cast(p,p.id);return
+  }
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='KeyF')speed()
+  if(e.code==='KeyZ')undo()
+  if(e.code==='KeyR')showMenu(game.mode)
+  if(e.code==='KeyM')audioToggle()
+  if(e.code==='Home')resize()
+  if(e.key==='?')showMenu()
+})
+function loop(now){
+  const delta=clamp((now-stamp)/1000,0,.15)
+  stamp=now;time+=delta
+  if(!paused&&!drag&&!document.hidden&&!$('menu').open&&!game.result){
+    // 咬合时短暂放慢播放，模拟步长和输入机会不变。
+    const impact=game.fx.some(f=>(f.type==='grow'||f.type==='birth'||f.type==='snap'&&game.mode===1)&&game.t-f.t<.13)
+    acc+=delta*rate*(impact&&!reduceMotion&&rate===1?.42:1)
+    while(acc>=dt&&!game.result){
+      const stats=game.stats,prev=[stats.bites,stats.returned,stats.hatched,game.home.hp]
+      step(game);acc-=dt
+      if(stats.bites>prev[0])tone(130+game.signal.chain*45,.24,.055,.58)
+      if(stats.returned>prev[1])tone(660,.26,.03,1.5)
+      if(stats.hatched>prev[2])tone(390,.4,.04,2)
+      if(game.home.hp<prev[3])tone(110,.38,.07,.4)
+    }
+  }
+  paint()
+  requestAnimationFrame(loop)
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!game.result){paused=true;drag=null;cursor=null}
+  stamp=performance.now()
+})
+window.addEventListener('resize',resize)
+reset(0)
+requestAnimationFrame(loop)
+</script>
+</body>
+</html>
