@@ -16,7 +16,8 @@ node test/sweep.cjs 20
 - `src/monsters.js` 生成异种和领头变异，`monsterStats` 同时用于出生、图鉴与敌情。等级沿用原有生命和速度曲线，长局日内波次、险境和引敌倍率各结算一次。
 - `src/campaign.js` 管理布防、跨波和存档。新局的 `arena` 为 `true`，没有该字段的旧存档使用原单面地图。`deployFronts` 为每组来敌确定入口，预警、侦察与回放共用同一批队伍。战斗使用开战前的快照。调整持久字段时同时检查 `storage.js` 的备份读取。
 - `src/combat.js` 用 60 Hz 固定步长推进。录像保存初态和操作指令，试守在独立的模拟状态上执行。
-- `geometry.js` 提供 WebGL 和 Canvas 光栅化，`models.js` 与 `pilot.js` 生成网格，图鉴与战场共享模型。音效和音乐由 Web Audio 实时合成。
+- `models.js` 与 `pilot.js` 定义共用的模型部件与关节。极简走 `geometry.js` 的网格渲染，紫夜走 `cloud.js` 的高斯点云渲染。图鉴与战场共享模型。音效和音乐由 Web Audio 实时合成。
+- `input.js` 区分角色拖动、折墙瞄准与地图平移。布防拖动只改变预览，合法松手后写入一次驻守及撤销记录。战斗拖动连续更新移动目标，回放沿用已有的指令记录。
 - `test/run.cjs` 默认只跑规则，`--ui` 只跑浏览器，`--all` 两者都跑。可追加待验收的解压版 HTML 路径。主要浏览器用例支持设置 `FOLD_BROWSER=msedge`，固定姿势截图单独使用 Chrome。
 - `test/sweep.cjs` 使用固定布防策略检查整局收支、持续时间与存档往返。通过率受策略偏好影响，不能当作真人胜率。
 - `test/endurance.cjs` 通过真实输入驱动游戏。用 `FOLD_MODE=journey`、`FOLD_RATE=1`、`FOLD_ORIGIN=arc`、`FOLD_SEED=8` 可重跑长局。设置 `FOLD_PHONE=1` 可模拟竖屏触控。
@@ -26,11 +27,14 @@ node test/sweep.cjs 20
 
 `src/skins.js` 注册皮肤，`geometry.js` 解析模型材质，`world.js` 读取标记颜色。新皮肤在注册表中定义名称、五阶色板、战场标记色和可选的绘制函数，在独立 CSS 中以 `data-skin` 限定样式并加入 `build.cjs`。标题快捷切换与设置列表从注册表生成。皮肤随用户偏好保存，切换后清空模型缩略图缓存。战局和回放不包含皮肤数据。
 
-紫夜使用 `src/violet.css` 和 `src/splats.js`。背景缓存星云和光环，动态画布沿投影坐标叠加旋转、拉伸的二维高斯核。模型和光效分辨率独立于输入和文字，绘制使用独立随机序列。所有资源随 HTML 离线加载，无需训练数据。
+紫夜通过 `cloud: true` 启用 `src/cloud.js`。在部件局部坐标中沿圆滑轮廓采样，随关节变换投影各向异性高斯核，按深度从远到近合成。优先使用 WebGL 实例化，无实例化扩展时展开顶点。图鉴与无 WebGL 设备用 CPU 合成。点云由程序生成，无需照片、训练数据或联网加载。
+
+`src/violet.css` 负责界面，`src/splats.js` 单独绘制背景星云、光环和战场光效。输入和文字使用独立分辨率，绘制不消耗战斗随机序列。切换皮肤时清空图鉴缓存和绘图缓冲区。
 
 - `test/monsters.cjs` 验证等级、变异、破盾、修复、闪跃与回放。
 - `test/skins.cjs` 和 `test/ecology.cjs` 覆盖切换、备份兼容、模型等级预览、暂停点选和「异种试守」。`test/gallery.cjs` 和 `test/depth.cjs` 明确使用原极简配色对比像素。
-- `FOLD_CLIP=violet` 时运行 `node test/preview.cjs` 录制双皮肤、异种试守和末战片段。
+- `test/volume.cjs` 分别检查 WebGL 实例化、普通 WebGL 和 Canvas 下角色、建筑、敌人与浮核的实体及边缘像素。`test/pilotdrag.cjs` 验证鼠标和触屏换位、撤销、取消、暂停与回放。
+- `FOLD_CLIP=cloud` 时运行 `node test/preview.cjs` 录制换肤、连续拖动、战斗跟随与末战近景。用 `CLIP_DRAFT=1` 仅生成关键帧。
 
 ## 四面布防验证
 

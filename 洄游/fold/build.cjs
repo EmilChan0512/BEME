@@ -2,7 +2,7 @@
 // Standalone, deterministic local build. Nothing to fetch, install or run on the player's machine.
 const fs=require('node:fs'),path=require('node:path')
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file),'utf8').replace(/\r\n/g,'\n').trimEnd()
-const scripts=['content','monsters','campaign','combat','records','replay','skins','geometry','splats','models','pilot','world',
+const scripts=['content','monsters','campaign','combat','records','replay','skins','geometry','cloud','splats','models','pilot','world',
   'sound','icons','storage','menu','hud','review','showcase','input','main']
 const js=scripts.map(name=>'// '+name+'.js\n'+read(name+'.js')).join('\n\n')
 Function(js)

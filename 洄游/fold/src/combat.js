@@ -114,7 +114,7 @@ function prepare(s){
   resetTowers(s)
 }
 // Guide pins the return point of the next blades. Leaving the pilot alone never stops a tower.
-function guide(s,x,y){
+function guide(s,x,y,feedback=true){
   if(s.phase!=='fight')return false
   const h=s.hero
   if(x===null&&y===null){
@@ -123,6 +123,7 @@ function guide(s,x,y){
     if(!Number.isFinite(x)||!Number.isFinite(y)||(s.arena?Math.hypot(x,y)>postRadius:Math.abs(x)>6||y<-.22||y>10.3))return false
     h.manual=true; h.tx=x; h.ty=y
   }
+  if(!feedback)return true
   ring(s,{x:h.tx,y:h.ty},.51,formations[s.origin].color,.26)
   soundEvent(s,'guide')
   return true

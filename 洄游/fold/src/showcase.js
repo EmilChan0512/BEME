@@ -1,6 +1,6 @@
 'use strict'
 
-// Use the same meshes as combat. Small catalogue illustrations are rasterized just
+// Use the same models as combat. Small catalogue illustrations are rasterized just
 // once. Inspecting a model must not move the battlefield or create another GL context.
 const portraits=new Map()
 let exhibitSurface
@@ -9,6 +9,7 @@ function showModel(c,k,angle,large=false,tier=0){
   const w=large?460:134,h=large?254:134
   const target=c.getContext('2d')
   try{
+    if(materials.cloud)mistModels.gallery()
     A=cos(angle);B=sin(angle);C=.54;V=Math.sqrt(1-C*C)
     S=large?80:42;cx=0;cy=0
     const time=['wing','gale'].includes(k)?.6185:1.42
@@ -20,6 +21,10 @@ function showModel(c,k,angle,large=false,tier=0){
       }
     }else if(k==='husk')chrysalis({x:0,y:0,life:4.1,left:2.4},time)
     else foeModel({k,x:0,y:0,id:1,heading:0,flash:0,roll:.38,entry:0,tier:0,spike:0},time,true)
+    if(materials.cloud){
+      exhibitSurface=rasterMist(mistModels.order(),target,w,h,exhibitSurface,true)
+      return
+    }
     if(k==='wing'){
       // Keep the detached shadow within the thumbnail while showing the wings from above.
       for(let j=0;j<shadows.n;j+=6)shadows.data[j]-=S*.91

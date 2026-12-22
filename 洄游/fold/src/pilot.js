@@ -25,7 +25,7 @@ function profileMesh(rings,n){
       else pairs.set(id,[a,b,k])
     }
   })
-  const g={pts,sides,edges:[...pairs.values()]}
+  const g={pts,sides,rings,cap:true,edges:[...pairs.values()]}
   profileCache.set(key,g)
   return g
 }
@@ -55,7 +55,7 @@ function pilotEyes(m,accent,time,detail){
     if(detail&&v>.3){
       inset(eye,0,-.023,-.012,.09,.137*v,accent)
       inset(eye,0,-.033,.005,.062,.105*v,'onyx')
-      inset(eye,-.019,-.042,.043,.042,.04,'light')
+      inset(eye,-.019,materials.cloud?-.064:-.042,.043,materials.cloud?.051:.042,.04,'light')
       inset(eye,.019,-.042,-.04,.016,.017,'light')
       box(joint(eye,.015*j,-.038,.071,0,0,-j*.12),.134,.012,.023,'onyx',1,0)
       box(joint(eye,.08*j,-.035,.095,0,0,-j*.59),.052,.012,.014,'onyx',1,0)

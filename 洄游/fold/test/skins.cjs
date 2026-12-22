@@ -52,7 +52,18 @@ launch(async({p,tap,shot,size})=>{
   await pic('prism')
   await size(360,680);await pic('prismPhone')
   await tap('back');await tap('back')
-  await size(1440,900);await tap('manual');await tap('lesson','fort')
+  await size(1440,900)
+  for(const key of ['minimal','violet']){
+    await tap('skin',key)
+    await tap('archive');await tap('tab','towers')
+    await tap('inspect','saw')
+    assert(await p.locator('#sculpt').evaluate(c=>{
+      const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+      return rgba.some((v,i)=>i%4===2&&v>200)
+    }),'换肤后应能重新打开并绘制图鉴 '+key)
+    await tap('back');await tap('back')
+  }
+  await tap('manual');await tap('lesson','fort')
   await pic('fort')
   await tap('start')
   await p.waitForFunction(()=>game.t>6,null,{timeout:14000})

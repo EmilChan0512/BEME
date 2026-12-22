@@ -7,7 +7,7 @@
   scrollbar-color:#73599f #1a1030;
   --steps:polygon(0 7px,4px 7px,4px 3px,8px 3px,8px 0,100% 0,100% calc(100% - 7px),calc(100% - 4px) calc(100% - 7px),calc(100% - 4px) calc(100% - 3px),calc(100% - 8px) calc(100% - 3px),calc(100% - 8px) 100%,0 100%);
 }
-[data-skin="violet"] #world{image-rendering:pixelated}
+[data-skin="violet"] #world{image-rendering:auto}
 [data-skin="violet"] .icon{stroke-linecap:square;stroke-linejoin:miter}
 [data-skin="violet"] #coverTools{color:var(--accent)}
 [data-skin="violet"] #welcome h1{filter:drop-shadow(0 0 17px #a056ff6e)}
@@ -57,6 +57,14 @@
 [data-skin="violet"] #sheet .modelThumb:hover{outline-color:var(--blue)}
 [data-skin="violet"] #purse .low,[data-skin="violet"] button.danger{color:var(--violet)}
 [data-skin="violet"] #field,[data-skin="violet"] #viewer{color:#eee6ff;text-shadow:0 2px 2px #140926}
+/* Keep the counters readable as the player pans pale models behind them. */
+[data-skin="violet"] #field:not(.closed){
+  background:radial-gradient(ellipse 350px 104px at calc(var(--x1) + 110px) calc(var(--top) + 37px),#100b24da 0%,#100b24b8 48%,transparent 100%),
+             linear-gradient(0deg,#100b24c2,transparent calc(var(--end) + 68px));
+}
+[data-skin="violet"] #field :is(#wave,#purse,#strip button,#tip,#paused,#boss){
+  text-shadow:0 1px 2px #100b24,0 0 5px #100b24,0 0 9px #100b24;
+}
 [data-skin="violet"] #wave strong{color:var(--accent)}
 [data-skin="violet"] #wave .mark,[data-skin="violet"] #strip,[data-skin="violet"] #tip{color:#d5c5f4}
 [data-skin="violet"] #strip .lineup i{background:#624b95}
@@ -67,7 +75,7 @@
 [data-skin="violet"] #boss div{background:var(--deep);border-color:#edb9fb}
 [data-skin="violet"] #boss b{background:var(--violet)}
 [data-skin="violet"] #field footer button,[data-skin="violet"] #top .controls :is(#speed,#menu){
-  color:#dfd2ff;background:#251843a6;box-shadow:inset 0 -2px #5d448c;
+  color:#dfd2ff;background:#251843d9;box-shadow:inset 0 -2px #5d448c;
 }
 [data-skin="violet"] #toast{background:#29194f;border:1px solid var(--edgeGlow);box-shadow:0 3px #502e86}
 [data-skin="violet"] #sheet .emphasis{color:var(--blue)}

@@ -391,7 +391,7 @@ function worldMarks(s,opt) {
     if(s.arena&&opt.warnings)approaches(s,opt.calm)
     const {selected,cursor,moving,hoverType}=opt
     if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
-    if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
+    if(!opt.pilotDrag&&(opt.stationing||s.rally))groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
     if(opt.stationing&&cursor){
       groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?markColors.valid:markColors.invalid)
       return
@@ -458,10 +458,28 @@ function drawWorld(s,time,opt={}){
   for(const a of s.husks)chrysalis(a,time)
   projectiles(s,time,opt.calm)
   const pilotBegin=faces.n,pilotLines=lines.n
-  pilot(s,time,false,.81,opt.decor)
+  const drag=opt.pilotDrag
+  const scene=drag&&s.phase==='plan'?{...s,hero:{...s.hero,x:drag.x,y:drag.y}}:s
+  if(materials.cloud)mistModels.hero()
+  pilot(scene,time,false,.81,opt.decor)
   flush(pilotBegin,pilotLines)
-  materials.paint?.(s,time,opt)
+  materials.paint?.(scene,time,opt)
   ctx.save()
   worldMarks(s,opt)
+  if(drag){
+    const tone=drag.ok?markColors.valid:markColors.invalid
+    ctx.lineWidth=2
+    circle(drag.x,drag.y,.7,tone,'#ffffff18')
+    if(s.phase==='plan'||!drag.ok){
+      ctx.setLineDash([3,5])
+      circle(s.hero.x,s.hero.y,.53,'#fffd')
+    }
+    if(!drag.ok){
+      const [x,y]=project(drag.x,drag.y,1.92)
+      ctx.setLineDash([]);ctx.strokeStyle=tone;ctx.lineWidth=3
+      ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y+6)
+      ctx.moveTo(x-6,y+6);ctx.lineTo(x+6,y-6);ctx.stroke()
+    }
+  }
   ctx.restore()
 }

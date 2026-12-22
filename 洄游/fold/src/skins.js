@@ -46,7 +46,7 @@ const skins={
       glass:['edfcff','a1ecff','65c7ff','359fef','4262d9'],
       glow:['fffcff','fff1fa','ffd8fe','ffa4ed','fe88db']
     },
-    pixel:true,paint:(s,time,opt)=>paintViolet(s,time,opt)
+    cloud:true,paint:(s,time,opt)=>paintViolet(s,time,opt)
   }
 }
 const defaultSkin='violet'
@@ -66,5 +66,6 @@ function applySkin(key){
   document.querySelector('meta[name="theme-color"]').content='#'+skin.floor
   for(const id of ['sky','splats'])$(id).hidden=!skin.paint
   portraits.clear()
+  exhibitSurface=null
   resize()
 }

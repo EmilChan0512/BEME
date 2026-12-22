@@ -45,7 +45,8 @@ function hud(){
   $('paused').hidden=!fight||!ui.paused
   let tip=''
   const phone=W<740
-  if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  if(ui.pilotDrag)tip=!ui.pilotDrag.ok?(plan?'这里不能驻守':'超出活动范围'):plan?'松手驻守':ui.paused?'松手设定目标':'跟随中　·　松手定下落点'
+  else if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
   else if(ui.paused&&settings().tips)tip=phone?'点敌人查属性':'点敌人查属性　 /　点空地指定角色位置'
   else if(ui.practice?.lesson===lessons.trio)tip=plan?(phone?lessons.trio.short:'正面折跃会穿墙，右翼棱盾有治疗掩护　 /　用 5 零件造一座震钟'):(phone?'暂停点怪查属性':'异种试守　 /　暂停后点敌人查属性')
   else if(ui.practice?.lesson?.plan)tip=plan?(phone?'点二级塔选专精':'点二级塔选专精　 /　可自由迁移和回收，试守不影响存档'):(phone?'试守中 · 不计战绩':'第七日试守　 /　保留折墙挡下投矛，或拖墙瞄准反击')
@@ -57,22 +58,22 @@ function hud(){
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住中央浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
-    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住中央浮核　 /　点空地建塔，点塔改装，点角色驻守'
+    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n拖角色驻守':'守住中央浮核　 /　点空地建塔，拖角色驻守，按 G 查看外圈'
+    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住中央浮核　 /　点空地建塔，点塔改装，拖角色驻守'
     else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.intercept?'含外圈截击 +'+s.report.intercept:s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
-    if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
+    if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　拖动角色移动，按 R 归位'
     else if(s.index===0){
       const wall=s.walls.some(t=>t.hp>0)
       const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
-      tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
+      tip=phone?'拖动角色接管\n'+(wall?'拖墙瞄准，点墙齐射':skill):'拖动角色或点地面移动，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
     }
-    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'点地面接管角色')
+    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'拖动角色接管')
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  if(plan&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
+  if(plan&&!ui.pilotDrag&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
     $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
   }else $('tip').textContent=tip
   if(plan){
@@ -319,7 +320,7 @@ function showDrawer(selection){
   hud()
 }
 function start(){
-  if(ui.modal||ui.aim||ui.stationing||ui.moving!=null||ui.screen!=='field')return
+  if(ui.modal||ui.aim||ui.pilotDrag||ui.stationing||ui.moving!=null||ui.screen!=='field')return
   clearDrawer()
   if(game.phase==='plan'){
     if(!game.towers.length){

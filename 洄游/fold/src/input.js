@@ -97,7 +97,33 @@ function cancelAim(){
   canvas.style.cursor='grab'
   if(ui.screen==='field')hud()
 }
+function stopPilotDrag(cancel){
+  if(!ui.pilotDrag)return
+  const {previous}=ui.pilotDrag
+  ui.pilotDrag=null
+  if(cancel&&game.phase==='fight'&&previous.owner===game.hero){
+    Object.assign(game.hero,{manual:previous.manual,tx:previous.tx,ty:previous.ty})
+  }
+  canvas.style.cursor='grab'
+  if(ui.screen==='field'&&!ui.modal)hud()
+}
+function steerPilot(x,y){
+  const [u,v]=unproject(x,y)
+  const plan=game.phase==='plan',h=game.hero
+  const first=!ui.pilotDrag
+  if(first){
+    clearDrawer()
+    heldKeys.clear()
+    ui.pilotDrag={previous:{owner:h,manual:h.manual,tx:h.tx,ty:h.ty}}
+    canvas.style.cursor='grabbing'
+  }
+  const point=ui.pilotDrag,was=point.ok
+  point.x=u;point.y=v
+  point.ok=plan?canStation(game,u,v):guide(game,u,v,false)
+  if(first||point.ok!==was)hud()
+}
 function clearGestures(){
+  stopPilotDrag(true)
   fingers.clear()
   cancelAim()
   pinch=0;drag=null;ui.cursor=null;ui.placing=false
@@ -118,7 +144,9 @@ canvas.addEventListener('pointerdown',e=>{
   if(fingers.size===1){
     const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
-    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
+    const pilot=ui.screen==='field'&&ui.moving==null&&pilotAt(e.clientX,e.clientY)
+    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall,pilot}
+    if(pilot)return
     if(ui.screen==='field'&&game.phase==='plan'&&!ui.selected&&!ui.stationing){
       const current=drag
       setTimeout(()=>{
@@ -129,13 +157,14 @@ canvas.addEventListener('pointerdown',e=>{
         hud()
       },335)
     }
-  }else{cancelAim();drag=null;pinch=0;ui.placing=false}
+  }else{stopPilotDrag(true);cancelAim();drag=null;pinch=0;ui.placing=false}
 })
 canvas.addEventListener('pointermove',e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
   const x=e.clientX,y=e.clientY
   if(!fingers.size){
     if(ui.screen==='review'){canvas.style.cursor='grab';return}
+    if(ui.moving==null&&pilotAt(x,y)){ui.cursor=null;canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
     ui.cursor=i==null||ui.moving!=null||ui.stationing?unproject(x,y):null
     canvas.style.cursor=i!=null||ui.paused&&enemyAt(x,y)||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
@@ -153,6 +182,7 @@ canvas.addEventListener('pointermove',e=>{
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
+      if(drag.pilot)return steerPilot(x,y)
       if(drag.wall!=null)return aimAt(drag.wall,x,y)
       canvas.style.cursor='grabbing'
       view.x=clamp(drag.ox+dx,-W*view.zoom,W*view.zoom)
@@ -165,7 +195,19 @@ function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
   if(e.type==='pointerup')canvasUp={x:e.clientX,y:e.clientY,at:e.timeStamp}
-  if(ui.aim){
+  if(drag?.pilot&&e.type==='pointerup'&&(drag.moved||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7)){
+    steerPilot(e.clientX,e.clientY)
+  }
+  if(ui.pilotDrag){
+    const {x,y,ok}=ui.pilotDrag
+    const release=e.type==='pointerup'&&!ui.modal
+    stopPilotDrag(!release||!ok)
+    if(release){
+      if(!ok)toast(game.phase==='plan'?'这里不能驻守，已放回原处':'目标超出活动范围',1250)
+      else if(game.phase==='plan')change(()=>station(game,x,y))
+      else guide(game,x,y)
+    }
+  }else if(ui.aim){
     const i=ui.aim.i
     if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
       const [x,y]=unproject(e.clientX,e.clientY)
@@ -180,23 +222,25 @@ function finishPointer(e){
   drag=null;ui.cursor=null;pinch=0
 }
 canvas.onpointercancel=canvas.onpointerup=finishPointer
+canvas.onlostpointercapture=e=>{if(fingers.has(e.pointerId))clearGestures()}
 canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
   e.preventDefault()
-  if(ui.aim)return
+  if(ui.aim||drag?.pilot)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
 }
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(drag?.pilot)return clearGestures()
   if(ui.placing)return
   if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
 }
 function keyboardPilot(dtSeconds){
-  if(!heldKeys.size||ui.screen!=='field'||game.phase!=='fight'||frozen())return
+  if(ui.pilotDrag||!heldKeys.size||ui.screen!=='field'||game.phase!=='fight'||frozen())return
   const active=(a,b)=>Number(heldKeys.has(a)||heldKeys.has(b))
   const x=active('KeyD','ArrowRight')-active('KeyA','ArrowLeft')
   const y=active('KeyS','ArrowDown')-active('KeyW','ArrowUp')
@@ -271,6 +315,11 @@ window.addEventListener('keydown',e=>{
     if(e.code==='Space'){e.preventDefault();actions.reviewPlay()}
     if(e.code==='KeyF')fit()
     if(e.code==='KeyX')actions.reviewSpeed()
+    return
+  }
+  if(drag?.pilot){
+    if(e.code==='Escape')clearGestures()
+    e.preventDefault()
     return
   }
   if(ui.aim){

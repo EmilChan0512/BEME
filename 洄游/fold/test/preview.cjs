@@ -13,7 +13,8 @@ const ffmpeg=process.env.FFMPEG||'ffmpeg'
 const draft=process.env.CLIP_DRAFT==='1'
 const fps=30
 const portrait=process.env.FOLD_PHONE==='1'
-const night=process.env.FOLD_CLIP==='violet'
+const cloud=process.env.FOLD_CLIP==='cloud'
+const night=cloud||process.env.FOLD_CLIP==='violet'
 const size=portrait?'780:1688':'1280:800'
 const output=name=>path.join(out,name)
 const pipeOptions={windowsHide:true,stdio:['pipe','ignore','inherit']}
@@ -215,6 +216,28 @@ launch(async({p,pos})=>{
     await press('wear','1')
     await frames(35);await still('16-crown');await frames(28)
   }
+  async function dragHero(x,y,label){
+    const from=await p.evaluate(()=>project(game.hero.x,game.hero.y,.82))
+    const to=await pos(x,y)
+    await p.mouse.move(...from);await p.mouse.down()
+    for(let i=1;i<=29;i++){
+      const t=(1-Math.cos(i/29*Math.PI))/2
+      await p.mouse.move(...from.map((v,j)=>v+(to[j]-v)*t))
+      await frames(1)
+    }
+    await frames(8)
+    assert(await p.evaluate(()=>ui.pilotDrag?.ok))
+    await still(label)
+    await p.mouse.up()
+    assert(await p.evaluate(([x,y])=>{
+      const a=game.phase==='plan'?game.rally:{x:game.hero.tx,y:game.hero.ty}
+      return Math.hypot(x-a.x,y-a.y)<.14
+    },[x,y]))
+    await frames(10)
+  }
+  const zoomIn=async steps=>{
+    for(let i=0;i<steps;i++){await p.keyboard.press('Equal');await frames(2)}
+  }
   const nightRun=async()=>{
     await press('skin','minimal')
     await frames(24);await still('grey');await frames(12)
@@ -223,6 +246,15 @@ launch(async({p,pos})=>{
     await press('manual');await frames(35)
     await press('lesson','trio')
     await frames(33);await still('arrivals')
+    if(cloud){
+      await zoomIn(4)
+      await dragHero(-4.7,3.4,'post')
+      await dragHero(-5.5,-2.8,'move')
+      await p.keyboard.press('z')
+      await frames(14)
+      await p.keyboard.press('f')
+      await frames(9)
+    }
     await tap(0,7.5)
     await frames(28)
     await press('build','bell')
@@ -238,12 +270,20 @@ launch(async({p,pos})=>{
     assert.equal(await p.evaluate(()=>ui.modal),'examine')
     await frames(31);await still('mutation');await frames(44)
     await press('back');await press('start')
-    await frames(65);await still('seal');await frames(93);await still('crystal')
+    await frames(65);await still('seal')
+    if(cloud){await dragHero(3.4,6.1,'follow');await frames(46)}
+    else await frames(93)
+    await still('crystal')
     await frames(34);await press('endPractice')
     await press('lesson','fort')
     await frames(18);await press('start')
     await cut(16.3)
-    await frames(45);await still('fort');await frames(71)
+    await frames(45);await still('fort')
+    if(cloud){
+      await zoomIn(3)
+      await frames(24);await still('closeup');await frames(41)
+      await p.keyboard.press('f')
+    }else await frames(71)
     await cut(51)
     await frames(43);await still('judge');await frames(62)
   }
@@ -271,7 +311,7 @@ launch(async({p,pos})=>{
     },frame/fps)
     const mux=spawnSync(ffmpeg,['-loglevel','error','-i',output('silent.mp4'),'-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
       '-af','loudnorm=I=-17:TP=-2:LRA=9,afade=t=out:st='+(frame/fps-.39)+':d=0.39',
-      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output(night?'折阵·第七日-紫夜实机.mp4':portrait?'折阵·第七日-最后六秒.mp4':'折阵·第七日-实机.mp4')],
+      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output(cloud?'折阵·第七日-点云实机.mp4':night?'折阵·第七日-紫夜实机.mp4':portrait?'折阵·第七日-最后六秒.mp4':'折阵·第七日-实机.mp4')],
       {windowsHide:true,input:Buffer.from(result,'base64'),stdio:['pipe','ignore','inherit']})
     assert.equal(mux.status,0)
     console.log('实机剪辑导出完成')

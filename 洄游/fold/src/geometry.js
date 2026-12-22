@@ -49,7 +49,7 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=materials.pixel?Math.min(1,(view.low?760:930)/W,1280/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ const renderScale=materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -112,6 +112,7 @@ class Triangles{
 }
 const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
 function flush(pilotBegin=faces.n,pilotLines=lines.n){
+ if(materials.cloud)return drawMist()
  if(gl){
   gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
   if(materials.paint)gl.clearColor(0,0,0,0);else gl.clearColor(...ground,1)
@@ -224,7 +225,7 @@ function solid(poly,top=1,offset=0,cap=true){
    else edges.set(k,[a,b,i])
   }
  })
- return {pts,sides,edges:[...edges.values()]}
+ return {pts,sides,edges:[...edges.values()],cap,top,offset,corners:n}
 }
 function mesh(n=4,top=1,offset=0){
  const key=[n,top,offset].join('/')
@@ -238,6 +239,7 @@ function scaled(m,x,y=x,z=x){
  return m.slice(0,3).concat(m.slice(3,6).map(v=>v*x),m.slice(6,9).map(v=>v*y),m.slice(9,12).map(v=>v*z))
 }
 function shape(m,g,w,d,h,color='white',pen=1,shade=true){
+ if(materials.cloud)return mistModels.part(m,g,w,d,h,color,shade)
  const pts=[],drops=[],front=[],col=palette[color]
  for(const [x,y,z] of g.pts){
   const p=turn(m,x*w,y*d,z*h),X=p[0]+m[0],Y=p[1]+m[1],Z=p[2]+m[2]

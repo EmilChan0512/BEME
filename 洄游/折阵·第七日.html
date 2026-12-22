@@ -526,7 +526,7 @@ button.close .icon{width:20px;height:20px}
   scrollbar-color:#73599f #1a1030;
   --steps:polygon(0 7px,4px 7px,4px 3px,8px 3px,8px 0,100% 0,100% calc(100% - 7px),calc(100% - 4px) calc(100% - 7px),calc(100% - 4px) calc(100% - 3px),calc(100% - 8px) calc(100% - 3px),calc(100% - 8px) 100%,0 100%);
 }
-[data-skin="violet"] #world{image-rendering:pixelated}
+[data-skin="violet"] #world{image-rendering:auto}
 [data-skin="violet"] .icon{stroke-linecap:square;stroke-linejoin:miter}
 [data-skin="violet"] #coverTools{color:var(--accent)}
 [data-skin="violet"] #welcome h1{filter:drop-shadow(0 0 17px #a056ff6e)}
@@ -576,6 +576,14 @@ button.close .icon{width:20px;height:20px}
 [data-skin="violet"] #sheet .modelThumb:hover{outline-color:var(--blue)}
 [data-skin="violet"] #purse .low,[data-skin="violet"] button.danger{color:var(--violet)}
 [data-skin="violet"] #field,[data-skin="violet"] #viewer{color:#eee6ff;text-shadow:0 2px 2px #140926}
+/* Keep the counters readable as the player pans pale models behind them. */
+[data-skin="violet"] #field:not(.closed){
+  background:radial-gradient(ellipse 350px 104px at calc(var(--x1) + 110px) calc(var(--top) + 37px),#100b24da 0%,#100b24b8 48%,transparent 100%),
+             linear-gradient(0deg,#100b24c2,transparent calc(var(--end) + 68px));
+}
+[data-skin="violet"] #field :is(#wave,#purse,#strip button,#tip,#paused,#boss){
+  text-shadow:0 1px 2px #100b24,0 0 5px #100b24,0 0 9px #100b24;
+}
 [data-skin="violet"] #wave strong{color:var(--accent)}
 [data-skin="violet"] #wave .mark,[data-skin="violet"] #strip,[data-skin="violet"] #tip{color:#d5c5f4}
 [data-skin="violet"] #strip .lineup i{background:#624b95}
@@ -586,7 +594,7 @@ button.close .icon{width:20px;height:20px}
 [data-skin="violet"] #boss div{background:var(--deep);border-color:#edb9fb}
 [data-skin="violet"] #boss b{background:var(--violet)}
 [data-skin="violet"] #field footer button,[data-skin="violet"] #top .controls :is(#speed,#menu){
-  color:#dfd2ff;background:#251843a6;box-shadow:inset 0 -2px #5d448c;
+  color:#dfd2ff;background:#251843d9;box-shadow:inset 0 -2px #5d448c;
 }
 [data-skin="violet"] #toast{background:#29194f;border:1px solid var(--edgeGlow);box-shadow:0 3px #502e86}
 [data-skin="violet"] #sheet .emphasis{color:var(--blue)}
@@ -1553,7 +1561,7 @@ function prepare(s){
   resetTowers(s)
 }
 // Guide pins the return point of the next blades. Leaving the pilot alone never stops a tower.
-function guide(s,x,y){
+function guide(s,x,y,feedback=true){
   if(s.phase!=='fight')return false
   const h=s.hero
   if(x===null&&y===null){
@@ -1562,6 +1570,7 @@ function guide(s,x,y){
     if(!Number.isFinite(x)||!Number.isFinite(y)||(s.arena?Math.hypot(x,y)>postRadius:Math.abs(x)>6||y<-.22||y>10.3))return false
     h.manual=true; h.tx=x; h.ty=y
   }
+  if(!feedback)return true
   ring(s,{x:h.tx,y:h.ty},.51,formations[s.origin].color,.26)
   soundEvent(s,'guide')
   return true
@@ -2518,7 +2527,7 @@ const skins={
       glass:['edfcff','a1ecff','65c7ff','359fef','4262d9'],
       glow:['fffcff','fff1fa','ffd8fe','ffa4ed','fe88db']
     },
-    pixel:true,paint:(s,time,opt)=>paintViolet(s,time,opt)
+    cloud:true,paint:(s,time,opt)=>paintViolet(s,time,opt)
   }
 }
 const defaultSkin='violet'
@@ -2538,6 +2547,7 @@ function applySkin(key){
   document.querySelector('meta[name="theme-color"]').content='#'+skin.floor
   for(const id of ['sky','splats'])$(id).hidden=!skin.paint
   portraits.clear()
+  exhibitSurface=null
   resize()
 }
 
@@ -2593,7 +2603,7 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=materials.pixel?Math.min(1,(view.low?760:930)/W,1280/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ const renderScale=materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -2656,6 +2666,7 @@ class Triangles{
 }
 const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
 function flush(pilotBegin=faces.n,pilotLines=lines.n){
+ if(materials.cloud)return drawMist()
  if(gl){
   gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
   if(materials.paint)gl.clearColor(0,0,0,0);else gl.clearColor(...ground,1)
@@ -2768,7 +2779,7 @@ function solid(poly,top=1,offset=0,cap=true){
    else edges.set(k,[a,b,i])
   }
  })
- return {pts,sides,edges:[...edges.values()]}
+ return {pts,sides,edges:[...edges.values()],cap,top,offset,corners:n}
 }
 function mesh(n=4,top=1,offset=0){
  const key=[n,top,offset].join('/')
@@ -2782,6 +2793,7 @@ function scaled(m,x,y=x,z=x){
  return m.slice(0,3).concat(m.slice(3,6).map(v=>v*x),m.slice(6,9).map(v=>v*y),m.slice(9,12).map(v=>v*z))
 }
 function shape(m,g,w,d,h,color='white',pen=1,shade=true){
+ if(materials.cloud)return mistModels.part(m,g,w,d,h,color,shade)
  const pts=[],drops=[],front=[],col=palette[color]
  for(const [x,y,z] of g.pts){
   const p=turn(m,x*w,y*d,z*h),X=p[0]+m[0],Y=p[1]+m[1],Z=p[2]+m[2]
@@ -2817,6 +2829,316 @@ function shape(m,g,w,d,h,color='white',pen=1,shade=true){
 }
 const box=(m,w,d,h,col='white',top=1,pen=1,offset=0)=>shape(m,mesh(4,top,offset),w,d,h,col,pen)
 const disc=(m,w,d,h,col='white',n=12,top=1,pen=.8)=>shape(m,mesh(n,top),w,d,h,col,pen)
+
+// cloud.js
+'use strict'
+
+// Violet models are articulated clouds of 3D Gaussians. Sample in local
+// rest space so spots stay attached to their parts as joints rotate.
+const mistModels=(()=>{
+  const templates=new WeakMap()
+  function profileFor(g){
+    if(g.rings)return [[g.rings[0][0],0],...g.rings,[g.rings.at(-1)[0],0]]
+    const top=g.top
+    if(!g.cap)return [[-.42,0],[-.32,.29],[0,.49],[.32,.29],[.42,0]]
+    return [[-.5,0],[-.5,.38],[-.44,.5],[.41,top*.5],[.5,top*.38],[.5,0]]
+  }
+  function template(g,around,across){
+    let store=templates.get(g)
+    if(!store){store=new Map();templates.set(g,store)}
+    const key=around*1024+across
+    if(store.has(key))return store.get(key)
+    // Corner cutting rounds the profile itself, including the rims of the
+    // tower bases. No triangle centres or face normals enter this pass.
+    let curve=profileFor(g)
+    for(let k=0;k<2;k++){
+      const next=[curve[0]]
+      for(let i=1;i<curve.length;i++)for(const t of [.25,.75]){
+        const a=curve[i-1],b=curve[i]
+        next.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])
+      }
+      curve=[...next,curve.at(-1)]
+    }
+    const lengths=[0]
+    for(let i=1;i<curve.length;i++){
+      const [z,r]=curve[i],[pz,pr]=curve[i-1]
+      lengths.push(lengths[i-1]+Math.hypot((z-pz)*across,(r-pr)*around/Math.PI))
+    }
+    const rows=Math.max(3,Math.ceil(lengths.at(-1)))
+    const step=lengths.at(-1)/rows,profile=t=>{
+      let i=1
+      while(i<lengths.length-1&&lengths[i]<t)i++
+      const f=(t-lengths[i-1])/(lengths[i]-lengths[i-1]||1)
+      return [mix(curve[i-1][0],curve[i][0],f),mix(curve[i-1][1],curve[i][1],f)]
+    }
+    const points=[],rand=seeded(32912+key)
+    for(let i=0;i<rows;i++){
+      const mid=(i+.5)*step
+      const [z,r]=profile(mid),[za,ra]=profile(mid-step*.5),[zb,rb]=profile(mid+step*.5)
+      const n=Math.max(1,Math.round(around*r*2))
+      for(let j=0;j<n;j++){
+        const theta=TAU*(j+i*.381+(rand()-.5)*.34)/n
+        const jitter=(rand()-.5)*.39
+        const c=cos(theta),s=sin(theta),square=g.corners===4?.34:0
+        const gear=g.cap?1:.90+.11*cos(12*theta)
+        const x=c*(1+square*s*s)*gear,y=s*(1+square*c*c)*gear
+        const radius=r+(rb-ra)*jitter,height=z+(zb-za)*jitter
+        const dx=-s*(1+square*(s*s-2*c*c))*gear
+        const dy=c*(1+square*(c*c-2*s*s))*gear
+        const tilt=g.offset||0
+        const arc=Math.min(TAU/n,2.3)*r
+        // Two independent tangents span each anisotropic kernel.
+        points.push(x*radius,y*radius+tilt*(height+.5),height,
+          dx*arc,dy*arc,x*(rb-ra),y*(rb-ra)+tilt*(zb-za),zb-za,
+          rand(),rand())
+      }
+    }
+    const data=new Float32Array(points)
+    if(store.size>=32)store.delete(store.keys().next().value)
+    store.set(key,data)
+    return data
+  }
+
+  // Project the covariance to two screen axes, then draw in depth order.
+  // The orthographic camera makes the Jacobian constant for one joint.
+  const stride=9,levels=16384,head=new Int32Array(levels)
+  let slots=8192,links=new Int32Array(slots),raw=new Float32Array(slots*stride),ordered=new Float32Array(slots*stride)
+  let count=0,foreground=false,catalogue=false
+  function emit(x,y,z,u,v,w,r,g,b,opacity){
+    if(count===slots){
+      slots*=2
+      const data=new Float32Array(slots*stride),next=new Int32Array(slots)
+      data.set(raw);next.set(links);links=next;raw=data;ordered=new Float32Array(data.length)
+    }
+    const layer=clamp(8192+Math.floor(z*240),0,levels-1)
+    links[count]=head[layer];head[layer]=count+1
+    let k=count++*stride
+    raw[k++]=x;raw[k++]=y;raw[k++]=u;raw[k++]=v;raw[k++]=w
+    raw[k++]=r;raw[k++]=g;raw[k++]=b;raw[k]=opacity
+  }
+  function order(){
+    let j=0
+    for(let i=0;i<levels;i++){
+      for(let p=head[i]-1;p>=0;p=links[p]-1){
+        const from=p*stride
+        for(let k=from;k<from+stride;k++)ordered[j++]=raw[k]
+      }
+      head[i]=0
+    }
+    count=0;foreground=catalogue=false
+    return ordered.subarray(0,j)
+  }
+  function part(m,g,w,d,h,color,shade){
+    const X=cx+S*(A*m[0]+B*m[1]),side=B*m[0]-A*m[1]
+    const Y=cy+S*(C*side-V*m[2])
+    const Z=side*V+C*m[2]+(foreground?24:0)
+    const scale=S*Math.hypot(m[3],m[4],m[5])
+    const wide=w*scale,deep=d*scale,high=h*scale
+    const span=Math.max(wide,deep,high)
+    if(span<.05||!catalogue&&(X<-span||Y<-span||X>W+span||Y>H+span))return
+    const xx=S*w*(A*m[3]+B*m[4]),yx=S*d*(A*m[6]+B*m[7]),zx=S*h*(A*m[9]+B*m[10])
+    const bx=B*m[3]-A*m[4],by=B*m[6]-A*m[7],bz=B*m[9]-A*m[10]
+    const xy=S*w*(C*bx-V*m[5]),yy=S*d*(C*by-V*m[8]),zy=S*h*(C*bz-V*m[11])
+    const xz=S*w*(V*bx+C*m[5]),yz=S*d*(V*by+C*m[8]),zz=S*h*(V*bz+C*m[11])
+    const col=palette[color]
+    const feature=foreground||scale>120&&span<scale*.61
+    const spacing=catalogue?3.3:view.low&&!feature?5.8:feature?clamp(scale*.019,1.65,4.2):
+      clamp(2.05+scale*.038,2.33,7.2)
+    if(!catalogue&&shade&&wide+deep>scale*.95&&high>scale*.15&&span>9){
+      const footprint=(wide+deep)*.21
+      emit(X+S*.15*m[2],Y+V*S*m[2],-31,footprint,0,footprint*C,.035,.014,.11,.33)
+    }
+    const floor=catalogue?.15:Math.max(.29,W/canvas.width*.4)
+    if(span<spacing*1.13){
+      const a=.085*(xx*xx+yx*yx+zx*zx)+floor*floor
+      const b=.085*(xx*xy+yx*yy+zx*zy)
+      const c=.085*(xy*xy+yy*yy+zy*zy)+floor*floor
+      const u=Math.sqrt(a),v=b/u
+      emit(X,Y,Z,u,v,Math.sqrt(Math.max(.01,c-v*v)),...col[1],.98)
+      return
+    }
+    const around=clamp(2*Math.ceil(Math.PI*Math.max(wide,deep)/spacing*.5),5,140)
+    const across=clamp(Math.ceil(high/spacing),1,52)
+    const data=template(g,around,across)
+    for(let i=0;i<data.length;i+=10){
+      const ax=xx*data[i+3]+yx*data[i+4],ay=xy*data[i+3]+yy*data[i+4]
+      const ux=xx*data[i+5]+yx*data[i+6]+zx*data[i+7]
+      const uy=xy*data[i+5]+yy*data[i+6]+zy*data[i+7]
+      const nz=ay*ux-ax*uy
+      if(nz<=0)continue
+      const az=xz*data[i+3]+yz*data[i+4],uz=xz*data[i+5]+yz*data[i+6]+zz*data[i+7]
+      const nx=az*uy-ay*uz,ny=ax*uz-az*ux
+      const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-12)
+      const edge=1-nz*inv
+      const px=xx*data[i]+yx*data[i+1]+zx*data[i+2]+X
+      const py=xy*data[i]+yy*data[i+1]+zy*data[i+2]+Y
+      const pz=(xz*data[i]+yz*data[i+1]+zz*data[i+2])/S+Z
+      const seed=data[i+8],noise=data[i+9]
+      const light=(-.51*nx-.72*ny+.46*nz)*inv
+      const value=clamp(2.98-3.18*light+.53*(noise-.5),0,3.999)
+      const lo=Math.floor(value),f=value-lo,c0=col[lo],c1=col[lo+1]
+      const rim=edge*edge*.49
+      const r=mix(c0[0],c1[0],f)+rim*.31
+      const green=mix(c0[1],c1[1],f)+rim*.33
+      const blue=mix(c0[2],c1[2],f)+rim*.64
+      // Cov = T diag(sigma^2) T^t + a pixel footprint. The Cholesky
+      // factor keeps both foreshortening and rotation without eigensolves.
+      const variance=.285+.18*seed
+      const thickness=floor*floor+(.028+.025*edge)*Math.min(spacing*spacing,ax*ax+ay*ay+ux*ux+uy*uy)
+      const u=Math.sqrt((ax*ax+ux*ux)*variance+thickness)
+      const v=(ax*ay+ux*uy)*variance/u
+      const radius=Math.sqrt(Math.max(.01,(ay*ay+uy*uy)*variance+thickness-v*v))
+      emit(px,py,pz,u,v,radius,r,green,blue,.9+.1*noise)
+      if(!view.low&&span>20&&seed<.13&&edge>.39&&color!=='onyx'){
+        const off=(.95+noise*2.9)*Math.min(spacing,span*.13)
+        const size=clamp(spacing*.151,.54,1.23)
+        emit(px+off*nx*inv,py+off*ny*inv,pz+.005,size,0,size,r+.18,green+.22,blue+.21,.38+.48*noise)
+      }
+    }
+  }
+  return {part,order,hero(){foreground=true},gallery(){catalogue=true}}
+})()
+
+function initMistGPU(){
+  const inst=gl.getExtension('ANGLE_instanced_arrays')
+  const prog=gl.createProgram()
+  function shader(type,code){
+    const s=gl.createShader(type)
+    gl.shaderSource(s,code);gl.compileShader(s)
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+    gl.attachShader(prog,s);gl.deleteShader(s)
+  }
+  shader(gl.VERTEX_SHADER,`
+    attribute vec2 corner, center;
+    attribute vec3 axes;
+    attribute vec4 pigment;
+    uniform vec2 extent;
+    varying mediump vec2 delta;
+    varying lowp vec4 tone;
+    void main(){
+      delta=corner;
+      tone=pigment;
+      vec2 p=center+corner.x*axes.xy+vec2(0.,corner.y*axes.z);
+      gl_Position=vec4(p/extent*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+    }`)
+  shader(gl.FRAGMENT_SHADER,`
+    precision mediump float;
+    varying mediump vec2 delta;
+    varying lowp vec4 tone;
+    void main(){
+      float a=tone.a*exp(-.5*dot(delta,delta));
+      gl_FragColor=vec4(tone.rgb*a,a);
+    }`)
+  gl.linkProgram(prog)
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+  const extent=gl.getUniformLocation(prog,'extent')
+  const corners=gl.createBuffer(),splats=gl.createBuffer()
+  const attrs=['corner','center','axes','pigment'].map(k=>gl.getAttribLocation(prog,k))
+  const meshAttrs=[gl.getAttribLocation(program,'p'),vertexColor]
+  const quad=new Float32Array([-3,-3,3,-3,-3,3,3,3])
+  gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,quad,gl.STATIC_DRAW)
+  let expanded=new Float32Array(0)
+  return data=>{
+    gl.useProgram(prog)
+    gl.uniform2f(extent,W,H)
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+    for(const loc of attrs)gl.enableVertexAttribArray(loc)
+    if(inst){
+      gl.bindBuffer(gl.ARRAY_BUFFER,corners)
+      gl.vertexAttribPointer(attrs[0],2,gl.FLOAT,false,0,0)
+      gl.bindBuffer(gl.ARRAY_BUFFER,splats)
+      gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW)
+      for(let i=1;i<4;i++){
+        gl.vertexAttribPointer(attrs[i],i+1,gl.FLOAT,false,36,[0,0,8,20][i])
+        inst.vertexAttribDivisorANGLE(attrs[i],1)
+      }
+      inst.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP,0,4,data.length/9)
+      for(let i=1;i<4;i++)inst.vertexAttribDivisorANGLE(attrs[i],0)
+    }else{
+      // WebGL 1 without instancing uses the same kernel and sorted samples.
+      const len=data.length/9*66
+      if(expanded.length<len)expanded=new Float32Array(len*2)
+      let dest=0
+      const sequence=[0,2,4,4,2,6]
+      for(let i=0;i<data.length;i+=9)for(const v of sequence){
+        expanded[dest++]=quad[v];expanded[dest++]=quad[v+1]
+        for(let j=i;j<i+9;j++)expanded[dest++]=data[j]
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,splats)
+      gl.bufferData(gl.ARRAY_BUFFER,expanded.subarray(0,len),gl.STREAM_DRAW)
+      for(let i=0;i<4;i++)gl.vertexAttribPointer(attrs[i],[2,2,3,4][i],gl.FLOAT,false,44,[0,8,16,28][i])
+      gl.drawArrays(gl.TRIANGLES,0,len/11)
+    }
+    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
+    for(const loc of attrs)gl.disableVertexAttribArray(loc)
+    gl.useProgram(program)
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+    for(let i=0;i<meshAttrs.length;i++){
+      const loc=meshAttrs[i]
+      gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,i*12)
+    }
+  }
+}
+let mistGPU,mistFrame
+const falloff=Float32Array.from({length:2305},(_,i)=>Math.exp(-i/512))
+// A CPU compositor for the catalogue and devices without WebGL. Pixels are
+// accumulated with premultiplied alpha and unpremultiplied for ImageData.
+function rasterMist(data,target,width,height,surface,fit=false){
+  const w=target.canvas.width,h=target.canvas.height
+  if(!surface||surface.width!==w||surface.height!==h)surface=target.createImageData(w,h)
+  const pixels=surface.data
+  pixels.fill(0)
+  let sx=w/width,sy=h/height,ox=0,oy=0
+  if(fit){
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+    for(let i=0;i<data.length;i+=9){
+      const r=data[i+2]*2,t=Math.hypot(data[i+3],data[i+4])*2
+      left=Math.min(left,data[i]-r);right=Math.max(right,data[i]+r)
+      top=Math.min(top,data[i+1]-t);bottom=Math.max(bottom,data[i+1]+t)
+    }
+    sx=sy=.89*Math.min(w/(right-left),h/(bottom-top))
+    ox=w*.5-(left+right)*sx*.5;oy=h*.5-(top+bottom)*sy*.5
+  }
+  for(let i=0;i<data.length;i+=9){
+    const x=ox+data[i]*sx-.5,y=oy+data[i+1]*sy-.5
+    const a=data[i+2]*sx,b=data[i+3]*sy,c=data[i+4]*sy
+    const radius=Math.sqrt(b*b+c*c)
+    const y0=Math.max(0,Math.ceil(y-3*radius)),y1=Math.min(h,Math.ceil(y+3*radius))
+    const red=data[i+5]*255,green=data[i+6]*255,blue=data[i+7]*255
+    const shear=a*b/(radius*radius),sigma=a*c/radius
+    for(let j=y0;j<y1;j++){
+      const dx=x+shear*(j-y),dv=(j-y)/radius
+      const extent=sigma*Math.sqrt(Math.max(0,9-dv*dv))
+      const start=Math.max(0,Math.ceil(dx-extent)),end=Math.min(w,Math.ceil(dx+extent))
+      for(let k=start;k<end;k++){
+        const du=(k-dx)/sigma
+        const alpha=data[i+8]*falloff[Math.floor(256*(du*du+dv*dv))]
+        const index=4*(j*w+k),keep=1-alpha
+        pixels[index]=red*alpha+pixels[index]*keep
+        pixels[index+1]=green*alpha+pixels[index+1]*keep
+        pixels[index+2]=blue*alpha+pixels[index+2]*keep
+        pixels[index+3]=255*alpha+pixels[index+3]*keep
+      }
+    }
+  }
+  for(let i=0;i<pixels.length;i+=4){
+    const a=pixels[i+3]
+    if(!a||a===255)continue
+    pixels[i]*=255/a;pixels[i+1]*=255/a;pixels[i+2]*=255/a
+  }
+  target.putImageData(surface,0,0)
+  return surface
+}
+function drawMist(){
+  const data=mistModels.order()
+  if(gl){
+    if(!mistGPU)mistGPU=initMistGPU()
+    mistGPU(data)
+  }else mistFrame=rasterMist(data,flat,W,H,mistFrame)
+}
 
 // splats.js
 'use strict'
@@ -3417,7 +3739,7 @@ function profileMesh(rings,n){
       else pairs.set(id,[a,b,k])
     }
   })
-  const g={pts,sides,edges:[...pairs.values()]}
+  const g={pts,sides,rings,cap:true,edges:[...pairs.values()]}
   profileCache.set(key,g)
   return g
 }
@@ -3447,7 +3769,7 @@ function pilotEyes(m,accent,time,detail){
     if(detail&&v>.3){
       inset(eye,0,-.023,-.012,.09,.137*v,accent)
       inset(eye,0,-.033,.005,.062,.105*v,'onyx')
-      inset(eye,-.019,-.042,.043,.042,.04,'light')
+      inset(eye,-.019,materials.cloud?-.064:-.042,.043,materials.cloud?.051:.042,.04,'light')
       inset(eye,.019,-.042,-.04,.016,.017,'light')
       box(joint(eye,.015*j,-.038,.071,0,0,-j*.12),.134,.012,.023,'onyx',1,0)
       box(joint(eye,.08*j,-.035,.095,0,0,-j*.59),.052,.012,.014,'onyx',1,0)
@@ -3948,7 +4270,7 @@ function worldMarks(s,opt) {
     if(s.arena&&opt.warnings)approaches(s,opt.calm)
     const {selected,cursor,moving,hoverType}=opt
     if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
-    if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
+    if(!opt.pilotDrag&&(opt.stationing||s.rally))groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
     if(opt.stationing&&cursor){
       groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?markColors.valid:markColors.invalid)
       return
@@ -4015,11 +4337,29 @@ function drawWorld(s,time,opt={}){
   for(const a of s.husks)chrysalis(a,time)
   projectiles(s,time,opt.calm)
   const pilotBegin=faces.n,pilotLines=lines.n
-  pilot(s,time,false,.81,opt.decor)
+  const drag=opt.pilotDrag
+  const scene=drag&&s.phase==='plan'?{...s,hero:{...s.hero,x:drag.x,y:drag.y}}:s
+  if(materials.cloud)mistModels.hero()
+  pilot(scene,time,false,.81,opt.decor)
   flush(pilotBegin,pilotLines)
-  materials.paint?.(s,time,opt)
+  materials.paint?.(scene,time,opt)
   ctx.save()
   worldMarks(s,opt)
+  if(drag){
+    const tone=drag.ok?markColors.valid:markColors.invalid
+    ctx.lineWidth=2
+    circle(drag.x,drag.y,.7,tone,'#ffffff18')
+    if(s.phase==='plan'||!drag.ok){
+      ctx.setLineDash([3,5])
+      circle(s.hero.x,s.hero.y,.53,'#fffd')
+    }
+    if(!drag.ok){
+      const [x,y]=project(drag.x,drag.y,1.92)
+      ctx.setLineDash([]);ctx.strokeStyle=tone;ctx.lineWidth=3
+      ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y+6)
+      ctx.moveTo(x-6,y+6);ctx.lineTo(x+6,y-6);ctx.stroke()
+    }
+  }
   ctx.restore()
 }
 
@@ -4289,7 +4629,7 @@ let cover=newRun({mode:'rush',origin:game.origin})
 const settings=()=>slot.settings
 const ui={
   screen:'title', tape:null, view:null, practice:null, modal:'', parent:'', selected:null, moving:null, cursor:null, hoverType:null,
-  paused:false, stationing:false, zone:false, placing:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
+  paused:false, stationing:false, pilotDrag:null, zone:false, placing:false, aim:null, rate:0, undo:[], tab:'enemies', message:0, previousFocus:null,
   config:{mode:'journey',origin:game.origin,danger:false,seed:''}
 }
 const rates=[1,2,4,8]
@@ -4489,7 +4829,7 @@ function manual(){
     item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('四面布防','箭头标记本波来向。折墙随位置自动朝外，空中敌人会飞越墙体。按 G 或长按空地查看外圈，虚线外每击破 6 个，守住后多得 1 个零件，速战多得 2 个。每波最多两次，终局不结算。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
-    item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
+    item('角色与回程','布防时直接拖动角色，松手驻守。战斗中拖动角色跟随指针，也可以点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('敌人等级','敌人随天数从 1 升至 7 级，生命、移速和攻墙能力随之成长。第二日起可能出现带变异的领头个体，额外升一级，上限仍为七级。暂停后点选敌人查实时属性。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
@@ -4717,7 +5057,8 @@ function hud(){
   $('paused').hidden=!fight||!ui.paused
   let tip=''
   const phone=W<740
-  if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  if(ui.pilotDrag)tip=!ui.pilotDrag.ok?(plan?'这里不能驻守':'超出活动范围'):plan?'松手驻守':ui.paused?'松手设定目标':'跟随中　·　松手定下落点'
+  else if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
   else if(ui.paused&&settings().tips)tip=phone?'点敌人查属性':'点敌人查属性　 /　点空地指定角色位置'
   else if(ui.practice?.lesson===lessons.trio)tip=plan?(phone?lessons.trio.short:'正面折跃会穿墙，右翼棱盾有治疗掩护　 /　用 5 零件造一座震钟'):(phone?'暂停点怪查属性':'异种试守　 /　暂停后点敌人查属性')
   else if(ui.practice?.lesson?.plan)tip=plan?(phone?'点二级塔选专精':'点二级塔选专精　 /　可自由迁移和回收，试守不影响存档'):(phone?'试守中 · 不计战绩':'第七日试守　 /　保留折墙挡下投矛，或拖墙瞄准反击')
@@ -4729,22 +5070,22 @@ function hud(){
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住中央浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
-    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住中央浮核　 /　点空地建塔，点塔改装，点角色驻守'
+    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n拖角色驻守':'守住中央浮核　 /　点空地建塔，拖角色驻守，按 G 查看外圈'
+    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住中央浮核　 /　点空地建塔，点塔改装，拖角色驻守'
     else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.intercept?'含外圈截击 +'+s.report.intercept:s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
-    if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
+    if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　拖动角色移动，按 R 归位'
     else if(s.index===0){
       const wall=s.walls.some(t=>t.hp>0)
       const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
-      tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
+      tip=phone?'拖动角色接管\n'+(wall?'拖墙瞄准，点墙齐射':skill):'拖动角色或点地面移动，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
     }
-    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'点地面接管角色')
+    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'拖动角色接管')
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  if(plan&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
+  if(plan&&!ui.pilotDrag&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
     $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
   }else $('tip').textContent=tip
   if(plan){
@@ -4991,7 +5332,7 @@ function showDrawer(selection){
   hud()
 }
 function start(){
-  if(ui.modal||ui.aim||ui.stationing||ui.moving!=null||ui.screen!=='field')return
+  if(ui.modal||ui.aim||ui.pilotDrag||ui.stationing||ui.moving!=null||ui.screen!=='field')return
   clearDrawer()
   if(game.phase==='plan'){
     if(!game.towers.length){
@@ -5435,7 +5776,7 @@ Object.assign(actions,{lesson:beginLesson,practice:beginPractice,repeatPractice,
 // showcase.js
 'use strict'
 
-// Use the same meshes as combat. Small catalogue illustrations are rasterized just
+// Use the same models as combat. Small catalogue illustrations are rasterized just
 // once. Inspecting a model must not move the battlefield or create another GL context.
 const portraits=new Map()
 let exhibitSurface
@@ -5444,6 +5785,7 @@ function showModel(c,k,angle,large=false,tier=0){
   const w=large?460:134,h=large?254:134
   const target=c.getContext('2d')
   try{
+    if(materials.cloud)mistModels.gallery()
     A=cos(angle);B=sin(angle);C=.54;V=Math.sqrt(1-C*C)
     S=large?80:42;cx=0;cy=0
     const time=['wing','gale'].includes(k)?.6185:1.42
@@ -5455,6 +5797,10 @@ function showModel(c,k,angle,large=false,tier=0){
       }
     }else if(k==='husk')chrysalis({x:0,y:0,life:4.1,left:2.4},time)
     else foeModel({k,x:0,y:0,id:1,heading:0,flash:0,roll:.38,entry:0,tier:0,spike:0},time,true)
+    if(materials.cloud){
+      exhibitSurface=rasterMist(mistModels.order(),target,w,h,exhibitSurface,true)
+      return
+    }
     if(k==='wing'){
       // Keep the detached shadow within the thumbnail while showing the wings from above.
       for(let j=0;j<shadows.n;j+=6)shadows.data[j]-=S*.91
@@ -5641,7 +5987,33 @@ function cancelAim(){
   canvas.style.cursor='grab'
   if(ui.screen==='field')hud()
 }
+function stopPilotDrag(cancel){
+  if(!ui.pilotDrag)return
+  const {previous}=ui.pilotDrag
+  ui.pilotDrag=null
+  if(cancel&&game.phase==='fight'&&previous.owner===game.hero){
+    Object.assign(game.hero,{manual:previous.manual,tx:previous.tx,ty:previous.ty})
+  }
+  canvas.style.cursor='grab'
+  if(ui.screen==='field'&&!ui.modal)hud()
+}
+function steerPilot(x,y){
+  const [u,v]=unproject(x,y)
+  const plan=game.phase==='plan',h=game.hero
+  const first=!ui.pilotDrag
+  if(first){
+    clearDrawer()
+    heldKeys.clear()
+    ui.pilotDrag={previous:{owner:h,manual:h.manual,tx:h.tx,ty:h.ty}}
+    canvas.style.cursor='grabbing'
+  }
+  const point=ui.pilotDrag,was=point.ok
+  point.x=u;point.y=v
+  point.ok=plan?canStation(game,u,v):guide(game,u,v,false)
+  if(first||point.ok!==was)hud()
+}
 function clearGestures(){
+  stopPilotDrag(true)
   fingers.clear()
   cancelAim()
   pinch=0;drag=null;ui.cursor=null;ui.placing=false
@@ -5662,7 +6034,9 @@ canvas.addEventListener('pointerdown',e=>{
   if(fingers.size===1){
     const i=ui.screen==='field'&&game.phase==='fight'&&!ui.paused?targetAt(e.clientX,e.clientY,true):null
     const wall=game.towers[i]?.k==='wall'?i:null
-    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall}
+    const pilot=ui.screen==='field'&&ui.moving==null&&pilotAt(e.clientX,e.clientY)
+    drag={x:e.clientX,y:e.clientY,ox:view.x,oy:view.y,moved:false,wall,pilot}
+    if(pilot)return
     if(ui.screen==='field'&&game.phase==='plan'&&!ui.selected&&!ui.stationing){
       const current=drag
       setTimeout(()=>{
@@ -5673,13 +6047,14 @@ canvas.addEventListener('pointerdown',e=>{
         hud()
       },335)
     }
-  }else{cancelAim();drag=null;pinch=0;ui.placing=false}
+  }else{stopPilotDrag(true);cancelAim();drag=null;pinch=0;ui.placing=false}
 })
 canvas.addEventListener('pointermove',e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
   const x=e.clientX,y=e.clientY
   if(!fingers.size){
     if(ui.screen==='review'){canvas.style.cursor='grab';return}
+    if(ui.moving==null&&pilotAt(x,y)){ui.cursor=null;canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
     ui.cursor=i==null||ui.moving!=null||ui.stationing?unproject(x,y):null
     canvas.style.cursor=i!=null||ui.paused&&enemyAt(x,y)||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
@@ -5697,6 +6072,7 @@ canvas.addEventListener('pointermove',e=>{
     const dx=x-drag.x,dy=y-drag.y
     if(drag.moved||Math.hypot(dx,dy)>7){
       drag.moved=true
+      if(drag.pilot)return steerPilot(x,y)
       if(drag.wall!=null)return aimAt(drag.wall,x,y)
       canvas.style.cursor='grabbing'
       view.x=clamp(drag.ox+dx,-W*view.zoom,W*view.zoom)
@@ -5709,7 +6085,19 @@ function finishPointer(e){
   if(!fingers.has(e.pointerId))return
   fingers.delete(e.pointerId)
   if(e.type==='pointerup')canvasUp={x:e.clientX,y:e.clientY,at:e.timeStamp}
-  if(ui.aim){
+  if(drag?.pilot&&e.type==='pointerup'&&(drag.moved||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7)){
+    steerPilot(e.clientX,e.clientY)
+  }
+  if(ui.pilotDrag){
+    const {x,y,ok}=ui.pilotDrag
+    const release=e.type==='pointerup'&&!ui.modal
+    stopPilotDrag(!release||!ok)
+    if(release){
+      if(!ok)toast(game.phase==='plan'?'这里不能驻守，已放回原处':'目标超出活动范围',1250)
+      else if(game.phase==='plan')change(()=>station(game,x,y))
+      else guide(game,x,y)
+    }
+  }else if(ui.aim){
     const i=ui.aim.i
     if(e.type==='pointerup'&&!ui.modal&&!ui.paused&&game.phase==='fight'){
       const [x,y]=unproject(e.clientX,e.clientY)
@@ -5724,23 +6112,25 @@ function finishPointer(e){
   drag=null;ui.cursor=null;pinch=0
 }
 canvas.onpointercancel=canvas.onpointerup=finishPointer
+canvas.onlostpointercapture=e=>{if(fingers.has(e.pointerId))clearGestures()}
 canvas.onpointerleave=()=>ui.cursor=null
 canvas.onwheel=e=>{
   if(!['field','review'].includes(ui.screen)||ui.modal)return
   e.preventDefault()
-  if(ui.aim)return
+  if(ui.aim||drag?.pilot)return
   zoom(e.clientX,e.clientY,Math.exp(-e.deltaY*.0011))
 }
 canvas.oncontextmenu=e=>{
   e.preventDefault()
   if(ui.screen!=='field'||ui.modal)return
+  if(drag?.pilot)return clearGestures()
   if(ui.placing)return
   if(ui.aim)return cancelAim()
   if(game.phase==='fight')actions.recall()
   else actions.dismiss()
 }
 function keyboardPilot(dtSeconds){
-  if(!heldKeys.size||ui.screen!=='field'||game.phase!=='fight'||frozen())return
+  if(ui.pilotDrag||!heldKeys.size||ui.screen!=='field'||game.phase!=='fight'||frozen())return
   const active=(a,b)=>Number(heldKeys.has(a)||heldKeys.has(b))
   const x=active('KeyD','ArrowRight')-active('KeyA','ArrowLeft')
   const y=active('KeyS','ArrowDown')-active('KeyW','ArrowUp')
@@ -5815,6 +6205,11 @@ window.addEventListener('keydown',e=>{
     if(e.code==='Space'){e.preventDefault();actions.reviewPlay()}
     if(e.code==='KeyF')fit()
     if(e.code==='KeyX')actions.reviewSpeed()
+    return
+  }
+  if(drag?.pilot){
+    if(e.code==='Escape')clearGestures()
+    e.preventDefault()
     return
   }
   if(ui.aim){

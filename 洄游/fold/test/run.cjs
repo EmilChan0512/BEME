@@ -2,7 +2,7 @@
 const path=require('node:path')
 const {spawnSync}=require('node:child_process')
 const rules=['rules','monsters','fronts','mortar','siege','campaign','combat','records','storage','aim','husk','replay','station','gifts','legacy','ledger']
-const browser=['controls','interface','drag','post','placement','ending','rewatch','rescue','fit','visual','files','fallback',
+const browser=['controls','interface','drag','pilotdrag','volume','post','placement','ending','rewatch','rescue','fit','visual','files','fallback',
   'depth','intel','inherit','journal','practice','lessons','gallery','arsenal','lineup','skins','ecology']
 const args=process.argv.slice(2)
 const selected=args.includes('--all')?[...rules,...browser]:args.includes('--ui')?browser:rules
