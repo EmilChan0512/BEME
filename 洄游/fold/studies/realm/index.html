@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>折阵 · 四境与绒梦</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--main:#81e4f5;--secondary:#bdacff;--enemy:#ff735c;--bed:#0a151a;--paper:#edeae4;--sub:#aaa9a9;--rule:#ffffff21;--serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong","SimSun",serif}
+body{margin:0;background:#0a0b0d;color:var(--paper);font:14px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;-webkit-tap-highlight-color:transparent}
+button{color:inherit;font:inherit;background:none;border:none;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 12px;white-space:nowrap}
+button:focus-visible{outline:1px solid var(--main);outline-offset:-3px}
+button:hover{background:#ffffff09;color:white}
+[hidden]{display:none!important}
+svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none;width:18px;height:18px}
+h1,h2,h3,p,dd,dl{margin:0}
+main{margin:0 auto;max-width:2080px;padding:0 clamp(18px,3.1vw,70px) 20px}
+header,.brand,nav,.bar,.controls,.number,.mark,.swatch,footer,.legend,.stat{display:flex;align-items:center}
+header,footer,.bar,.number{justify-content:space-between}
+header{height:clamp(76px,10vh,110px);gap:10px}
+.brand{gap:14px}
+.brand svg{width:37px;height:37px;color:var(--main);stroke-width:1.15}
+h1{font:normal 25px var(--serif);letter-spacing:.18em}
+.brand small{border-left:1px solid #ffffff3a;padding-left:17px;color:#bdbdbd;font-size:13px;letter-spacing:.14em}
+nav{align-self:stretch;gap:clamp(4px,1.2vw,36px)}
+nav button{height:100%;min-width:100px;position:relative;gap:11px;color:#bcbabc;font-size:15px;letter-spacing:.06em}
+nav button[aria-pressed=true]{color:var(--main)}
+nav button[aria-pressed=true]:after{content:"";height:2px;background:currentColor;position:absolute;inset:auto 0 0}
+nav button.preferred:before{content:"✦";position:absolute;right:0;top:15%;font-size:11px;color:var(--color)}
+nav i,.number i{font:italic 17px Georgia,serif}
+nav i{color:var(--color)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(307px,24vw,416px);min-height:clamp(630px,81vh,1120px);border-block:1px solid var(--rule)}
+.viewport{position:relative;min-width:0;isolation:isolate;background:var(--bed);overflow:hidden}
+#scene{position:absolute;inset:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#world{filter:contrast(1.12) brightness(.94)}
+#scene::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff0d}
+#meters{position:absolute;inset:0;user-select:none;pointer-events:none;color:#f5f1eb;text-shadow:0 1px 4px #000,0 0 8px #000}
+#meters:before,#meters:after{content:"";position:absolute;left:0;right:0;height:22%;pointer-events:none}
+#meters:before{top:0;background:linear-gradient(#01020482,transparent)}
+#meters:after{bottom:0;background:linear-gradient(transparent,#01020473)}
+.bar,.status{position:absolute;top:clamp(16px,2vw,38px);left:clamp(16px,2vw,38px);right:clamp(16px,2vw,38px);z-index:1}
+.bar{align-items:flex-start}
+.mark{gap:13px}
+.mark span{font:600 20px var(--serif);letter-spacing:.12em;color:var(--main)}
+.mark svg{width:26px;height:26px;stroke-width:1.3;color:var(--main)}
+.bar small{color:#d8d8d8;letter-spacing:.12em;margin-top:6px;display:block}
+.stat{font:normal 17px Georgia,serif;gap:8px;font-variant-numeric:tabular-nums}
+.stat svg{color:var(--main);width:20px;height:20px}
+.stat svg:last-of-type{color:var(--secondary);margin-left:13px}
+.status{bottom:21px;top:auto;display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.14em}
+.status b{color:var(--enemy);font-weight:500}
+.status em{display:inline-flex;gap:5px}
+.status em i{width:23px;height:3px;background:var(--main)}
+.status em i:first-child{opacity:.45}
+.status em i:last-child{background:#ffffff47}
+.controls{position:absolute;bottom:10px;right:16px;z-index:2;gap:4px}
+.controls button{color:#e6e2df;background:#08090bc2;font-size:12px;padding:0 12px;min-height:38px;border:1px solid #ffffff24}
+.controls button:hover{color:var(--main);border-color:currentColor}
+.controls button svg{width:16px;height:16px}
+.controls button[aria-pressed=true]{color:var(--main);border-color:#ffffff48}
+aside{display:flex;flex-direction:column;padding:clamp(22px,2vw,50px) 0 20px clamp(22px,2.35vw,50px);gap:clamp(17px,2.7vh,41px);justify-content:space-between}
+.number{color:var(--main)}
+.number i{font-size:20px}
+.number small{font:12px Georgia,serif;color:#aaa5a0;letter-spacing:.1em}
+h2{font:normal clamp(32px,2.99vw,60px)/1.3 var(--serif);letter-spacing:.15em;margin:6px 0 9px}
+h2 span{font:normal 13px "Microsoft YaHei","PingFang SC",sans-serif;letter-spacing:.09em;margin-left:9px;color:var(--main);vertical-align:middle}
+#story{color:#cac6c2;font:normal 15px/1.85 var(--serif)}
+h3{font-size:12px;font-weight:normal;color:var(--sub);letter-spacing:.18em;border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:9px}
+.swatch{gap:9px;padding:7px 0}
+.swatch i{height:20px;width:29px;background:var(--tone);box-shadow:inset 0 0 0 1px #ffffff18}
+.swatch b{font-weight:500;min-width:43px}
+.swatch span{color:var(--sub);font-size:12px}
+code{margin-left:auto;font-size:12px;letter-spacing:.02em;color:#c4c1bf}
+dl{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;font-size:13px;line-height:1.78}
+dt{color:var(--main)}
+dd{color:#d6d2d0}
+#pick{border:1px solid var(--main);color:var(--main);letter-spacing:.08em;min-height:45px}
+#pick[aria-pressed=true]{background:var(--main);color:#101214}
+footer{color:#a9a6a5;font-size:12px;gap:12px;padding-top:14px}
+.legend{gap:16px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:8px;height:8px;background:var(--main);transform:rotate(45deg)}
+.legend span:nth-child(2) i{background:var(--secondary);border-radius:100%}
+.legend span:nth-child(3) i{background:var(--enemy);clip-path:polygon(0 0,100% 50%,0 100%);transform:none}
+@media(min-width:1700px){dl,.swatch,#story{font-size:16px}.swatch{gap:14px}.swatch span,code{font-size:14px}}
+@media(max-width:1140px){.controls{right:9px;bottom:9px}.controls button{padding:0 9px}.status{left:13px;bottom:17px;gap:7px}.status em i{width:13px}.status{font-size:11px}.workspace{min-height:660px}main{padding-inline:20px}aside{padding-left:21px}}
+@media(max-width:979px){
+ .workspace{display:block;min-height:0}
+ .viewport{height:min(62vh,72vw);min-height:338px}
+ aside{display:grid;grid-template-columns:1fr 1fr;padding:23px 4px;gap:23px 34px}
+ .recipe{grid-row:1;grid-column:2}
+ aside #pick{grid-column:2;align-self:end}
+ nav button{min-width:82px}
+ .brand small{display:none}
+}
+@media(max-width:680px){
+ main{padding:0 13px 18px}
+ header{height:auto;display:block}
+ .brand{height:48px;gap:9px}
+ .brand svg{width:24px;height:24px}
+ .brand small{display:block;font-size:11px;padding-left:10px}
+ h1{font-size:19px}
+ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+ nav button{min-width:0;font-size:13px;gap:4px;padding:0 1px;min-height:44px}
+ nav i{font-size:14px}
+ .viewport{height:clamp(330px,103vw,570px);margin-inline:-13px}
+ .bar{inset:14px 15px auto}
+ .mark{gap:7px}
+ .mark svg{width:20px;height:20px}
+ .mark span{font-size:16px}
+ .bar small{font-size:10px;letter-spacing:.04em}
+ .stat{font-size:15px;gap:4px}
+ .stat svg{width:16px;height:16px}
+ .stat svg:last-of-type{margin-left:6px}
+ .status{bottom:61px;left:14px}
+ .controls{left:0;right:0;bottom:3px;justify-content:center;gap:5px}
+ .controls button{flex:1;padding:0 5px;min-height:44px;max-width:130px;gap:4px}
+ .controls button:last-child{max-width:44px}
+ aside{display:flex;gap:18px;padding:18px 3px}
+ .number{float:right;margin-top:8px}
+ .number i{font-size:14px}.number small{display:none}
+ h2{margin:0 0 5px;font-size:27px}
+ #story{font-size:14px}
+ .swatch{gap:15px;padding:5px 0}
+ .swatch i{width:42px}
+ footer,.legend{flex-wrap:wrap}
+ footer>span{line-height:1.8}
+ .recipe{order:2}
+ #pick{order:3}
+}
+@media(max-width:365px){.controls{gap:2px}.controls button{font-size:11px}.swatch{gap:9px}.swatch i{width:31px}.number{float:none;margin:0 0 4px}}
+@media(max-height:490px) and (min-width:681px){header{height:52px}.viewport{height:calc(100dvh - 55px);min-height:260px}.brand svg{height:26px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg viewBox="-25 -25 50 50" aria-hidden="true"><path d="M0-23L5-12 16-16 12-5 23 0 12 5 16 16 5 12 0 23-5 12-16 16-12 5-23 0-12-5-16-16-5-12Z"/><circle r="9"/><path d="M0-6L3 0 0 6-3 0Z" fill="currentColor"/></svg><h1>折阵</h1><small>战场美术设定</small></div>
+<nav id="themes" aria-label="四境与绒梦"></nav>
+</header>
+<div class="workspace">
+<section class="viewport" aria-label="第三日同阵地演示">
+<div id="scene">
+<canvas id="ground"></canvas><canvas id="world"></canvas><canvas id="marks"></canvas>
+<div id="meters">
+<div class="bar"><div><div class="mark"><svg viewBox="0 0 32 32" id="sigil"></svg><span id="place"></span></div><small>第三日　/　夜袭</small></div>
+<div class="stat"><svg viewBox="0 0 24 24"><path d="M12 2 21 10 12 22 3 10ZM3 10l9-2 9 2M12 8v14"/></svg>16<svg viewBox="0 0 24 24"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5v5"/></svg>12</div></div>
+<div class="status"><span>第 3 波</span><em><i></i><i></i><i></i><i></i></em><b>右翼来袭</b></div>
+</div>
+</div>
+<div class="controls">
+<button id="mix" aria-pressed="false"></button>
+<button id="angle" aria-pressed="false"></button>
+<button id="hud" aria-pressed="false"></button>
+<button id="freeze" aria-label="暂停"></button>
+</div>
+</section>
+<aside aria-live="polite">
+<div><div class="number"><i id="letter"></i><small id="idx"></small></div>
+<h2 id="title"></h2>
+<p id="story"></p></div>
+<section><h3>色彩分工</h3><div id="palette"></div></section>
+<section class="recipe"><h3>造型与光影</h3><dl id="traits"></dl></section>
+<button id="pick"></button>
+</aside>
+</div>
+<footer><div class="legend"></div><span>同一阵地 · 美术预演　 /　首选仅保存在本机，不影响游戏存档</span></footer>
+</main>
+<script>
+/* script */
+</script>
+</html>
