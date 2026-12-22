@@ -1,11 +1,15 @@
 'use strict'
 
-const laneName={left:'左翼',mid:'中路',right:'右翼'}
 const sideName=x=>laneName[x<-1.7?'left':x>1.7?'right':'mid']
+const fromName=p=>p.lane?laneName[p.lane]:sideName(p.x)
+function directions(packs){
+  return [...new Set(packs.filter(p=>p.k!=='husk').map(fromName))].join('、')
+}
 const levelName=['Ⅰ','Ⅱ','Ⅲ']
 function lastSummary(r){
   if(!r)return ''
-  return (r.leaks?r.lane?laneName[r.lane]+'漏过 '+r.leaks+' 个':'漏过 '+r.leaks+' 个':'无损守住')+'　+'+r.parts+' 零件'
+  const hit=r.leaks?(laneName[r.lane]||'浮核')+'受击 '+r.leaks+' 次':'无损守住'
+  return hit+'　+'+r.parts+' 零件'
 }
 function trialClue(s){
   const {trial,info,intel}=s
@@ -42,15 +46,18 @@ function hud(){
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.practice?.lesson?.plan)tip=plan?(phone?'点二级塔选专精':'点二级塔选专精　 /　可自由迁移和回收，试守不影响存档'):(phone?'试守中 · 不计战绩':'第七日试守　 /　保留折墙挡下投矛，或拖墙瞄准反击')
   else if(ui.practice?.lesson)tip=phone?ui.practice.lesson.short:ui.practice.lesson.skill
   else if(ui.practice)tip=phone?'试守中 · 不计战绩':'试守　/　'+asClock(ui.practice.at*dt)+' 起　·　不消耗回溯，不改写战果'
   else if(ui.stationing)tip=phone?'点空地驻守\n点角色取消':'点空地驻守，每波自动就位　 /　点角色取消'
+  else if((ui.placing||ui.zone)&&s.arena&&!r.final)tip=phone?'虚线外击破 6 个\n额外 +'+(r.short?2:1)+' 零件':'浅色区域可建塔　 /　虚线外每击破 6 个，守住后多得 '+(r.short?2:1)+' 零件，每波最多两次'
   else if(ui.placing)tip=phone?'浅色区域内\n松手选位置':'拖到浅色区域，松手选择位置'
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
-    else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
+    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住蓝色浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
+    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
+    else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.intercept?'含外圈截击 +'+s.report.intercept:s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
     if(ui.paused)tip='暂停中也能指定角色位置'
@@ -60,10 +67,11 @@ function hud(){
       const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
       tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
     }
+    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'点地面接管角色')
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  if(plan&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
+  if(plan&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
     $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
   }else $('tip').textContent=tip
   if(plan){
@@ -90,7 +98,7 @@ function progress(){
   const brief=W<740
   let next=''
   if(settings().warnings&&p&&(s.scouted||time<=3)){
-    next='　'+sideName(p.x)+(p.flank?'突袭':'')+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
+    next='　'+fromName(p)+(p.flank?'突袭':'')+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
@@ -98,11 +106,11 @@ function forecast(index=game.index){
   const s=game,shop=layout(s),last=s.info.day*s.info.perDay-1
   if(!s.scouted||!whole(index,s.index,last))index=s.index
   const now=index===s.index,r=runInfo(s.mode,index),plan=s.phase==='plan'&&now
-  const packs=now?s.packs:schedule(s.seed,s.mode,index)
+  const packs=now?s.packs:waveData({...s,index,overrun:false})
   const visible=packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
   const seen=[...new Set(visible.map(p=>p.k).concat(now?s.enemies.map(e=>e.k):[],now&&s.husks.length?['husk']:[]))]
   const detail=visible.filter(p=>!now||plan||p.at>=s.t)
-  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
+  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+fromName(p)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=''
   if(s.scouted&&last>s.index){
@@ -112,6 +120,9 @@ function forecast(index=game.index){
     }).join('')+'</div>'
   }
   body+=now?sub(trialClue(s)):sub('今日第 '+r.beat+' 波　·　预计 '+r.seconds+' 秒后最后一批入场。预览不含主动引敌。')
+  if(s.arena)body+=item('本波来向　'+directions(packs),'折墙自动朝外架设。正面在右上，后方在左下，左翼在左上，右翼在右下。')
+  const siege=packs.filter(p=>p.k==='siege')
+  if(siege.length&&!seen.includes('siege'))body+=item(directions(siege)+'出现投矛架',foe.siege.tip)
   if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
   if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
@@ -135,10 +146,11 @@ function coreShop(){
   let html='<div class="results"><span>浮核耐久<strong>'+s.hp+' / '+s.maxHp+'</strong></span><span>零件<strong>'+s.money+'</strong></span><span>建筑<strong>'+s.towers.length+' / '+l.cap+'</strong></span></div>'
   if(plan){
     html+=item('修复浮核',s.repaired?'本波已修复。':'恢复 3 点耐久，每波一次。',btn('repair','修复 '+price(3),'line','',s.repaired||s.hp>=s.maxHp||s.money<3))
-    html+=item('扩建阵地',l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。',l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
+    html+=item('扩建阵地',s.arena?(l.canExpand?'增加 2 个建筑位。每天还会自动增加 1 个，最多 24 个。':'四次扩建已完成，建筑位仍随天数增加，最多 24 个。'):(l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。'),l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
     html+=sub('回收返还全部投入。最多放置两口回收井。')
+    if(s.arena&&!s.info.final)html+=item('外圈截击','按 G 或长按空地查看虚线。每在圈外击破 6 个敌人，守住后多得 '+(s.info.short?2:1)+' 个零件，每波最多两次。')
     html+=item('角色驻守',s.rally?'已驻守，每波自动到位。战斗中归位仅对当波生效。':'指定位置后，角色会在每一波开始时自动接锯。',btn('setPost',s.rally?'更换位置':'指定位置','line'))
-    if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
+    if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index,s.arena)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
   }else html+=sub('战斗结束后可修复浮核和扩建。')
   html+=heading('本局成长')+
     sub(formations[s.origin].title+'　'+formations[s.origin].effect)+
@@ -237,9 +249,9 @@ function showDrawer(selection){
       const cost=fee(t.k,t.l+1),poor=game.money<cost,space=room(game,t.x,t.y,t.k,selection.i,t.l+1)
       if(!space)html+=sub('两侧空间不足。迁移后才能加宽。')
       else if(t.l===1){
-        html+=btn('upgrade','升级　'+v.level[1]+' · '+cost,'solid fill',0,poor)
+        html+=btn('upgrade','升至 Ⅱ　'+v.level[1]+' · '+cost,'solid fill',0,poor)
       }else{
-        html+='<h4>选择专精</h4>'+v.branches.map(([name,desc],i)=>btn('upgrade',
+        html+='<h4>Ⅲ　选择专精</h4>'+v.branches.map(([name,desc],i)=>btn('upgrade',
           '<span><strong>'+name+'</strong><small>'+desc+'</small></span>'+price(cost),'fork',i+1,poor)).join('')
       }
       if(poor)html+=sub('升级还差 '+(cost-game.money)+' 个零件。')
@@ -381,12 +393,18 @@ Object.assign(actions,{
     if(change(()=>repair(game))){coreShop();toast('浮核已修复',1000)}
   },
   expand(){
-    if(change(()=>expand(game))){coreShop();toast('建筑上限 +1',1000)}
+    if(change(()=>expand(game))){coreShop();toast(game.arena?'建筑上限 +2':'建筑上限 +1',1000)}
   },
   scout(){if(change(()=>scout(game)))forecast()},
   risk(){if(change(()=>risk(game)))forecast()},
   sell(){change(()=>sell(game,ui.selected.i))},
-  upgrade(branch){change(()=>upgrade(game,ui.selected.i,+branch))},
+  upgrade(branch){
+    const t=game.towers[ui.selected.i]
+    if(change(()=>upgrade(game,ui.selected.i,+branch))){
+      const tag=t.path?'　·　'+types[t.k].branches[t.path-1][0]:''
+      toast(types[t.k].name+' '+levelName[t.l-1]+tag,1350)
+    }
+  },
   relocate(){
     const i=ui.selected.i
     clearDrawer()

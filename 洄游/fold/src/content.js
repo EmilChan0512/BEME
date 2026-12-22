@@ -73,6 +73,15 @@ const types = {
       ['余响','主震后再敲一次，能连续拦住两拨敌人。']
     ]
   },
+  mortar: {
+    name:'抛石台', cost:[6,6,9], range:12, minRange:4.5, tag:'远程轰击',
+    desc:'越过前排，向聚在一起的地面敌人抛出石弹。近处 4.5 格是盲区，适合隔着折墙轰击。',
+    level:['射程 12 格，落点范围伤害','弹丸变重，装填加快，射程增至 13 格'],
+    branches:[
+      ['重砸','扩大爆炸范围，震晕地面敌人。'],
+      ['碎星','石弹落地后裂成三枚，短暂腾空后再次爆炸。']
+    ]
+  },
   well: {
     name:'回收井', cost:[5,5,7], range:3.65, tag:'收集零件',
     desc:'收集附近敌人的碎片，满后在波末产出零件。每份碎片只归最近的一口井。战时点井可消耗存量震伤周围敌人。',
@@ -114,6 +123,7 @@ const enemies = {
   wing:  {name:'浮翼', hp:48, speed:1.6, hit:2, r:.37, bite:0, air:true, tip:'越过墙体飞行，花瓣兵擅长追击它。'},
   ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
   ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
+  siege: {name:'投矛架', hp:139, speed:1.1, hit:2, r:.57, bite:12, heavy:true, tip:'停在外圈蓄力 4 秒，投矛使浮核损失 2 点耐久。用折墙挡住投矛，或在蓄力结束前击破它。发射后会继续推进。'},
   crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
   king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
   nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
@@ -246,13 +256,15 @@ function schedule(seed, mode, index) {
   }
   return wave.sort((a,b)=>a.at-b.at)
 }
-function moneyFor(mode, index) {
+function moneyFor(mode, index, arena=false) {
   const r=runInfo(mode,index)
+  if(arena)return r.short ? 21 : r.night ? 7 : 4
   return r.short ? 14 : r.night ? 6 : 3
 }
 function enemyScale(s) {
   const r=runInfo(s.mode,s.index)
-  return (1 + (r.day-1)*.31+(r.day-1)**2*.023 + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
+  const growth=s.arena?.24:.31
+  return (1 + (r.day-1)*growth+(r.day-1)**2*(s.arena?.019:.023) + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
 }
 
 // Choices are rules that can interact with other towers. Cards are never sold for money.

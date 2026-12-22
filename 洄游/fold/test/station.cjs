@@ -18,7 +18,7 @@ for(const origin of ['arc','forge','swarm']){
   assert(g.begin(s))
   assert(!g.station(s,3.3,3.3))
   const tape=g.openTape(s)
-  for(let i=0;i<455;i++)g.captureStep(s,tape)
+  for(let i=0;i<650;i++)g.captureStep(s,tape)
   if(origin==='arc')assert(s.record.catches>0)
   assert(g.guide(s,null,null))
   assert(!s.hero.manual)
@@ -33,7 +33,7 @@ for(const origin of ['arc','forge','swarm']){
   assert(!s.hero.manual)
   assert.equal(s.rally,null)
   const bad=JSON.parse(g.serialize(s))
-  bad.rally={x:-7,y:3}
+  bad.rally={x:-16,y:3}
   assert(!g.deserialize(JSON.stringify(bad)))
 }
 console.log('三名角色驻守、临时接管、回归和存档复盘通过')

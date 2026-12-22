@@ -20,7 +20,7 @@ function frame(ms){
   const victory=live&&s.phase==='won'&&ui.modal==='result'
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
-    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
+    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual,outer=Math.min(12,s.outerKills)
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
@@ -32,7 +32,7 @@ function frame(ms){
     if(s.phase!=='fight'){
       clockDebt=0
       phaseChange()
-    }else if(s.hp!==hp||s.hero.manual!==manual)hud()
+    }else if(s.hp!==hp||s.hero.manual!==manual||Math.min(12,s.outerKills)!==outer)hud()
     else if(ms-lastMeters>=82){
       progress()
       lastMeters=ms

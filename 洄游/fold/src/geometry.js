@@ -25,7 +25,19 @@ for(const k in palette)palette[k]=palette[k].map(rgb)
 let W,H,D,S,A,B,scale0,cx,cy
 const view={zoom:1,x:0,y:0,low:false}
 let C,V
-function camera(){
+function camera(arena=view.arena){
+ view.arena=!!arena
+ if(arena){
+  // Diagonal approaches leave the top and bottom centre clear for the HUD.
+  A=cos(.76);B=sin(.76)
+  C=mix(.79,.63,clamp((W/H-.55)/1.13));V=Math.sqrt(1-C*C)
+  const margins=H<480?76:134
+  scale0=Math.min((W-24)/clamp(W/H*19,24.8,32),(H-margins)/(C*26.6+1.25))
+  S=scale0*view.zoom
+  cx=W*.5+view.x
+  cy=H*.5+view.y+S*.48
+  return
+ }
  const ratio=W/H,theta=clamp(.14+(ratio-.58)*.79,.105,1.13)
  A=cos(theta);B=sin(theta)
  C=mix(.795,.695,clamp((ratio-.56)*1.45));V=Math.sqrt(1-C*C)

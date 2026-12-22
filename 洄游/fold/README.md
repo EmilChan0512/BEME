@@ -13,7 +13,7 @@ node test/sweep.cjs 20
 ```
 
 - `src/content.js` 定义阵容、建筑、敌群和改装。修改后运行构建，避免直接编辑发布文件。
-- `src/campaign.js` 管理布防、跨波和存档。战斗使用开战前的快照。调整持久字段时同时检查 `storage.js` 的备份读取。
+- `src/campaign.js` 管理布防、跨波和存档。新局的 `arena` 为 `true`，没有该字段的旧存档使用原单面地图。`deployFronts` 为每组来敌确定入口，预警、侦察与回放共用同一批队伍。战斗使用开战前的快照。调整持久字段时同时检查 `storage.js` 的备份读取。
 - `src/combat.js` 用 60 Hz 固定步长推进。录像保存初态和操作指令，试守在独立的模拟状态上执行。
 - `geometry.js` 提供 WebGL 和 Canvas 光栅化，`models.js` 与 `pilot.js` 生成网格，图鉴与战场共享模型。音效和音乐由 Web Audio 实时合成。
 - `test/run.cjs` 默认只跑规则，`--ui` 只跑浏览器，`--all` 两者都跑。可追加待验收的解压版 HTML 路径。主要浏览器用例支持设置 `FOLD_BROWSER=msedge`，固定姿势截图单独使用 Chrome。
@@ -21,4 +21,11 @@ node test/sweep.cjs 20
 - `test/endurance.cjs` 通过真实输入驱动游戏。用 `FOLD_MODE=journey`、`FOLD_RATE=1`、`FOLD_ORIGIN=arc`、`FOLD_SEED=8` 可重跑长局。设置 `FOLD_PHONE=1` 可模拟竖屏触控。
 - `test/preview.cjs` 录制横屏实机剪辑，设置 `FOLD_PHONE=1` 录制竖屏残局。用 `FFMPEG` 指定编码器路径，`QA_OUTPUT` 指定已存在的输出目录，默认使用系统临时目录。
 
-本轮在 Windows 上完成两场 1× 长局。岑的种子 2 用时 32 分 36 秒，弥的种子 8 用时 32 分 48 秒。解压版在 390 × 844 模拟触控下以弥的种子 4 完成速战，战斗用时 4 分 24 秒。时长均为战斗计时，未计入选卡和布防。
+## 四面布防验证
+
+- `test/fronts.cjs` 覆盖四向出生、行军、折墙、击退、扩建、截击奖励与旧档。`test/siege.cjs` 和 `test/mortar.cjs` 检查远程攻防。
+- `test/arsenal.cjs` 对比 7 种建筑各 4 种形态的实绘像素，并核对折墙移动预览与真实可建位置。
+- `test/lineup.cjs` 从种子 2 用每波所得布置外墙，验证末战存档、录像与离线页面的战报一致。可设置 `BUILD_LIST=rings` 运行 `node test/strategy.cjs rush 12 arc` 复测其他种子。
+- `test/lessons.cjs` 检查「四面合围」的专精、撤销和重置，并核对退出后原战局及备份。
+
+新版长局以弥、种子 2 在 Chrome 中跑完 28 波，战斗计时 34 分 51 秒。解压版在 390 × 844 模拟触控下以弥、种子 4 跑完速战，战斗计时 4 分 57 秒。两次都采用 8× 和自动化点击，未计入选卡和布防时间。

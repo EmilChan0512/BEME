@@ -197,16 +197,17 @@ function showSettings(){
 function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
-    (ui.screen==='title'?heading('试守残局　·　能救回来吗？')+
-      sub('从一次失守前接管，试着撑到最后。可以反复尝试，不影响存档。')+
-      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='wall'?'wall':'saw')+
+    (ui.screen==='title'?heading('试守　·　不占存档')+
+      sub('直接布置第七日防线，或接管下面两场残局。可以反复尝试。')+
+      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='fort'?'mortar':k==='wall'?'wall':'saw')+
         '<span><strong>'+l.title+'</strong><small>'+l.skill+'</small></span>'+icon('arrow'),'line',k)).join('')+'</div>':'')+
     item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
+    item('四面布防','箭头标记本波来向。折墙随位置自动朝外，空中敌人会飞越墙体。按 G 或长按空地查看外圈，虚线外每击破 6 个，守住后多得 1 个零件，速战多得 2 个。每波最多两次，终局不结算。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
-    item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
+    item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。图鉴中的建筑模型可切换等级查看。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
     item('试守','打开本波战报，回放到想改变的一刻，点「从这里试守」。可以反复练习射墙、收养和接锯。试守不改原战果，也不消耗回溯。')+
     item('遗传','通关后，选过的改装会记入图鉴里的手记。开始新局时，可以用 '+legacyFee+' 个开局零件换一项已收录的改装。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
@@ -239,7 +240,7 @@ function archive(){
        '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':e.special?'可收养':'撞击伤害 '+e.hit)+'</p></div></div>':
        '<div class="item lock">'+icon('lock')+'<h4>'+(e.boss?'未知审判者':'未遇见')+'</h4></div>').join('')+'</div>'
   }else if(ui.tab==='towers'){
-    html+=sub('点击缩略图可旋转查看建筑。')+'<div class="inventory">'+Object.entries(types).map(([k,t])=>
+    html+=sub('点建筑缩略图，切换等级和两种专精，左右拖动可旋转。')+'<div class="inventory">'+Object.entries(types).map(([k,t])=>
       '<div class="item">'+modelThumb(k)+'<div><h3>'+t.name+'　'+price(t.cost[0])+'</h3><p>'+t.desc+'</p>'+
       t.branches.map(a=>'<p><b>'+a[0]+'</b>　'+a[1]+'</p>').join('')+'</div></div>').join('')+'</div>'
   }else if(ui.tab==='marks'){

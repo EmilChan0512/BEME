@@ -28,7 +28,7 @@ const s = g.newRun({seed:7374})
 assert.equal(s.mode,'journey')
 const m = s.money
 assert(!g.build(s,0,0,'saw'))
-assert(!g.build(s,0,9,'saw'))
+assert(!g.build(s,0,15,'saw'))
 assert(!g.build(s,0,6.3,'well'))
 assert(!g.build(s,NaN,3,'rail'))
 assert(!g.build(s,0,2,'unknown'))
@@ -55,7 +55,7 @@ assert.equal(s.hp,s.maxHp-3)
 assert(!g.repair(s))
 const initialSlots=g.layout(s).cap
 assert(g.expand(s))
-assert.equal(g.layout(s).cap,initialSlots+1)
+assert.equal(g.layout(s).cap,initialSlots+2)
 assert(g.scout(s))
 assert(!g.scout(s))
 const riskLength=s.queue.length

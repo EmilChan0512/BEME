@@ -2,6 +2,11 @@
 
 function projectiles(s,time,calm){
  for(const p of s.shots){
+  if(p.kind==='shell'){
+   const r=p.secondary?.31:.53
+   diamond(at(p.x,p.y,p.z,time*6,.63),r,r*1.4,p.secondary?'lime':'blue')
+   continue
+  }
   const ang=Math.atan2(p.dx,p.dy)
   if(p.kind==='blade'){
    const a=p.age*4.8+p.slot*.96
@@ -118,7 +123,69 @@ function drawAim(s,a){
   ctx.fillText(label,x,y-r-13)
   ctx.restore()
 }
+// Draw a single arrival marker per active front. Clamp markers to the safe
+// viewport so a zoomed-in player can still read attacks outside the camera.
+function approaches(s,calm){
+  const plan=s.phase==='plan',marks=new Map()
+  if(plan){
+    for(const p of s.packs){
+      if(p.k==='husk'||marks.has(p.lane)&&p.k!=='siege')continue
+      marks.set(p.lane,{p,dist:12.85})
+    }
+  }else{
+    for(const p of s.queue){
+      if(p.at-s.t>3)break
+      if(p.k==='husk'){
+        ctx.setLineDash([3,5]);groundRing(p.x,p.y,1.05,'#fff9','#76479722');ctx.setLineDash([])
+      }else if(!marks.has(p.lane))marks.set(p.lane,{p,dist:14.4})
+    }
+    const seen=new Set()
+    for(const e of s.enemies){
+      const [x,y]=project(e.x,e.y,.56)
+      if(x>5&&x<W-5&&y>10&&y<H-10)seen.add(e.lane)
+    }
+    for(const e of s.enemies)if(!seen.has(e.lane)&&!marks.has(e.lane))marks.set(e.lane,{p:e,dist:0})
+  }
+  const padX=W<600?29:41,padY=H<480?72:W<760?100:118
+  const drawn=[]
+  for(const [lane,{p,dist:radius}] of marks){
+    const f=fronts[lane]
+    const [x,y]=radius?project(f.x*radius,f.y*radius):project(p.x,p.y)
+    const margin=p.k==='siege'?46:padX
+    const outerWall=plan&&s.walls.some(w=>w.face===lane&&dist(w,core)>9)
+    const shift=outerWall&&W>760?Math.sign(x-cx)*Math.min(120,S*2.94):0
+    const u=clamp(x+shift,margin,W-margin),v=clamp(y,padY,H-padY)
+    const alert=foe[p.k].boss||p.flank||p.risk||p.k==='siege'
+    const light=plan||x!==u||y!==v||!radius
+    const a=Math.atan2(C*(A*f.y-B*f.x),-A*f.x-B*f.y)
+    const pulse=calm||plan?0:1.7*sin(s.t*5.6)
+    let base=v
+    for(const [xx,yy] of drawn)if(Math.abs(xx-u)<60&&Math.abs(base-yy)<42)base+=v<H/2?45:-45
+    drawn.push([u,base])
+    ctx.save()
+    ctx.translate(u,base)
+    ctx.rotate(a)
+    ctx.lineJoin='miter'
+    ctx.lineWidth=3.1
+    for(const n of [-3,4]){
+      ctx.beginPath();ctx.moveTo(n-4+pulse,-7);ctx.lineTo(n+1+pulse,0);ctx.lineTo(n-4+pulse,7)
+      ctx.strokeStyle=alert?'#6a2c90':'#fff';ctx.stroke()
+    }
+    ctx.rotate(-a)
+    if(light){
+      const label=laneName[lane]+(p.k==='siege'?' · 投矛':'')
+      ctx.textAlign='center'
+      ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
+      ctx.fillStyle=alert?'#6a2c90':'#36384c'
+      ctx.lineWidth=2.8;ctx.strokeStyle='#afadaed9';ctx.lineJoin='round'
+      ctx.strokeText(label,0,base<H/2?24:-14)
+      ctx.fillText(label,0,base<H/2?24:-14)
+    }
+    ctx.restore()
+  }
+}
 function signals(s,calm){
+  if(s.arena)return approaches(s,calm)
   const marked=new Set()
   for(const p of s.queue){
     const remaining=p.at-s.t
@@ -191,35 +258,53 @@ function markHusk(s,a,opt){
 }
 function buildMask(s,opt){
   const t=opt.moving!=null?s.towers[opt.moving]:null
-  const [w,h]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
-  const span=opt.stationing?5.45:6.25-w
-  ctx.save()
-  ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
-  ctx.beginPath()
-  ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
-  ctx.clip()
+  const [wide,narrow]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
+  const span=opt.stationing?5.45:6.25-wide
+  const rotated=s.arena&&t?.k==='wall'
   const exclude=(x,y,r,v)=>{
-    ctx.beginPath();ctx.rect(-14,-14,28,28)
+    ctx.beginPath();ctx.rect(-30,-30,60,60)
     if(v)ctx.rect(x-r,y-v,r*2,v*2)
     else {ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU)}
     ctx.clip('evenodd')
   }
-  exclude(0,0,opt.stationing?1.68:2)
-  if(!opt.stationing){
-    exclude(0,0,w+.85,1.55)
-    if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+  // A wall changes orientation at the diagonals. Clip each pair of sectors
+  // separately, since their clearances around adjacent towers are different.
+  for(let side=0;side<=(rotated?1:0);side++){
+    const w=side?narrow:wide,h=side?wide:narrow
+    ctx.save()
+    ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
+    ctx.beginPath()
+    if(s.arena)ctx.arc(0,0,opt.stationing?postRadius:fieldRadius-wide,0,TAU)
+    else ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
+    ctx.clip()
+    if(rotated){
+      ctx.beginPath()
+      for(const n of [-18,18]){
+        ctx.moveTo(0,0)
+        ctx.lineTo(n,n);ctx.lineTo(side?n:-n,side?-n:n);ctx.closePath()
+      }
+      ctx.clip()
+    }
+    exclude(0,0,opt.stationing?1.68:2)
+    if(!opt.stationing){
+      exclude(0,0,w+.85,s.arena?h+.85:1.55)
+      if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+    }
+    for(const u of s.towers){
+      if(t===u)continue
+      const [x,y]=bounds(s,u.k,u.l,u.x,u.y)
+      exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+    }
+    ctx.fillStyle='#f6f8ff62'
+    ctx.fillRect(-20,-20,40,40)
+    ctx.restore()
   }
-  for(const u of s.towers){
-    if(t===u)continue
-    const [x,y]=sizeOf(u.k,u.l)
-    exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+  if(s.arena&&!s.info.final&&!opt.stationing){
+    ctx.save();ctx.setLineDash([6,7]);groundRing(0,0,interceptRadius,'#ffffffdb');ctx.restore()
   }
-  ctx.fillStyle='#f6f8ff62'
-  ctx.fillRect(-10,-1,20,12)
-  ctx.restore()
 }
-function footprint(x,y,t,ok){
-  const [w,h]=sizeOf(t.k,t.l)
+function footprint(s,x,y,t,ok){
+  const [w,h]=bounds(s,t.k,t.l,x,y)
   const poly=[[-w,-h],[-w,h],[w,h],[w,-h]]
   ctx.beginPath()
   for(const [u,v] of poly)ctx.lineTo(...project(x+u,y+v))
@@ -231,6 +316,7 @@ function footprint(x,y,t,ok){
   if(ok&&types[t.k].range){
     ctx.setLineDash([5,6])
     groundRing(x,y,rangeOf(t),'#f9faffce')
+    if(types[t.k].minRange)groundRing(x,y,types[t.k].minRange,'#554d6bc4')
     ctx.setLineDash([])
   }
 }
@@ -241,7 +327,16 @@ function worldMarks(s,opt) {
       if(t.k==='wall'&&t.hp>0&&t.hp<t.max)meter(t.x,t.y,2,t.hp/t.max,1.26,'#fafbff')
       if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,'#c4ef4f')
     }
+    for(const p of s.shots)if(p.kind==='shell'&&!p.secondary){
+      ctx.save();ctx.setLineDash([3,5]);groundRing(p.tx,p.ty,p.radius,'#fff9');ctx.restore()
+    }
     for(const e of s.enemies){
+      if(e.windup>0){
+        ctx.save()
+        ctx.beginPath();ctx.moveTo(...project(e.x,e.y,1.3));ctx.lineTo(...project(0,0,1.3))
+        ctx.strokeStyle='#692792';ctx.lineWidth=1.4;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore()
+        meter(e.x,e.y,2.81,e.windup/4,1.42,'#d5fa6c')
+      }
       if(!foe[e.k].boss&&e.hp<e.max&&e.max>120)meter(e.x,e.y,e.k==='crown'?2.95:2.36,e.hp/e.max,1.1,'#eccdff')
     }
     for(const p of s.fx){
@@ -282,6 +377,7 @@ function worldMarks(s,opt) {
     }
   }
   if(s.phase==='plan'){
+    if(s.arena&&opt.warnings)approaches(s,opt.calm)
     const {selected,cursor,moving,hoverType}=opt
     if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
     if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
@@ -291,15 +387,18 @@ function worldMarks(s,opt) {
     }
     if(selected){
       const t=selected.i!=null?s.towers[selected.i]:selected,k=t.k||hoverType
+      if(!t.k&&k==='wall')footprint(s,t.x,t.y,{k,l:1},room(s,t.x,t.y,k))
       if(k&&types[k].range){
-        ctx.setLineDash([5,6]);groundRing(t.x,t.y,rangeOf(t.k?t:{k}),'#ffffffc9','#f3f4ff18');ctx.setLineDash([])
+        ctx.setLineDash([5,6]);groundRing(t.x,t.y,rangeOf(t.k?t:{k}),'#ffffffc9','#f3f4ff18')
+        if(types[k].minRange)groundRing(t.x,t.y,types[k].minRange,'#554d6bc4','#322d490f')
+        ctx.setLineDash([])
       }
       groundRing(t.x,t.y,.93,'white')
     }
     if(cursor&&(!selected||moving!=null)){
       const [x,y]=cursor,t=moving!=null?s.towers[moving]:null
       const ok=t?room(s,x,y,t.k,moving,t.l):room(s,x,y,'rail')||room(s,x,y,'wall')
-      if(t||opt.placing)footprint(x,y,t||{k:'rail',l:1},ok)
+      if(t||opt.placing)footprint(s,x,y,t||{k:'rail',l:1},ok)
       if(ok||t||opt.placing){
         const [u,v]=project(x,y)
         ctx.fillStyle=ok?'#fff':'#3e3451'
@@ -331,12 +430,13 @@ function drawWorld(s,time,opt={}){
   ctx.clearRect(0,0,W,H)
   if(opt.screen==='title')return drawCover(s,time,opt)
   if(opt.screen==='victory')return ceremony(s,time,opt)
-  camera()
+  camera(s.arena)
   heart(s,time)
   for(const t of s.towers)towerModel(t,s,time)
   for(const t of s.roots)for(let i=-2;i<=2;i++){
-    box(at(t.x+i*.35,t.y,.43,i*.08),.326,.34,.89,'white',.54,.7)
-    diamond(at(t.x+i*.35,t.y,.94,time),.178,.28,'lime')
+    const f=facing(t),x=t.x+f.y*i*.35,y=t.y-f.x*i*.35
+    box(at(x,y,.43,f.a+i*.08),.326,.34,.89,'white',.54,.7)
+    diamond(at(x,y,.94,time),.178,.28,'lime')
   }
   for(const z of s.zones)arcModel(at(z.x,z.y,.05),z.r,.084,'glass',19,1,time*.74)
   for(const u of s.units)blossom(u,time)

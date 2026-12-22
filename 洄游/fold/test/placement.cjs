@@ -7,7 +7,7 @@ launch(async({p,tap,shot,state,pos,size,hit})=>{
   await p.goto(url)
   await tap('new')
   await tap('play')
-  await hit(.2,9.1)
+  await hit(.2,14.1)
   assert(await p.evaluate(()=>ui.zone&&!ui.selected),'无效的落点应标出可放置区域')
   await shot(out,'area')
   await p.mouse.move(...await pos(-2.55,4.25,1.12))

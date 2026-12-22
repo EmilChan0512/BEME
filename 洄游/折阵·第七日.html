@@ -330,6 +330,10 @@ button.close .icon{width:20px;height:20px}
  #strip{top:calc(var(--top) + 37px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-height:350px) and (orientation:landscape){
+ #drawer .catalog button{min-height:33px}
+ #drawer .catalog{margin-top:2px}
+}
 @media (max-height:390px) and (orientation:landscape){
  #setup h3{position:absolute;clip-path:inset(100%);margin:0}
  #setup .options{margin-top:5px}
@@ -497,6 +501,7 @@ button.close .icon{width:20px;height:20px}
 
 #sheet .inventory .price .icon{height:18px;width:18px}
 #sheet .orbit button:last-child .icon{transform:scaleX(-1)}
+#sheet .lessons button[data-arg="fort"]{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -648,6 +653,15 @@ const types = {
       ['余响','主震后再敲一次，能连续拦住两拨敌人。']
     ]
   },
+  mortar: {
+    name:'抛石台', cost:[6,6,9], range:12, minRange:4.5, tag:'远程轰击',
+    desc:'越过前排，向聚在一起的地面敌人抛出石弹。近处 4.5 格是盲区，适合隔着折墙轰击。',
+    level:['射程 12 格，落点范围伤害','弹丸变重，装填加快，射程增至 13 格'],
+    branches:[
+      ['重砸','扩大爆炸范围，震晕地面敌人。'],
+      ['碎星','石弹落地后裂成三枚，短暂腾空后再次爆炸。']
+    ]
+  },
   well: {
     name:'回收井', cost:[5,5,7], range:3.65, tag:'收集零件',
     desc:'收集附近敌人的碎片，满后在波末产出零件。每份碎片只归最近的一口井。战时点井可消耗存量震伤周围敌人。',
@@ -689,6 +703,7 @@ const enemies = {
   wing:  {name:'浮翼', hp:48, speed:1.6, hit:2, r:.37, bite:0, air:true, tip:'越过墙体飞行，花瓣兵擅长追击它。'},
   ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
   ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
+  siege: {name:'投矛架', hp:139, speed:1.1, hit:2, r:.57, bite:12, heavy:true, tip:'停在外圈蓄力 4 秒，投矛使浮核损失 2 点耐久。用折墙挡住投矛，或在蓄力结束前击破它。发射后会继续推进。'},
   crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
   king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
   nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
@@ -821,13 +836,15 @@ function schedule(seed, mode, index) {
   }
   return wave.sort((a,b)=>a.at-b.at)
 }
-function moneyFor(mode, index) {
+function moneyFor(mode, index, arena=false) {
   const r=runInfo(mode,index)
+  if(arena)return r.short ? 21 : r.night ? 7 : 4
   return r.short ? 14 : r.night ? 6 : 3
 }
 function enemyScale(s) {
   const r=runInfo(s.mode,s.index)
-  return (1 + (r.day-1)*.31+(r.day-1)**2*.023 + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
+  const growth=s.arena?.24:.31
+  return (1 + (r.day-1)*growth+(r.day-1)**2*(s.arena?.019:.023) + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
 }
 
 // Choices are rules that can interact with other towers. Cards are never sold for money.
@@ -887,6 +904,20 @@ const afterwords={
 
 const maxHP = 18
 const sizeOf = (k,l=1) => k==='wall' ? [1.87+.25*(l-1),.42] : [.78,.78]
+// A front's normal points out of the arena. Its local x-axis runs along the wall.
+const fieldRadius=14, postRadius=15, interceptRadius=8
+const laneName={front:'正面',back:'后方',left:'左翼',mid:'中路',right:'右翼'}
+const fronts={
+  front:{x:0,y:1,a:0},right:{x:1,y:0,a:TAU/4},
+  back:{x:0,y:-1,a:TAU/2},left:{x:-1,y:0,a:-TAU/4}
+}
+const quadrant=(x,y)=>Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'back':'front'
+const relative=(f,dx,dy)=>({x:f.y*dx+f.x*dy,y:-f.x*dx+f.y*dy})
+const facing=t=>fronts[t.face]||fronts.front
+function bounds(s,k,l,x,y){
+  const dims=sizeOf(k,l)
+  return s.arena&&k==='wall'&&Math.abs(x)>Math.abs(y)?dims.reverse():dims
+}
 const fee = (k,l=1) => types[k].cost[l-1]
 const invested = (k,l) => types[k].cost.slice(0,l).reduce((a,b)=>a+b,0)
 const makeTower = (k,x,y,l=1,path=0) => ({k,x,y,l,path})
@@ -897,26 +928,27 @@ function markGift(s,k,n=1){
 const statsFor = () => ({kills:0,damage:0,blocks:0,volleys:0,rodKills:0,bursts:0})
 const branch = (t,p) => t.l===3 && t.path===p
 function rangeOf(t) {
+  if(t.k==='mortar'&&t.l>1)return 13
   if(t.k==='bell'&&branch(t,1))return 4.1
   if(t.k==='well'&&branch(t,1))return 4.85
   return types[t.k].range
 }
 function layout(s) {
   const day=runInfo(s.mode,s.index).day
-  const cap=7+Number(day>=3)+Number(day>=5)+s.sites
+  const cap=s.arena?10+(day-1)+2*s.sites:7+Number(day>=3)+Number(day>=5)+s.sites
   return {
-    cap,expandFee:4+2*s.sites,canExpand:s.sites<3,
+    cap,expandFee:s.arena?3+s.sites:4+2*s.sites,canExpand:s.sites<(s.arena?4:3),
     scoutFee:s.mode==='journey'?3:1,
     scouted:s.intel.includes(day),day
   }
 }
-function occupies(p,x,y,k,l){
-  const [w,h]=sizeOf(k,l)
+function occupies(s,p,x,y,k,l){
+  const [w,h]=bounds(s,k,l,x,y)
   return Math.abs(p.x-x)<w+.36&&Math.abs(p.y-y)<h+.36
 }
 function canStation(s,x,y){
-  return Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=5.45&&y>=.12&&y<=9.65&&Math.hypot(x,y)>=1.68&&
-    !s.towers.some(t=>occupies({x,y},t.x,t.y,t.k,t.l))
+  return Number.isFinite(x)&&Number.isFinite(y)&&(s.arena?Math.hypot(x,y)<=postRadius:Math.abs(x)<=5.45&&y>=.12&&y<=9.65)&&Math.hypot(x,y)>=1.68&&
+    !s.towers.some(t=>occupies(s,{x,y},t.x,t.y,t.k,t.l))
 }
 function station(s,x,y){
   if(s.phase!=='plan')return false
@@ -932,20 +964,22 @@ function station(s,x,y){
 }
 function room(s,x,y,k,skip=-1,l=1){
   if(!Object.hasOwn(types,k)||!Number.isFinite(x)||!Number.isFinite(y))return false
-  const [w,h]=sizeOf(k,l)
-  if(s.rally&&occupies(s.rally,x,y,k,l))return false
-  if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
+  const [w,h]=bounds(s,k,l,x,y)
+  if(s.rally&&occupies(s,s.rally,x,y,k,l))return false
+  if(s.arena){
+    if(Math.hypot(x,y)<2||Math.hypot(x,y)>fieldRadius-sizeOf(k,l)[0]||Math.abs(x)<w+.85&&Math.abs(y)<h+.85)return false
+  }else if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
   return s.towers.every((t,i)=>{
-    const [a,b]=sizeOf(t.k,t.l)
+    const [a,b]=bounds(s,t.k,t.l,t.x,t.y)
     return i===skip || Math.abs(t.x-x)>=w+a+.13 || Math.abs(t.y-y)>=h+b+.16
   })
 }
 const legacyFee=3
-function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited=''}={}){
+function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited='',arena=true}={}){
   if(typeof inherited!=='string'||!Object.hasOwn(gifts,inherited))inherited=''
   const start=formations[origin]
   const s={
-    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
+    seed:seed>>>0, arena, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], inherited, owned:inherited?[inherited]:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
@@ -1030,6 +1064,52 @@ function waveData(s){
     }
     packs.sort((a,b)=>a.at-b.at)
   }
+  return s.arena?deployFronts(s,packs):packs
+}
+// Give each wave a primary attack and flanking parties. Packs that protect
+// each other keep the same route. Extra risk packs never reroll existing ones.
+function deployFronts(s,packs){
+  const {day,chapter,short,seconds,night}=runInfo(s.mode,s.index)
+  const rand=seeded(s.seed^Math.imul(35317,chapter+1))
+  const flank=rand()<.5?'left':'right'
+  const order=chapter===0?['front','left','right','back']:
+    day===1?['front',flank,flank==='left'?'right':'left','back']:
+    shuffle(rand,['front','right','back','left'])
+  const count=day===1?3:4
+  if(!chapter)packs.unshift({at:0,x:-3.45,k:'bud',n:3})
+  const times=new Map()
+  for(const p of packs){
+    if(p.k==='husk'){p.lane=quadrant(p.x,p.y);continue}
+    const offset=p.x
+    let lane
+    if(chapter===0){
+      lane=p.at===0&&offset<0?'back':offset<0?'left':'front'
+    }else if(p.risk||p.flank){
+      lane=offset<0?'left':'right'
+    }else{
+      if(!times.has(p.at))times.set(p.at,{id:times.size,lines:new Map()})
+      const {id,lines}=times.get(p.at)
+      const main=id%count
+      if(!lines.has(offset)){
+        const shift=count===4?[0,2,1,3]:[0,1,2]
+        lines.set(offset,order[(main+shift[lines.size])%count])
+      }
+      lane=lines.get(offset)
+    }
+    const f=fronts[lane]
+    // Stagger approach lines without putting the convoy outside a wall's reach.
+    const lateral=chapter===0?(p.at>0&&offset===0 ? .62 : 0):offset*(p.flank?.55:.38)
+    const distance=p.flank?(short?14.45:15.1):chapter===0?15.5:16.3
+    Object.assign(p,relative(f,lateral,distance),{lane})
+  }
+  if(day>=2){
+    const waves=day>=4&&(night||day>=6)?2:1
+    for(let i=0;i<waves;i++){
+      const lane=order[(i*2+1)%4],f=fronts[lane]
+      packs.push({lane,x:f.x*16.4,y:f.y*16.4,k:'siege',at:Math.round(seconds*(i ? .68 : .23)),n:1})
+    }
+    packs.sort((a,b)=>a.at-b.at)
+  }
   return packs
 }
 function choose(s,key){
@@ -1050,7 +1130,7 @@ function huskLanding(s,p){
   function consider(x,y){
     let gap=3
     for(const t of s.towers){
-      const [w,h]=sizeOf(t.k,t.l)
+      const [w,h]=bounds(s,t.k,t.l,t.x,t.y)
       gap=Math.min(gap,Math.hypot(Math.max(0,Math.abs(t.x-x)-w),Math.max(0,Math.abs(t.y-y)-h)))
     }
     const score=Math.min(1.24,gap)*3.6-Math.hypot(x-p.x,y-p.y)*.42
@@ -1080,7 +1160,7 @@ function retry(s,data=s.checkpoint){
   if(s.phase!=='lost'||!s.retries)return null
   const restored=deserialize(data)
   if(!restored||restored.phase!=='plan'||restored.index!==s.index||
-    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
+    restored.seed!==s.seed||restored.arena!==s.arena||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
   restored.retries=s.retries-1
   return restored
 }
@@ -1089,7 +1169,7 @@ function serialize(s){
   if(s.phase==='fight')return s.checkpoint
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
-  return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
+  return JSON.stringify({v:version,arena:s.arena,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
     overrun,repaired,towers,record,report,inherited:s.inherited,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
@@ -1102,8 +1182,11 @@ function deserialize(raw){
     if(s.v!==version||!whole(s.seed,0,4294967295)||!['journey','rush'].includes(s.mode)||
       !Object.hasOwn(formations,s.origin)||typeof s.origin!=='string'||typeof s.danger!=='boolean'||
       !whole(s.index,0,s.mode==='journey'?27:6)||!['plan','gift','won','lost'].includes(s.phase))return null
+    if(s.arena===undefined)s.arena=false
+    if(typeof s.arena!=='boolean')return null
+    const lanes=s.arena?Object.keys(fronts):['left','right','mid']
     const r=runInfo(s.mode,s.index)
-    if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,3)||!whole(s.retries,0,3)||
+    if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,s.arena?4:3)||!whole(s.retries,0,3)||
       typeof s.overrun!=='boolean'||typeof s.repaired!=='boolean'||
       !oneOf(s.intel,d=>whole(d,1,r.day))||!oneOf(s.owned,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return null
     if(s.inherited===undefined)s.inherited=''
@@ -1127,19 +1210,19 @@ function deserialize(raw){
       for(const k of ['index','leaks','lostHp','killed','parts','well','bounty','blocks','catches']){
         if(!count(m[k]))return null
       }
-      if(['tamed','absorbed','healed'].some(k=>m[k]!==undefined&&!count(m[k])))return null
+      if(['tamed','absorbed','healed','intercept','outerKills'].some(k=>m[k]!==undefined&&!count(m[k])))return null
       if(m.risk!==undefined&&typeof m.risk!=='boolean')return null
       if(m.rows!==undefined){
-        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>12||!m.rows.every(t=>
+        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>(s.arena?24:12)||!m.rows.every(t=>
           typeof t.k==='string'&&Object.hasOwn(types,t.k)&&whole(t.l,1,3)&&
           (t.l===3?[1,2].includes(t.path):t.path===0)&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&
-          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)&&
+          (s.arena?Math.hypot(t.x,t.y)<=fieldRadius:Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8)&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)&&
           (t.volleys===undefined||count(t.volleys))&&(t.bursts===undefined||count(t.bursts))&&
           (t.rodKills===undefined||whole(t.rodKills,0,t.kills))))return null
         if(!Array.isArray(m.impacts)||m.impacts.length>64||!m.impacts.every(a=>typeof a.k==='string'&&
-          Object.hasOwn(foe,a.k)&&['left','right','mid'].includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
+          Object.hasOwn(foe,a.k)&&(a.ranged===undefined||typeof a.ranged==='boolean')&&lanes.includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
       }else if(m.impacts!==undefined||m.frames!==undefined)return null
-      if(m.index>=r.total||!['left','right','mid',''].includes(m.lane)||
+      if(m.index>=r.total||![...lanes,''].includes(m.lane)||
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }
     if(s.phase==='lost'&&typeof s.checkpoint!=='string')return null
@@ -1192,15 +1275,17 @@ function burstReward(t){return 10+t.charge*(3.2+t.l)}
 function resetTowers(s){
   s.units=[]
   for(const t of s.towers){
+    t.face=s.arena?quadrant(t.x,t.y):'front'
     const hp=t.k==='wall'?[112,188,278][t.l-1]:0
-    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
+    Object.assign(t,{wide:s.arena,hp,max:hp,aim:facing(t).a,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
       angle:0,charge:0,healed:false,volleyAt:null,volleyStart:0,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
     if(t.k==='pod'){
       const count=(branch(t,1)?6:branch(t,2)?4:t.l+2)+Number(s.origin==='swarm')+Number(has(s,'bloom'))
       for(let n=0;n<count;n++){
         const a=(n-(count-1)/2)*Math.min(.91,3.45/(count-1))
         const r=n%2===1&&count>4?1.88:1.33
-        s.units.push({base:t,x:t.x+r*sin(a),y:t.y+r*cos(a)+.77,slot:a,r,open:0,cd:n*.079,
+        const pos=relative(facing(t),r*sin(a),r*cos(a)+.77)
+        s.units.push({base:t,x:t.x+pos.x,y:t.y+pos.y,slot:a,r,open:0,cd:n*.079,
           aim:0,flash:0,rank:n,target:null})
       }
     }
@@ -1212,15 +1297,20 @@ function resetTowers(s){
 function trackType(s,k){
   if(!s.record.seen.includes(k))s.record.seen.push(k)
 }
-function addEnemy(s,k,x,y){
+function addEnemy(s,k,x,y,lane=s.arena?quadrant(x,y):x<-1.7?'left':x>1.7?'right':'mid'){
+  const face=s.arena?lane:'front'
   const a=foe[k]
   const max=Math.round(a.hp*s.scale*(s.overrun&&!a.boss?1.26:1))
-  const e={k,x,y,id:++s.id,hp:max,max,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:0,
+  const e={k,x,y,id:++s.id,hp:max,max,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:fronts[face].a,
     push:0,age:0,tier:0,next:3.3,charged:false,spike:0,entry:0,
-    lane:x<-1.7?'left':x>1.7?'right':'mid'}
+    lane,face}
   s.enemies.push(e)
   if(s.phase==='fight')trackType(s,k)
   return e
+}
+function escort(s,e,k,side,depth){
+  const q=relative(facing(e),side,depth)
+  return addEnemy(s,k,e.x+q.x,e.y+q.y,s.arena?e.lane:undefined)
 }
 function spawnPack(s,p,rows){
   const {x,k,n}=p
@@ -1232,16 +1322,17 @@ function spawnPack(s,p,rows){
     ring(s,p,1.12,'violet',.52)
     return
   }
-  const key=String(x)
+  const key=p.lane?p.lane+':'+x+':'+p.y:String(x)
   const small=['bud','dart','wing'].includes(k)
   const cols=small?4:k==='split'||k==='ram'?2:1
   const w=small?1.03:1.34
   const depth=small?1.12:1.64
-  const y=(p.y||10.42)+(rows[key]||0)
+  const y=(s.arena?0:p.y||10.42)+(rows[key]||0)
   for(let j=0;j<n;j++){
     const count=Math.min(cols,n-Math.floor(j/cols)*cols)
     const dx=w*(j%cols-(count-1)/2) + sin((j+x)*17)*.09
-    const e=addEnemy(s,k,x+dx,y+Math.floor(j/cols)*depth+cos(j*8)*.1)
+    const pos=relative(fronts[p.lane]||fronts.front,dx,y+Math.floor(j/cols)*depth+cos(j*8)*.1)
+    const e=addEnemy(s,k,x+pos.x,(s.arena?p.y:0)+pos.y,p.lane)
     if(p.at>0)e.entry=.28
   }
   rows[key]=(rows[key]||0)+Math.ceil(n/cols)*depth
@@ -1252,7 +1343,7 @@ function prepare(s){
     impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
     hero:{...start,tx:start.x,ty:start.y,manual:!!s.rally,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
-    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
+    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},outerKills:0,leakMap:s.arena?{front:0,left:0,right:0,back:0}:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}
   for(const p of s.packs) {
@@ -1268,7 +1359,7 @@ function guide(s,x,y){
   if(x===null&&y===null){
     h.manual=false; h.tx=home.x; h.ty=home.y
   }else{
-    if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>6||y<-.22||y>10.3)return false
+    if(!Number.isFinite(x)||!Number.isFinite(y)||(s.arena?Math.hypot(x,y)>postRadius:Math.abs(x)>6||y<-.22||y>10.3))return false
     h.manual=true; h.tx=x; h.ty=y
   }
   ring(s,{x:h.tx,y:h.ty},.51,formations[s.origin].color,.26)
@@ -1277,14 +1368,15 @@ function guide(s,x,y){
 }
 function validAim(w,aim){
   return !!aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)&&
-    Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
+    (w.wide?Math.hypot(aim.x,aim.y)<=23:Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15)&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
 }
 function rodVector(t,j,aim){
-  const x=t.x+j*.392,y=t.y
-  if(!aim)return {x,y,dx:j*.32,dy:10}
+  const f=facing(t)
+  const x=t.x+j*.392*f.y,y=t.y-j*.392*f.x
+  if(!aim)return {x,y,dx:f.x*10+j*.32*f.y,dy:f.y*10-j*.32*f.x}
   const dx=aim.x-x,dy=aim.y-y
   const d=Math.hypot(dx,dy)
-  return d<.001?{x,y,dx:0,dy:10}:{x,y,dx:10*dx/d,dy:10*dy/d}
+  return d<.001?{x,y,dx:f.x*10,dy:f.y*10}:{x,y,dx:10*dx/d,dy:10*dy/d}
 }
 function release(s,i,aim=null){
   const t=s.towers[i]
@@ -1338,7 +1430,9 @@ function stopWall(s,w,e) {
   if(w.hp<=0 || s.t<w.erect+.69)return false
   const a=foe[e.k]
   const half=w.root?.94:sizeOf('wall',w.l)[0]
-  if(Math.abs(e.x-w.x)>half+a.r*.6||e.y<w.y-.04||e.y>w.y+a.r+.21)return false
+  const f=facing(w),dx=e.x-w.x,dy=e.y-w.y
+  const along=dx*f.y-dy*f.x,depth=dx*f.x+dy*f.y
+  if(Math.abs(along)>half+a.r*.6||depth<-.04||depth>a.r+.21)return false
   if(!e.blocked)w.stats.blocks++
   e.blocked=true
   let blow=a.bite*dt
@@ -1394,9 +1488,10 @@ function closest(s,o,r,priority='near',except=-1){
     if(e.hp<=0||e.id===except)continue
     const near=dist(e,o)-foe[e.k].r
     if(near>r)continue
-    let score=near+.2*e.y
+    const threat=s.arena?Math.hypot(e.x,e.y):e.y
+    let score=near+.2*threat
     if(priority==='armor'&&heavy(e))score-=15
-    if(priority==='leak')score=.25*near+e.y-(foe[e.k].air?2:0)
+    if(priority==='leak')score=.25*near+threat-(foe[e.k].air?2:0)
     if(score<bestScore){bestScore=score;best=e}
   }
   return best
@@ -1438,13 +1533,17 @@ function hit(s,e,amount,source,kind){
     if(kind==='rod')source.stats.rodKills++
   }
   s.record.kills++
+  if(s.arena&&dist(e,core)>=interceptRadius){
+    s.outerKills++
+    if(!s.info.final&&(s.outerKills===6||s.outerKills===12))note(s,e,'外圈截击 +'+(s.info.short?2:1))
+  }
   const big=a.heavy||e.k==='split', color=big||e.k==='ward'?'violet':'lime'
   soundEvent(s,a.boss?'collapse':big?'break':'hit')
   burst(s,e,color,a.boss?44:big?18:7,a.boss?2.1:big?1.35:.88)
   if(a.boss){ring(s,e,4.5,'white',.8);s.trialDown=true}
   gainCharge(s,e)
   if(e.k==='split'){
-    for(const j of [-1,1])addEnemy(s,'seed',e.x+j*.38,e.y+.13)
+    for(const j of [-1,1])escort(s,e,'seed',j*.38,.13)
     if(has(s,'bloom'))for(const u of s.units)u.cd=0
   }
   if(kind==='blade'&&has(s,'grind')){
@@ -1488,7 +1587,7 @@ function dart(s,o,e,rail,offset=0,kind='dart'){
   const a=Math.atan2(e.x-o.x,e.y-o.y)+offset
   const speed=rail?19:13
   const side=rail?(o.barrel?1:-1)*.2:0
-  const x=o.x+cos(a)*side,y=o.y-sin(a)*side,z=rail?1.91:kind==='pilot'?.93:.58
+  const x=o.x+cos(a)*side,y=o.y-sin(a)*side,z=rail?1.91+(o.l-1)*.33:kind==='pilot'?.93:.58
   const base=rail?o:o.base
   const power=rail?(6+o.l*3.6)*(branch(o,2)?.77:1):kind==='pilot'?6:3+o.base.l*1.85
   const travel=Math.max(.04,dist(o,e)/speed)
@@ -1538,6 +1637,52 @@ function volley(s,t,e){
 function energized(s,t){
   return s.origin==='forge'&&t.k==='rail'&&t.disable<=0&&dist(s.hero,t)<3.6
 }
+// Only score crowd density on reload. The landing point stays fixed through
+// flight, so holding a group at a wall matters and fast targets can escape.
+function lob(s,t){
+  const targets=s.enemies.filter(e=>{
+    if(e.hp<=0||foe[e.k].air)return false
+    const d=dist(e,t)
+    return d>=types.mortar.minRange&&d<=rangeOf(t)
+  })
+  if(!targets.length){t.cd=.12;return}
+  let best,score=-Infinity
+  for(const e of targets){
+    let n=(e.blocked?.5:0)-dist(e,core)*.015
+    for(const other of targets)if(dist(e,other)<1.91)n++
+    if(n>score){best=e;score=n}
+  }
+  const d=dist(t,best),travel=.58+d*.024
+  const lead=best.blocked||best.stun>0?0:foe[best.k].speed*travel*.69
+  t.aim=Math.atan2(best.x-t.x,best.y-t.y)
+  t.kick=.33;t.cd=2.78-.24*t.l
+  s.shots.push({kind:'shell',base:t,x:t.x,y:t.y,z:2.12,ox:t.x,oy:t.y,time:0,travel,
+    tx:best.x-lead*sin(best.heading),ty:best.y-lead*cos(best.heading),
+    power:[32,49,68][t.l-1],radius:branch(t,1)?2.41:1.77})
+  soundEvent(s,'launch')
+}
+function fall(s,p){
+  p.time+=dt
+  const u=clamp(p.time/p.travel)
+  p.x=mix(p.ox,p.tx,u);p.y=mix(p.oy,p.ty,u)
+  p.z=(p.secondary?.28:2.12)*(1-u)+.18*u+(p.secondary?4.9:13.6)*u*(1-u)
+  if(u<1)return true
+  const t=p.base,stunHit=branch(t,1)
+  ring(s,p,p.radius,p.secondary?'lime':stunHit?'blue':'white',.33)
+  burst(s,p,'white',p.secondary?3:8,.91)
+  soundEvent(s,'thump')
+  for(const e of s.enemies.slice()){
+    if(e.hp<=0||foe[e.k].air||dist(e,p)>p.radius+foe[e.k].r)continue
+    if(stunHit)stun(e,.72)
+    hit(s,e,p.power,t,'shell')
+  }
+  if(branch(t,2)&&!p.secondary)for(let i=0;i<3;i++){
+    const a=t.aim+TAU*i/3
+    s.shots.push({...p,time:0,secondary:true,ox:p.x,oy:p.y,tx:p.x+1.36*sin(a),ty:p.y+1.36*cos(a),
+      travel:.39,z:.24,power:26,radius:1.17})
+  }
+  return false
+}
 function fire(s,t){
   t.kick=Math.max(0,t.kick-dt)
   t.flash=Math.max(0,t.flash-dt)
@@ -1564,6 +1709,10 @@ function fire(s,t){
   t.boost=boost
   const speed=(s.heat>0?1.3:1)*(boost?1.28:1)
   t.cd-=dt*speed
+  if(t.k==='mortar'){
+    if(t.cd<=0)lob(s,t)
+    return
+  }
   if(t.echo>0&&(t.echo-=dt)<=0)strikeBell(s,t,true)
   const e=closest(s,t,rangeOf(t),t.k==='rail'?'armor':'near')
   if(e)t.aim=Math.atan2(e.x-t.x,e.y-t.y)
@@ -1617,8 +1766,9 @@ function patrol(s,u){
   if(t.disable>0){u.open=Math.max(0,u.open-dt*3);return}
   const e=closest(s,u,4.75,'leak')||closest(s,t,7.45,'leak')
   u.flash-=dt;u.cd-=dt*(s.heat>0?1.3:1)
-  const tx=e?mix(t.x,e.x,.53)+sin(u.slot)*u.r:t.x+sin(u.slot)*u.r
-  const ty=e?mix(t.y,e.y,.51)+cos(u.slot)*.65:t.y+cos(u.slot)*u.r+.77
+  const off=relative(facing(t),sin(u.slot)*u.r,e?cos(u.slot)*.65:cos(u.slot)*u.r+.77)
+  const tx=(e?mix(t.x,e.x,.53):t.x)+off.x
+  const ty=(e?mix(t.y,e.y,.51):t.y)+off.y
   const f=Math.min(1,dt*2.65/Math.max(.08,Math.hypot(tx-u.x,ty-u.y)))
   u.x=mix(u.x,tx,f);u.y=mix(u.y,ty,f)
   const active=e&&dist(u,e)<4.76
@@ -1688,6 +1838,7 @@ function flyBlade(s,p) {
   return true
 }
 function flight(s,p){
+  if(p.kind==='shell')return fall(s,p)
   const blade=p.kind==='blade'
   if(blade){
     if(!flyBlade(s,p))return false
@@ -1698,10 +1849,13 @@ function flight(s,p){
       const d=Math.max(.01,dist(p,p.target))
       p.dx=13*(p.target.x-p.x)/d;p.dy=13*(p.target.y-p.y)/d
     }
-    const y=p.y
+    const x=p.x,y=p.y
     p.x+=p.dx*dt;p.y+=p.dy*dt;p.z=Math.max(.38,p.z+(p.dz||0)*dt)
     if(p.kind==='bolt'&&!p.magnet&&has(s,'magnet')){
-      for(const w of s.walls)if(w.hp>0&&(p.y-w.y)*(y-w.y)<=0&&Math.abs(w.x-p.x)<sizeOf('wall',w.l)[0]){
+      for(const w of s.walls){
+        const side=facing(w).x!==0
+        if(w.hp<=0||(side?(p.x-w.x)*(x-w.x):(p.y-w.y)*(y-w.y))>0||
+          Math.abs(side?w.y-p.y:w.x-p.x)>=sizeOf('wall',w.l)[0])continue
         markGift(s,'magnet')
         p.magnet=true;p.power*=1.55
         burst(s,p,'blue',3,.42)
@@ -1712,9 +1866,11 @@ function flight(s,p){
   for(const e of s.enemies){
     if(e.hp<=0||p.hit.includes(e.id))continue
     const r=foe[e.k].r+(blade?.29:p.kind==='rod'?.23:p.magnet?.25:.128)
-    const half=heavy(e)&&e.k!=='ram'?(foe[e.k].boss?.86:.67):0
-    const x=Math.max(0,Math.abs(e.x-p.x)-half)
-    if(x*x+(e.y-p.y)**2>r*r)continue
+    const half=heavy(e)&&e.k!=='ram'&&e.k!=='siege'?(foe[e.k].boss?.86:.67):0
+    const side=s.arena&&half&&facing(e).x
+    const x=Math.max(0,Math.abs(e.x-p.x)-(side?0:half))
+    const y=Math.max(0,Math.abs(e.y-p.y)-(side?half:0))
+    if(x*x+y*y>r*r)continue
     let power=p.power*(p.kind==='bolt'?Math.max(.6,1-p.hit.length*.16):1)
     if(p.kind==='bolt'&&heavy(e)){
       power*=1+.07*p.base.l
@@ -1746,7 +1902,7 @@ function flight(s,p){
 function bossAction(s,e) {
   if(e.k==='crown'&&e.hp<e.max*.54&&e.tier===0){
     e.tier=1
-    for(let j=-1;j<=1;j++)addEnemy(s,'bud',e.x+j*.84,e.y+1.2)
+    for(let j=-1;j<=1;j++)escort(s,e,'bud',j*.84,1.2)
     soundEvent(s,'alarm')
   }
   if(!foe[e.k].boss)return
@@ -1756,7 +1912,7 @@ function bossAction(s,e) {
       ring(s,e,2.4,'violet')
       for(let j=0;j<5;j++){
         const angle=j*TAU/5
-        addEnemy(s,'seed',e.x+1.3*cos(angle),e.y+.54+sin(angle))
+        escort(s,e,'seed',1.3*cos(angle),.54+sin(angle))
       }
       soundEvent(s,'alarm')
     }
@@ -1770,7 +1926,7 @@ function bossAction(s,e) {
         towers[0].disable=1.7
         trace(s,e,towers[0],'violet')
       }
-      for(const x of [-1,1])addEnemy(s,'wing',e.x+1.2*x,e.y+.6)
+      for(const x of [-1,1])escort(s,e,'wing',1.2*x,.6)
       soundEvent(s,'alarm')
     }
   }else if(e.k==='king'&&e.hp<e.max*.55&&e.tier===0){
@@ -1781,13 +1937,15 @@ function bossAction(s,e) {
   }
 }
 function saplings(s,e){
-  if(e.y>3.8||e.y<1.7||foe[e.k].air||!has(s,'seedbed'))return
+  const near=s.arena?dist(e,core):e.y
+  if(near>3.8||near<1.7||foe[e.k].air||!has(s,'seedbed'))return
   if(s.roots.some(t=>t.hp>0&&dist(t,e)<2.2))return
   const parent=s.pods.find(t=>t.roots>0&&t.disable<=0)
   if(parent){
     markGift(s,'seedbed')
     parent.roots--
-    const root={x:e.x,y:e.y-.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
+    const face=s.arena?quadrant(e.x,e.y):'front',f=fronts[face]
+    const root={face,x:e.x-f.x*.43,y:e.y-f.y*.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
     s.roots.push(root)
     ring(s,root,.86,'lime')
   }
@@ -1808,6 +1966,11 @@ function reachCore(s,e) {
   }
   if(e.hp<=0)return
   e.hp=0
+  hurtCore(s,e)
+  burst(s,e,'blue',10)
+}
+function hurtCore(s,e,ranged=false){
+  const a=foe[e.k]
   const shielded=s.shield>0&&!a.boss
   const damage=Math.max(0,a.hit-(shielded?2:0))
   if(shielded){
@@ -1818,7 +1981,7 @@ function reachCore(s,e) {
   }
   if(damage){
     const taken=Math.min(damage,s.hp)
-    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:taken})
+    s.impacts.push({k:e.k,lane:e.lane,ranged,frame:Math.round(s.t/dt),damage:taken})
     s.hp=Math.max(0,s.hp-damage)
     s.leakMap[e.lane]+=damage
     s.breaches++
@@ -1826,7 +1989,26 @@ function reachCore(s,e) {
     soundEvent(s,'hurt')
     note(s,core,'−'+taken)
   }
-  burst(s,e,'blue',10)
+}
+function siegeShot(s,e){
+  // A wall can physically cover the core even if it stood behind the firing line.
+  const f=facing(e),d=dist(e,core)
+  let wall,nearest=0
+  for(const w of s.walls){
+    if(w.hp<=0||facing(w)!==f||s.t<w.erect+.69)continue
+    const depth=w.x*f.x+w.y*f.y
+    if(depth<=nearest||depth>d||Math.abs(w.x*f.y-w.y*f.x)>sizeOf('wall',w.l)[0])continue
+    nearest=depth;wall=w
+  }
+  const end=wall?{x:f.x*nearest,y:f.y*nearest}:core
+  trace(s,e,end,'violet')
+  soundEvent(s,'thump')
+  ring(s,end,1.48,'violet',.33)
+  if(!wall)return hurtCore(s,e,true)
+  wall.stats.blocks++
+  wall.hp=Math.max(0,wall.hp-84)
+  if(!wall.hp)breakWall(s,wall)
+  note(s,end,'挡下投矛')
 }
 function march(s,e){
   const a=foe[e.k]
@@ -1834,14 +2016,17 @@ function march(s,e){
   e.slow-=dt;e.stun-=dt;e.flash-=dt;e.entry=Math.max(0,e.entry-dt)
   if(e.hp<=0)return
   if(a.boss||e.k==='crown')bossAction(s,e)
-  if(e.k==='dart'&&e.y<6.7&&e.spike===0&&e.slow<=0){
+  const f=facing(e),depth=e.x*f.x+e.y*f.y,side=e.x*f.y-e.y*f.x
+  if(e.k==='dart'&&depth<6.7&&e.spike===0&&e.slow<=0){
     e.spike=1
     burst(s,e,'light',6,.66)
   }
   for(const z of s.zones)if(dist(e,z)<z.r)slow(e,.12,.66)
   if(e.push>0){
     const step=Math.min(e.push,dt*3.9)
-    e.y+=step
+    const radius=s.arena?dist(e,core):0
+    e.x+=radius?step*e.x/radius:0
+    e.y+=radius?step*e.y/radius:step
     e.push-=step
     e.blocked=false
     return
@@ -1852,23 +2037,30 @@ function march(s,e){
   }
   e.blocked=false
   if(e.stun>0)return
+  if(e.k==='siege'&&!e.charged&&depth<=11.65){
+    e.windup=(e.windup||0)+dt*(e.slow>0?1-e.ice:1)
+    if(e.windup<4)return
+    e.charged=true;e.windup=0
+    siegeShot(s,e)
+  }
   const speed=a.speed*(1+(s.info.day-1)*(a.heavy?.024:.054))*(e.slow>0?1-e.ice:1)*(e.spike===1?1.96:e.k==='king'&&e.tier?1.61:1)
-  let angle=e.y>5.45?0:Math.atan2(-e.x,e.y)
-  if(e.k==='wing'&&e.y>4)angle=.43*sin(e.age*3.7+e.id)
+  let angle=depth>5.45?0:Math.atan2(-side,depth)
+  if(e.k==='wing'&&depth>4)angle=.43*sin(e.age*3.7+e.id)
   // Walk small foes around a plinth. Walls remain the only blocking buildings.
-  if(!a.air&&!a.heavy&&e.y>2.1){
+  if(!a.air&&!a.heavy&&depth>2.1){
     for(const t of s.towers){
       if(t.k==='wall')continue
-      const dx=e.x-t.x,dy=e.y-t.y
+      const dx=side-(t.x*f.y-t.y*f.x),dy=depth-(t.x*f.x+t.y*f.y)
       if(dy<-.16||dy>1.56||Math.abs(dx)>1.05)continue
       angle=mix(angle,(dx>=0?1:-1)*1.09,clamp((1.08-Math.abs(dx))*1.22))
     }
   }
   const step=dt*speed
-  e.x+=step*sin(angle)
-  e.y-=step*cos(angle)
+  const across=step*sin(angle),inward=step*cos(angle)
+  e.x+=across*f.y-inward*f.x
+  e.y-=across*f.x+inward*f.y
   e.roll+=step/a.r
-  e.heading=angle
+  e.heading=s.arena?f.a-angle:angle
   if(dist(e,core)<.75+a.r)reachCore(s,e)
 }
 function endWave(s,won){
@@ -1876,12 +2068,13 @@ function endWave(s,won){
   const well=s.wells.reduce((n,t)=>n+wellYield(t),0)
   const bounty=s.overrun&&!s.breaches?(r.short?3:1):0
   const interest=has(s,'bank')?Math.min(2,Math.floor(s.money/8)):0
-  const parts=won&&!r.final?moneyFor(s.mode,s.index)+well+bounty+interest:0
+  const intercept=won&&!r.final?Math.min(2,Math.floor(s.outerKills/6))*(r.short?2:1):0
+  const parts=won&&!r.final?moneyFor(s.mode,s.index,s.arena)+well+bounty+interest+intercept:0
   const star=s.towers.slice().sort((a,b)=>b.stats.damage-a.stats.damage)[0]
   const lane=Object.keys(s.leakMap).sort((a,b)=>s.leakMap[b]-s.leakMap[a])[0]
   const lostHp=s.impacts.reduce((n,impact)=>n+impact.damage,0)
   s.report={
-    risk:s.overrun,absorbed:s.record.saved-s.waveStart.saved,healed:s.hp+lostHp-s.waveStart.hp,
+    intercept,outerKills:s.outerKills,risk:s.overrun,absorbed:s.record.saved-s.waveStart.saved,healed:s.hp+lostHp-s.waveStart.hp,
     frames:Math.round(s.t/dt),impacts:s.impacts.slice(),
     rows:s.towers.map(t=>({k:t.k,l:t.l,path:t.path,x:t.x,y:t.y,damage:Math.round(t.stats.damage),
       kills:t.stats.kills,blocks:t.stats.blocks,volleys:t.stats.volleys,rodKills:t.stats.rodKills,bursts:t.stats.bursts,
@@ -2089,7 +2282,19 @@ for(const k in palette)palette[k]=palette[k].map(rgb)
 let W,H,D,S,A,B,scale0,cx,cy
 const view={zoom:1,x:0,y:0,low:false}
 let C,V
-function camera(){
+function camera(arena=view.arena){
+ view.arena=!!arena
+ if(arena){
+  // Diagonal approaches leave the top and bottom centre clear for the HUD.
+  A=cos(.76);B=sin(.76)
+  C=mix(.79,.63,clamp((W/H-.55)/1.13));V=Math.sqrt(1-C*C)
+  const margins=H<480?76:134
+  scale0=Math.min((W-24)/clamp(W/H*19,24.8,32),(H-margins)/(C*26.6+1.25))
+  S=scale0*view.zoom
+  cx=W*.5+view.x
+  cy=H*.5+view.y+S*.48
+  return
+ }
  const ratio=W/H,theta=clamp(.14+(ratio-.58)*.79,.105,1.13)
  A=cos(theta);B=sin(theta)
  C=mix(.795,.695,clamp((ratio-.56)*1.45));V=Math.sqrt(1-C*C)
@@ -2378,6 +2583,18 @@ function saw(t,s,time){
   box(joint(r,0,.379,1.98),.26,.3,.99,'white',.94,1,-.3)
   box(joint(r,0,.196,2.4),.23,.3,.17)
  }
+ if(t.l>1){
+  const head=joint(m,0,0,2.55,time*.65)
+  disc(head,1.41,1.41,.22,'metal',8,.83)
+  disc(joint(head,0,0,.19),.92,.92,.21,'blue',8,.66)
+  if(branch(t,1)){
+   for(const j of [-1,1])box(joint(head,.51*j,0,.43,0,0,.33*j),.31,.46,.9,'white',.52)
+   diamond(joint(head,0,0,.66),.55,.97,'blue')
+  }else if(branch(t,2)){
+   shape(joint(head,0,0,.29,-time*2.2),teeth,2.12,2.12,.19,'white',.74)
+   diamond(joint(head,0,0,.54),.65,.85,'lime')
+  }
+ }
  for(let i=0;i<2+t.l;i++){
   if(s.shots.some(q=>q.kind==='blade'&&q.base===t&&q.slot===i))continue
   const a=i*TAU/(2+t.l)+(s.phase==='plan'||s.phase==='gift'?time*1.32:t.angle)
@@ -2386,33 +2603,62 @@ function saw(t,s,time){
 }
 function wall(t,s,time){
  if(!t.hp)return
- const n=3+t.l
+ const n=3+t.l,normal=facing(t)
  for(let j=-n;j<=n;j++){
   const i=j+n
-  const f=s.phase==='plan'||s.phase==='gift'?0:clamp((s.t-t.erect-.026*i)/.51)
+  const f=s.phase==='plan'||s.phase==='gift'?(s.arena&&t.l>1?1:0):clamp((s.t-t.erect-.026*i)/.51)
   const k=f*f*(3-2*f),spin=(i%3-1)*1.07+.53
-  const x=t.x+mix(Math.round(j/3)*1.17+.13*cos(spin),j*.392,k)
-  const y=t.y+mix(.12*sin(spin),0,k)
+  const o=relative(normal,mix(Math.round(j/3)*1.17+.13*cos(spin),j*.392,k),mix(.12*sin(spin),0,k))
+  const x=t.x+o.x,y=t.y+o.y
   const z=mix(.53+.072*(i%3),.845,k)+sin(k*Math.PI)*.84
   const a=spin*(1-k),p=(i%3===1?1.18:-.99)*(1-k)
-  const m=at(x,y,z,a,p,(1-k)*.19)
+  const m=at(x,y,z,a+normal.a,p,(1-k)*.19)
   const spent=Math.abs(j)>(wallAmmo(t)-1)/2
   box(spent?joint(m,0,0,-.57):m,.37,.4,spent?.54:1.68,spent?'metal':'white',1,.9)
   if(spent)continue
-  if(branch(t,1)&&i%2===0)disc(joint(m,0,.32,.17,0,-Math.PI/2),.31,.29,.45,'metal',5,.09)
-  if(branch(t,2))box(joint(m,0,0,.41),.385,.426,.087,'blue',1,.42)
-  if(t.l>1)box(joint(m,0,0,.51),.38,.42,.105,'metal',1,.5)
+  if(t.l>1){
+   box(joint(m,0,0,.58),.385,.46,.21,'blue',1,.55)
+   if(i%2===0)box(joint(m,0,0,.96),.37,.5,.42,'white',.78)
+  }
+  if(branch(t,1)){
+   disc(joint(m,0,.484,.27,0,-Math.PI/2),.34,.34,.68,'metal',5,.09)
+   if(i%2===0)disc(joint(m,0,0,1.38),.36,.36,.5,'blue',5,.04)
+  }
+  if(branch(t,2)&&i%2===0){
+   disc(joint(m,0,0,1.4),.22,.22,.61,'dark',6)
+   for(const h of [1.22,1.42,1.62])disc(joint(m,0,0,h),.41,.41,.1,'lime',6)
+  }
  }
 }
 function towerModel(t,s,time){
  if(t.k==='wall')return wall(t,s,time)
  if(t.k==='saw')saw(t,s,time)
- const m=at(t.x,t.y,0)
+ const m=at(t.x,t.y,0,t.k==='pod'?facing(t).a:0)
+ const tint=t.path===2?'lime':'blue'
  if(t.k==='rail'){
   box(joint(m,0,0,.5),1.52,1.52,1,'white',.68)
   box(joint(m,0,0,1.345),1.06,1.06,.78,'white',.63)
   disc(joint(m,0,0,1.8),.64,.64,.24,'dark',8)
-  const r=joint(m,0,0,1.99,s.phase==='plan'?.32*sin(time*1.3):t.aim,-.11)
+  const lift=(t.l-1)*.33
+  if(lift){
+   disc(joint(m,0,0,1.92+lift*.5),.92,.92,lift,'white',8,.76)
+   disc(joint(m,0,0,1.91+lift),1.15,1.15,.18,tint,8)
+  }
+  const r=joint(m,0,0,1.99+lift,s.phase==='plan'?facing(t).a+.32*sin(time*1.3):t.aim,-.11)
+  if(lift)for(const j of [-1,1]){
+   const arm=joint(r,.68*j,0,0,j*.51)
+   box(arm,.85,.32,.38,'white',.8)
+   box(joint(arm,.38*j,0,0),.21,.76,.36,tint,.86)
+   if(branch(t,1)){
+    box(joint(r,.22*j,1.11,0),.28,1.04,.28,'metal',.9)
+    box(joint(r,.22*j,1.54,0),.36,.26,.37,'blue')
+   }
+   if(branch(t,2)){
+    const wing=joint(r,.81*j,.64,.16,j*.27)
+    box(wing,.3,1.46,.36,'white')
+    box(joint(wing,0,.55,0),.33,.18,.39,'lime')
+   }
+  }
   for(let i=0;i<2;i++){
    const b=joint(r,i?.222:-.222,.16-(i===t.barrel?t.kick*1.95:0),0)
    box(b,.28,1.58,.33)
@@ -2431,6 +2677,39 @@ function towerModel(t,s,time){
   }
   box(joint(m,0,-.61,1.61),1.42,.31,.28)
   disc(joint(m,0,-.067,1.32),.62,.62,.4,'white',8,.56)
+  if(t.l>1){
+   const petals=branch(t,1)?6:3
+   for(let j=0;j<petals;j++){
+    const u=joint(m,0,0,1.82,TAU*j/petals+time*.37)
+    disc(joint(u,0,.62,.06,0,-.88+.12*sin(2*time)),.54,.34,1.05,'white',5,.38)
+    box(joint(u,0,.49,.18,0,-.83),.21,.12,.64,tint,.67)
+   }
+   if(branch(t,2))for(const j of [-1,1])diamond(joint(m,j*.37,0,2.26+.1*sin(time*2+j),time),.61,.91,'lime')
+   else diamond(joint(m,0,0,branch(t,1)?2.31:2.09,time),.63,branch(t,1)?1.26:.82,'blue')
+  }
+ }else if(t.k==='mortar'){
+  disc(joint(m,0,0,.2),1.79,1.79,.4,'metal',8,.89)
+  disc(joint(m,0,0,.57),1.43,1.43,.39,'white',8,.83)
+  const chassis=joint(m,0,0,.74,s.phase==='plan'?facing(t).a:t.aim)
+  const size=t.l===1?.86:t.l===2?1:1.12
+  for(const j of [-1,1]){
+   box(joint(chassis,.58*j,0,.41),.33,.97,.89,'white',.77)
+   disc(joint(chassis,.74*j,0,.74,0,0,Math.PI/2),.57,.57,.16,t.l>1?tint:'metal',8)
+  }
+  const barrel=scaled(joint(chassis,0,0,.78-t.kick*.66,0,-.63-t.kick*.55),size)
+  disc(barrel,.95,.95,1.53,'white',8,1.16)
+  disc(joint(barrel,0,0,.68),1.22,1.22,.32,'metal',8)
+  disc(joint(barrel,0,0,.85),.91,.91,.045,'dark',8)
+  if(t.l>1)disc(joint(barrel,0,0,.48),1.15,1.15,.19,tint,8)
+  if(branch(t,1))for(let j=0;j<4;j++){
+   const plate=joint(barrel,0,0,0,j*TAU/4)
+   box(joint(plate,0,.59,.61),.41,.26,.87,'white',.8)
+  }
+  if(branch(t,2))for(const j of [-1,1]){
+   disc(joint(barrel,j*.69,0,.39),.46,.46,1.1,'white',6)
+   disc(joint(barrel,j*.69,0,.96),.4,.4,.13,'lime',6)
+  }
+  if(!t.kick)diamond(joint(barrel,0,0,.9,time),.58,.71,t.l===1?'metal':tint)
  }else if(t.k==='well'){
   disc(joint(m,0,0,.167),1.62,1.62,.33,'white',8,.83)
   disc(joint(m,0,0,.36),1.12,1.12,.23,'dark',8)
@@ -2438,6 +2717,17 @@ function towerModel(t,s,time){
    const rib=joint(m,0,0,0,j*TAU/4)
    box(joint(rib,0,.53,.613),.43,.36,.77,'white',.72,1,.33)
    box(joint(rib,0,.646,1.054,0,.6),.316,.43,.188,'metal')
+  }
+  if(t.l>1){
+   const wheel=joint(m,0,0,1.21,time*.7)
+   arcModel(wheel,.88,.19,'white',10)
+   for(let j=0;j<4;j++){
+    const claw=joint(wheel,0,0,0,j*TAU/4)
+    box(joint(claw,0,.87,0),.31,.34,.36,tint,.85)
+    if(branch(t,1))box(joint(claw,0,.97,.41,0,-.24),.41,.33,.98,'white',.65)
+   }
+   if(branch(t,1))arcModel(joint(m,0,0,2.05),1.02,.18,'blue',10,1,-time)
+   if(branch(t,2))for(const j of [-1,1])box(joint(wheel,0,0,.86,j*TAU/8),.32,1.13,.31,'lime')
   }
   const amount=t.charge/wellCap(t)
   diamond(joint(m,0,0,.975+.065*sin(time*3)+amount*.3,time*1.4),.52+amount*.37,.78+amount*.37,t.charge?'lime':'metal')
@@ -2452,6 +2742,17 @@ function towerModel(t,s,time){
   disc(joint(m,0,0,z),1.26,1.26,.92,'white',8,.64,1)
   disc(joint(m,0,0,z-.48),1.25,1.25,.15,'dark',8)
   disc(joint(m,0,0,z+.64),.37,.37,.44,'metal',8)
+  if(t.l>1){
+   arcModel(joint(m,0,0,z+.09),1.05,.17,tint,12,1,time*.87)
+   disc(joint(m,0,0,z+.61),1.03,1.03,.42,'white',8,.63)
+   if(branch(t,1)){
+    box(joint(m,0,0,z+1.09,time*.53),1.86,.78,.57,'white',.88)
+    box(joint(m,0,0,z+1.09,time*.53),.42,.82,.62,'blue')
+   }else if(branch(t,2)){
+    arcModel(joint(m,0,0,z+.84),.84,.17,'white',12,1,-time)
+    diamond(joint(m,0,0,z+1.02,time),.62,.89,'lime')
+   }
+  }
  }
  if(t.l>=2)for(let j of [-1,1]){
   const emblem=joint(m,.65*j,0,.52,0,0,-.23*j)
@@ -2521,7 +2822,19 @@ function foeModel(e,time,battle){
   return
  }
  const m=scaled(at(e.x,e.y,(s+.071*stride+.07+(k==='wing'?1.36:0))*scale,e.heading+.09*stride),scale)
- if(k==='wing'||k==='gale'){
+ if(k==='siege'){
+  const open=clamp((e.windup||0)*1.4)
+  disc(m,1.11,1.11,1.07,flash?'light':'violet',6,.64)
+  for(const j of [-1,1]){
+   box(joint(m,j*.54,0,-.28,0,0,j*.18),.29,1.29,.51,'grape',.74)
+   box(joint(m,j*(.41+open*.29),0,.46,0,-.44,j*(.26+open*.79)),.3,.43,1.53,'violet',.4)
+  }
+  if(!e.charged){
+   box(joint(m,0,0,.78),.21,1.69,.21,'grape')
+   disc(joint(m,0,-1.09,.78,0,TAU/4),.48,.48,.83,'glow',5,.03)
+   diamond(joint(m,0,0,1.17,time*2),.44+open*.24,.68+open*.22,'lime')
+  }
+ }else if(k==='wing'||k==='gale'){
   const boss=k==='gale',body=scaled(m,boss?2.14:1)
   diamond(joint(body,0,0,0,time),.62,.91,flash?'light':boss?'grape':'lime')
   for(let j of [-1,1]){
@@ -2756,6 +3069,11 @@ function pilot(s,time,detail=false,scale=1,decor=0) {
 
 function projectiles(s,time,calm){
  for(const p of s.shots){
+  if(p.kind==='shell'){
+   const r=p.secondary?.31:.53
+   diamond(at(p.x,p.y,p.z,time*6,.63),r,r*1.4,p.secondary?'lime':'blue')
+   continue
+  }
   const ang=Math.atan2(p.dx,p.dy)
   if(p.kind==='blade'){
    const a=p.age*4.8+p.slot*.96
@@ -2872,7 +3190,69 @@ function drawAim(s,a){
   ctx.fillText(label,x,y-r-13)
   ctx.restore()
 }
+// Draw a single arrival marker per active front. Clamp markers to the safe
+// viewport so a zoomed-in player can still read attacks outside the camera.
+function approaches(s,calm){
+  const plan=s.phase==='plan',marks=new Map()
+  if(plan){
+    for(const p of s.packs){
+      if(p.k==='husk'||marks.has(p.lane)&&p.k!=='siege')continue
+      marks.set(p.lane,{p,dist:12.85})
+    }
+  }else{
+    for(const p of s.queue){
+      if(p.at-s.t>3)break
+      if(p.k==='husk'){
+        ctx.setLineDash([3,5]);groundRing(p.x,p.y,1.05,'#fff9','#76479722');ctx.setLineDash([])
+      }else if(!marks.has(p.lane))marks.set(p.lane,{p,dist:14.4})
+    }
+    const seen=new Set()
+    for(const e of s.enemies){
+      const [x,y]=project(e.x,e.y,.56)
+      if(x>5&&x<W-5&&y>10&&y<H-10)seen.add(e.lane)
+    }
+    for(const e of s.enemies)if(!seen.has(e.lane)&&!marks.has(e.lane))marks.set(e.lane,{p:e,dist:0})
+  }
+  const padX=W<600?29:41,padY=H<480?72:W<760?100:118
+  const drawn=[]
+  for(const [lane,{p,dist:radius}] of marks){
+    const f=fronts[lane]
+    const [x,y]=radius?project(f.x*radius,f.y*radius):project(p.x,p.y)
+    const margin=p.k==='siege'?46:padX
+    const outerWall=plan&&s.walls.some(w=>w.face===lane&&dist(w,core)>9)
+    const shift=outerWall&&W>760?Math.sign(x-cx)*Math.min(120,S*2.94):0
+    const u=clamp(x+shift,margin,W-margin),v=clamp(y,padY,H-padY)
+    const alert=foe[p.k].boss||p.flank||p.risk||p.k==='siege'
+    const light=plan||x!==u||y!==v||!radius
+    const a=Math.atan2(C*(A*f.y-B*f.x),-A*f.x-B*f.y)
+    const pulse=calm||plan?0:1.7*sin(s.t*5.6)
+    let base=v
+    for(const [xx,yy] of drawn)if(Math.abs(xx-u)<60&&Math.abs(base-yy)<42)base+=v<H/2?45:-45
+    drawn.push([u,base])
+    ctx.save()
+    ctx.translate(u,base)
+    ctx.rotate(a)
+    ctx.lineJoin='miter'
+    ctx.lineWidth=3.1
+    for(const n of [-3,4]){
+      ctx.beginPath();ctx.moveTo(n-4+pulse,-7);ctx.lineTo(n+1+pulse,0);ctx.lineTo(n-4+pulse,7)
+      ctx.strokeStyle=alert?'#6a2c90':'#fff';ctx.stroke()
+    }
+    ctx.rotate(-a)
+    if(light){
+      const label=laneName[lane]+(p.k==='siege'?' · 投矛':'')
+      ctx.textAlign='center'
+      ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
+      ctx.fillStyle=alert?'#6a2c90':'#36384c'
+      ctx.lineWidth=2.8;ctx.strokeStyle='#afadaed9';ctx.lineJoin='round'
+      ctx.strokeText(label,0,base<H/2?24:-14)
+      ctx.fillText(label,0,base<H/2?24:-14)
+    }
+    ctx.restore()
+  }
+}
 function signals(s,calm){
+  if(s.arena)return approaches(s,calm)
   const marked=new Set()
   for(const p of s.queue){
     const remaining=p.at-s.t
@@ -2945,35 +3325,53 @@ function markHusk(s,a,opt){
 }
 function buildMask(s,opt){
   const t=opt.moving!=null?s.towers[opt.moving]:null
-  const [w,h]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
-  const span=opt.stationing?5.45:6.25-w
-  ctx.save()
-  ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
-  ctx.beginPath()
-  ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
-  ctx.clip()
+  const [wide,narrow]=opt.stationing?[.36,.36]:sizeOf(t?.k||'rail',t?.l||1)
+  const span=opt.stationing?5.45:6.25-wide
+  const rotated=s.arena&&t?.k==='wall'
   const exclude=(x,y,r,v)=>{
-    ctx.beginPath();ctx.rect(-14,-14,28,28)
+    ctx.beginPath();ctx.rect(-30,-30,60,60)
     if(v)ctx.rect(x-r,y-v,r*2,v*2)
     else {ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU)}
     ctx.clip('evenodd')
   }
-  exclude(0,0,opt.stationing?1.68:2)
-  if(!opt.stationing){
-    exclude(0,0,w+.85,1.55)
-    if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+  // A wall changes orientation at the diagonals. Clip each pair of sectors
+  // separately, since their clearances around adjacent towers are different.
+  for(let side=0;side<=(rotated?1:0);side++){
+    const w=side?narrow:wide,h=side?wide:narrow
+    ctx.save()
+    ctx.transform(S*A,S*C*B,S*B,-S*C*A,cx,cy)
+    ctx.beginPath()
+    if(s.arena)ctx.arc(0,0,opt.stationing?postRadius:fieldRadius-wide,0,TAU)
+    else ctx.rect(-span,opt.stationing?.12:.2,span*2,opt.stationing?9.53:7.75)
+    ctx.clip()
+    if(rotated){
+      ctx.beginPath()
+      for(const n of [-18,18]){
+        ctx.moveTo(0,0)
+        ctx.lineTo(n,n);ctx.lineTo(side?n:-n,side?-n:n);ctx.closePath()
+      }
+      ctx.clip()
+    }
+    exclude(0,0,opt.stationing?1.68:2)
+    if(!opt.stationing){
+      exclude(0,0,w+.85,s.arena?h+.85:1.55)
+      if(s.rally)exclude(s.rally.x,s.rally.y,w+.36,h+.36)
+    }
+    for(const u of s.towers){
+      if(t===u)continue
+      const [x,y]=bounds(s,u.k,u.l,u.x,u.y)
+      exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+    }
+    ctx.fillStyle='#f6f8ff62'
+    ctx.fillRect(-20,-20,40,40)
+    ctx.restore()
   }
-  for(const u of s.towers){
-    if(t===u)continue
-    const [x,y]=sizeOf(u.k,u.l)
-    exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
+  if(s.arena&&!s.info.final&&!opt.stationing){
+    ctx.save();ctx.setLineDash([6,7]);groundRing(0,0,interceptRadius,'#ffffffdb');ctx.restore()
   }
-  ctx.fillStyle='#f6f8ff62'
-  ctx.fillRect(-10,-1,20,12)
-  ctx.restore()
 }
-function footprint(x,y,t,ok){
-  const [w,h]=sizeOf(t.k,t.l)
+function footprint(s,x,y,t,ok){
+  const [w,h]=bounds(s,t.k,t.l,x,y)
   const poly=[[-w,-h],[-w,h],[w,h],[w,-h]]
   ctx.beginPath()
   for(const [u,v] of poly)ctx.lineTo(...project(x+u,y+v))
@@ -2985,6 +3383,7 @@ function footprint(x,y,t,ok){
   if(ok&&types[t.k].range){
     ctx.setLineDash([5,6])
     groundRing(x,y,rangeOf(t),'#f9faffce')
+    if(types[t.k].minRange)groundRing(x,y,types[t.k].minRange,'#554d6bc4')
     ctx.setLineDash([])
   }
 }
@@ -2995,7 +3394,16 @@ function worldMarks(s,opt) {
       if(t.k==='wall'&&t.hp>0&&t.hp<t.max)meter(t.x,t.y,2,t.hp/t.max,1.26,'#fafbff')
       if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,'#c4ef4f')
     }
+    for(const p of s.shots)if(p.kind==='shell'&&!p.secondary){
+      ctx.save();ctx.setLineDash([3,5]);groundRing(p.tx,p.ty,p.radius,'#fff9');ctx.restore()
+    }
     for(const e of s.enemies){
+      if(e.windup>0){
+        ctx.save()
+        ctx.beginPath();ctx.moveTo(...project(e.x,e.y,1.3));ctx.lineTo(...project(0,0,1.3))
+        ctx.strokeStyle='#692792';ctx.lineWidth=1.4;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore()
+        meter(e.x,e.y,2.81,e.windup/4,1.42,'#d5fa6c')
+      }
       if(!foe[e.k].boss&&e.hp<e.max&&e.max>120)meter(e.x,e.y,e.k==='crown'?2.95:2.36,e.hp/e.max,1.1,'#eccdff')
     }
     for(const p of s.fx){
@@ -3036,6 +3444,7 @@ function worldMarks(s,opt) {
     }
   }
   if(s.phase==='plan'){
+    if(s.arena&&opt.warnings)approaches(s,opt.calm)
     const {selected,cursor,moving,hoverType}=opt
     if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
     if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
@@ -3045,15 +3454,18 @@ function worldMarks(s,opt) {
     }
     if(selected){
       const t=selected.i!=null?s.towers[selected.i]:selected,k=t.k||hoverType
+      if(!t.k&&k==='wall')footprint(s,t.x,t.y,{k,l:1},room(s,t.x,t.y,k))
       if(k&&types[k].range){
-        ctx.setLineDash([5,6]);groundRing(t.x,t.y,rangeOf(t.k?t:{k}),'#ffffffc9','#f3f4ff18');ctx.setLineDash([])
+        ctx.setLineDash([5,6]);groundRing(t.x,t.y,rangeOf(t.k?t:{k}),'#ffffffc9','#f3f4ff18')
+        if(types[k].minRange)groundRing(t.x,t.y,types[k].minRange,'#554d6bc4','#322d490f')
+        ctx.setLineDash([])
       }
       groundRing(t.x,t.y,.93,'white')
     }
     if(cursor&&(!selected||moving!=null)){
       const [x,y]=cursor,t=moving!=null?s.towers[moving]:null
       const ok=t?room(s,x,y,t.k,moving,t.l):room(s,x,y,'rail')||room(s,x,y,'wall')
-      if(t||opt.placing)footprint(x,y,t||{k:'rail',l:1},ok)
+      if(t||opt.placing)footprint(s,x,y,t||{k:'rail',l:1},ok)
       if(ok||t||opt.placing){
         const [u,v]=project(x,y)
         ctx.fillStyle=ok?'#fff':'#3e3451'
@@ -3085,12 +3497,13 @@ function drawWorld(s,time,opt={}){
   ctx.clearRect(0,0,W,H)
   if(opt.screen==='title')return drawCover(s,time,opt)
   if(opt.screen==='victory')return ceremony(s,time,opt)
-  camera()
+  camera(s.arena)
   heart(s,time)
   for(const t of s.towers)towerModel(t,s,time)
   for(const t of s.roots)for(let i=-2;i<=2;i++){
-    box(at(t.x+i*.35,t.y,.43,i*.08),.326,.34,.89,'white',.54,.7)
-    diamond(at(t.x+i*.35,t.y,.94,time),.178,.28,'lime')
+    const f=facing(t),x=t.x+f.y*i*.35,y=t.y-f.x*i*.35
+    box(at(x,y,.43,f.a+i*.08),.326,.34,.89,'white',.54,.7)
+    diamond(at(x,y,.94,time),.178,.28,'lime')
   }
   for(const z of s.zones)arcModel(at(z.x,z.y,.05),z.r,.084,'glass',19,1,time*.74)
   for(const u of s.units)blossom(u,time)
@@ -3245,6 +3658,7 @@ const icons={
  pod:'M4 22V9l5-3 12 5v6l7 5-7 5-7-4-3 2zm0-13 6 3v12m0-12 4-2m0 13v-8l7 5 4-1m-4 1v7',
  rail:'M6 24l4-12 12 3 3 9-10 5zM10 12l5 5v12m0-12 7-2m-9-1L22 3l3 2-8 11m2 0 8-9 3 2-7 8M6 6l7 6',
  bell:'M4 13v12l11 5 12-6V11M10 13l2-8 5-3 5 3 2 8-7 4zM4 13l11 5v12m0-12 12-7M9 16v10m11-11v11',
+ mortar:'M4 20l12-6 12 6v5l-12 5-12-5zm0 0 12 5 12-5m-12 5v5M9 17V9l6-4 7 3v10M9 9l6 4v8m0-8 7-5m-6-3L22 2l6 3v6l-6 3',
  well:'M4 15l5 4v-7l7 4 7-4v7l5-4v8l-12 6-12-6zM16 16v13M4 15l3-2m21 2-3-2M12 8l4-6 4 6-4 5z',
  core:'M12 2 21 10 12 22 3 10ZM3 10l9-2 9 2M12 8v14',
  part:'M12 2 21 7v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10M7 5l9 5v5',
@@ -3560,16 +3974,17 @@ function showSettings(){
 function manual(){
   modal('manual','如何守住七天',
     '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
-    (ui.screen==='title'?heading('试守残局　·　能救回来吗？')+
-      sub('从一次失守前接管，试着撑到最后。可以反复尝试，不影响存档。')+
-      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='wall'?'wall':'saw')+
+    (ui.screen==='title'?heading('试守　·　不占存档')+
+      sub('直接布置第七日防线，或接管下面两场残局。可以反复尝试。')+
+      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='fort'?'mortar':k==='wall'?'wall':'saw')+
         '<span><strong>'+l.title+'</strong><small>'+l.skill+'</small></span>'+icon('arrow'),'line',k)).join('')+'</div>':'')+
     item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
+    item('四面布防','箭头标记本波来向。折墙随位置自动朝外，空中敌人会飞越墙体。按 G 或长按空地查看外圈，虚线外每击破 6 个，守住后多得 1 个零件，速战多得 2 个。每波最多两次，终局不结算。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
-    item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
+    item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。图鉴中的建筑模型可切换等级查看。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
     item('试守','打开本波战报，回放到想改变的一刻，点「从这里试守」。可以反复练习射墙、收养和接锯。试守不改原战果，也不消耗回溯。')+
     item('遗传','通关后，选过的改装会记入图鉴里的手记。开始新局时，可以用 '+legacyFee+' 个开局零件换一项已收录的改装。')+
     item('镜头与快捷键','拖动平移，滚轮或双指缩放。空格开战或暂停，X 倍速，F 复位视角，Z 撤销，WASD 移动，R 归位，Esc 返回或菜单。')+
@@ -3602,7 +4017,7 @@ function archive(){
        '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':e.special?'可收养':'撞击伤害 '+e.hit)+'</p></div></div>':
        '<div class="item lock">'+icon('lock')+'<h4>'+(e.boss?'未知审判者':'未遇见')+'</h4></div>').join('')+'</div>'
   }else if(ui.tab==='towers'){
-    html+=sub('点击缩略图可旋转查看建筑。')+'<div class="inventory">'+Object.entries(types).map(([k,t])=>
+    html+=sub('点建筑缩略图，切换等级和两种专精，左右拖动可旋转。')+'<div class="inventory">'+Object.entries(types).map(([k,t])=>
       '<div class="item">'+modelThumb(k)+'<div><h3>'+t.name+'　'+price(t.cost[0])+'</h3><p>'+t.desc+'</p>'+
       t.branches.map(a=>'<p><b>'+a[0]+'</b>　'+a[1]+'</p>').join('')+'</div></div>').join('')+'</div>'
   }else if(ui.tab==='marks'){
@@ -3739,12 +4154,16 @@ Object.assign(actions,{
 // hud.js
 'use strict'
 
-const laneName={left:'左翼',mid:'中路',right:'右翼'}
 const sideName=x=>laneName[x<-1.7?'left':x>1.7?'right':'mid']
+const fromName=p=>p.lane?laneName[p.lane]:sideName(p.x)
+function directions(packs){
+  return [...new Set(packs.filter(p=>p.k!=='husk').map(fromName))].join('、')
+}
 const levelName=['Ⅰ','Ⅱ','Ⅲ']
 function lastSummary(r){
   if(!r)return ''
-  return (r.leaks?r.lane?laneName[r.lane]+'漏过 '+r.leaks+' 个':'漏过 '+r.leaks+' 个':'无损守住')+'　+'+r.parts+' 零件'
+  const hit=r.leaks?(laneName[r.lane]||'浮核')+'受击 '+r.leaks+' 次':'无损守住'
+  return hit+'　+'+r.parts+' 零件'
 }
 function trialClue(s){
   const {trial,info,intel}=s
@@ -3781,15 +4200,18 @@ function hud(){
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.practice?.lesson?.plan)tip=plan?(phone?'点二级塔选专精':'点二级塔选专精　 /　可自由迁移和回收，试守不影响存档'):(phone?'试守中 · 不计战绩':'第七日试守　 /　保留折墙挡下投矛，或拖墙瞄准反击')
   else if(ui.practice?.lesson)tip=phone?ui.practice.lesson.short:ui.practice.lesson.skill
   else if(ui.practice)tip=phone?'试守中 · 不计战绩':'试守　/　'+asClock(ui.practice.at*dt)+' 起　·　不消耗回溯，不改写战果'
   else if(ui.stationing)tip=phone?'点空地驻守\n点角色取消':'点空地驻守，每波自动就位　 /　点角色取消'
+  else if((ui.placing||ui.zone)&&s.arena&&!r.final)tip=phone?'虚线外击破 6 个\n额外 +'+(r.short?2:1)+' 零件':'浅色区域可建塔　 /　虚线外每击破 6 个，守住后多得 '+(r.short?2:1)+' 零件，每波最多两次'
   else if(ui.placing)tip=phone?'浅色区域内\n松手选位置':'拖到浅色区域，松手选择位置'
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
-    else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
+    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住蓝色浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
+    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
+    else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.intercept?'含外圈截击 +'+s.report.intercept:s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
     if(ui.paused)tip='暂停中也能指定角色位置'
@@ -3799,10 +4221,11 @@ function hud(){
       const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
       tip=phone?'点地面接管角色\n'+(wall?'拖墙瞄准，点墙齐射':skill):'点地面移动角色，'+skill+(wall?'　 /　点墙齐射，拖墙瞄准':'')
     }
+    else if(!phone&&s.arena&&!r.final)tip='外圈截击　'+Math.min(12,s.outerKills)+' / 12　 ·　'+(s.wells.length?'点井震退敌人':'点地面接管角色')
     else if(s.wells.length)tip='点回收井可消耗库存震退敌人'
     else if(!phone)tip=formations[s.origin].title+'　 /　点地面接管'
   }
-  if(plan&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
+  if(plan&&!ui.zone&&s.report?.rows&&tip&&ui.moving==null&&!ui.placing&&!ui.stationing){
     $('tip').innerHTML=reportLink(phone?lastSummary(s.report):tip)
   }else $('tip').textContent=tip
   if(plan){
@@ -3829,7 +4252,7 @@ function progress(){
   const brief=W<740
   let next=''
   if(settings().warnings&&p&&(s.scouted||time<=3)){
-    next='　'+sideName(p.x)+(p.flank?'突袭':'')+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
+    next='　'+fromName(p)+(p.flank?'突袭':'')+(s.scouted?' '+foe[p.k].name:'')+' '+time+'s'
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
@@ -3837,11 +4260,11 @@ function forecast(index=game.index){
   const s=game,shop=layout(s),last=s.info.day*s.info.perDay-1
   if(!s.scouted||!whole(index,s.index,last))index=s.index
   const now=index===s.index,r=runInfo(s.mode,index),plan=s.phase==='plan'&&now
-  const packs=now?s.packs:schedule(s.seed,s.mode,index)
+  const packs=now?s.packs:waveData({...s,index,overrun:false})
   const visible=packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
   const seen=[...new Set(visible.map(p=>p.k).concat(now?s.enemies.map(e=>e.k):[],now&&s.husks.length?['husk']:[]))]
   const detail=visible.filter(p=>!now||plan||p.at>=s.t)
-  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+sideName(p.x)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
+  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+fromName(p)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=''
   if(s.scouted&&last>s.index){
@@ -3851,6 +4274,9 @@ function forecast(index=game.index){
     }).join('')+'</div>'
   }
   body+=now?sub(trialClue(s)):sub('今日第 '+r.beat+' 波　·　预计 '+r.seconds+' 秒后最后一批入场。预览不含主动引敌。')
+  if(s.arena)body+=item('本波来向　'+directions(packs),'折墙自动朝外架设。正面在右上，后方在左下，左翼在左上，右翼在右下。')
+  const siege=packs.filter(p=>p.k==='siege')
+  if(siege.length&&!seen.includes('siege'))body+=item(directions(siege)+'出现投矛架',foe.siege.tip)
   if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
   if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
@@ -3874,10 +4300,11 @@ function coreShop(){
   let html='<div class="results"><span>浮核耐久<strong>'+s.hp+' / '+s.maxHp+'</strong></span><span>零件<strong>'+s.money+'</strong></span><span>建筑<strong>'+s.towers.length+' / '+l.cap+'</strong></span></div>'
   if(plan){
     html+=item('修复浮核',s.repaired?'本波已修复。':'恢复 3 点耐久，每波一次。',btn('repair','修复 '+price(3),'line','',s.repaired||s.hp>=s.maxHp||s.money<3))
-    html+=item('扩建阵地',l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。',l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
+    html+=item('扩建阵地',s.arena?(l.canExpand?'增加 2 个建筑位。每天还会自动增加 1 个，最多 24 个。':'四次扩建已完成，建筑位仍随天数增加，最多 24 个。'):(l.canExpand?'建筑上限 +1。第三天和第五天还会各增加一席。':'已完成三次扩建。'),l.canExpand?btn('expand','扩建 '+price(l.expandFee),'line','',s.money<l.expandFee):icon('check'))
     html+=sub('回收返还全部投入。最多放置两口回收井。')
+    if(s.arena&&!s.info.final)html+=item('外圈截击','按 G 或长按空地查看虚线。每在圈外击破 6 个敌人，守住后多得 '+(s.info.short?2:1)+' 个零件，每波最多两次。')
     html+=item('角色驻守',s.rally?'已驻守，每波自动到位。战斗中归位仅对当波生效。':'指定位置后，角色会在每一波开始时自动接锯。',btn('setPost',s.rally?'更换位置':'指定位置','line'))
-    if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
+    if(!s.info.final)html+=item('本波守住可得 '+moneyFor(s.mode,s.index,s.arena)+' 零件','未花完的零件会留到下一波。',btn('forecast','侦察与引敌','line'))
   }else html+=sub('战斗结束后可修复浮核和扩建。')
   html+=heading('本局成长')+
     sub(formations[s.origin].title+'　'+formations[s.origin].effect)+
@@ -3976,9 +4403,9 @@ function showDrawer(selection){
       const cost=fee(t.k,t.l+1),poor=game.money<cost,space=room(game,t.x,t.y,t.k,selection.i,t.l+1)
       if(!space)html+=sub('两侧空间不足。迁移后才能加宽。')
       else if(t.l===1){
-        html+=btn('upgrade','升级　'+v.level[1]+' · '+cost,'solid fill',0,poor)
+        html+=btn('upgrade','升至 Ⅱ　'+v.level[1]+' · '+cost,'solid fill',0,poor)
       }else{
-        html+='<h4>选择专精</h4>'+v.branches.map(([name,desc],i)=>btn('upgrade',
+        html+='<h4>Ⅲ　选择专精</h4>'+v.branches.map(([name,desc],i)=>btn('upgrade',
           '<span><strong>'+name+'</strong><small>'+desc+'</small></span>'+price(cost),'fork',i+1,poor)).join('')
       }
       if(poor)html+=sub('升级还差 '+(cost-game.money)+' 个零件。')
@@ -4120,12 +4547,18 @@ Object.assign(actions,{
     if(change(()=>repair(game))){coreShop();toast('浮核已修复',1000)}
   },
   expand(){
-    if(change(()=>expand(game))){coreShop();toast('建筑上限 +1',1000)}
+    if(change(()=>expand(game))){coreShop();toast(game.arena?'建筑上限 +2':'建筑上限 +1',1000)}
   },
   scout(){if(change(()=>scout(game)))forecast()},
   risk(){if(change(()=>risk(game)))forecast()},
   sell(){change(()=>sell(game,ui.selected.i))},
-  upgrade(branch){change(()=>upgrade(game,ui.selected.i,+branch))},
+  upgrade(branch){
+    const t=game.towers[ui.selected.i]
+    if(change(()=>upgrade(game,ui.selected.i,+branch))){
+      const tag=t.path?'　·　'+types[t.k].branches[t.path-1][0]:''
+      toast(types[t.k].name+' '+levelName[t.l-1]+tag,1350)
+    }
+  },
   relocate(){
     const i=ui.selected.i
     clearDrawer()
@@ -4160,6 +4593,7 @@ function showReport(parent=''){
     if(m.healed)parts.push('回收井补回 '+m.healed+' 点耐久')
     body+=sub(parts.join('，')+'。')
   }
+  if(game.arena&&m.outerKills&&!r.final)body+=sub('外圈击破 '+m.outerKills+' 个。'+(m.intercept?'截击奖励已计入战利品。':loss?'失守时不结算截击奖励。':'满 6 个可获得截击奖励。'))
   if(m.risk&&!loss)body+=sub(m.bounty?'引敌成功，额外获得 '+m.bounty+' 个零件。':'守住了引敌波次。浮核受损，未获额外零件。')
   if(canReview()){
     body+='<div class="actions">'+btn('watch',icon('go')+'回放本波','solid','start')+
@@ -4168,9 +4602,9 @@ function showReport(parent=''){
   if(m.impacts.length){
     const at=m.impacts[0]
     body+=heading((loss?'防线失守':'敌人突破')+'　·　'+m.impacts.length+' 次')+
-      sub('首次在 '+asClock(at.frame*dt)+'，来自'+laneName[at.lane]+'的'+foe[at.k].name+'撞击浮核。')+
+      sub('首次在 '+asClock(at.frame*dt)+'，来自'+laneName[at.lane]+'的'+foe[at.k].name+(at.ranged?'投矛命中浮核。':'撞击浮核。'))+
       '<div class="events breaches">'+m.impacts.map(a=>'<div class="row"><time>'+asClock(a.frame*dt)+'</time><strong>'+
-        laneName[a.lane]+'</strong><span>'+foe[a.k].name+'</span><b>−'+a.damage+'</b></div>').join('')+'</div>'
+        laneName[a.lane]+'</strong><span>'+foe[a.k].name+(a.ranged?' · 远射':'')+'</span><b>−'+a.damage+'</b></div>').join('')+'</div>'
   }
   body+=heading('各塔表现')+'<div class="contributions">'
   for(const t of rows){
@@ -4179,16 +4613,16 @@ function showReport(parent=''){
     if(t.k==='wall')stat='拦截 '+t.blocks+(t.volleys?' · 齐射击破 '+t.rodKills:'')
     if(t.k==='well')stat='井中 '+t.yield+' 零件'+(t.bursts?' · 震爆 '+t.bursts+' 次':'')
     body+='<div class="entry">'+icon(t.k)+'<div class="stretch"><h4>'+types[t.k].name+' '+tier+'</h4>'+
-      '<small>'+sideName(t.x)+'　·　'+stat+'</small></div>'+
+      '<small>'+(game.arena?laneName[quadrant(t.x,t.y)]:sideName(t.x))+'　·　'+stat+'</small></div>'+
       '<div class="amount"><strong>'+t.damage+'</strong> 伤害<i><em style="width:'+t.damage*100/peak+'%"></em></i></div></div>'
   }
   const support=m.killed-rows.reduce((n,t)=>n+t.kills,0)
   body+='</div>'+sub('接锯 '+m.catches+' 枚，收养 '+(m.tamed||0)+' 名花瓣兵。'+(support>0?'角色与浮核等额外击破 '+support+' 个。':''))
   if(m.parts){
-    const basic=moneyFor(game.mode,m.index)
-    const interest=Math.max(0,m.parts-basic-m.well-m.bounty)
+    const basic=moneyFor(game.mode,m.index,game.arena)
+    const interest=Math.max(0,m.parts-basic-m.well-m.bounty-(m.intercept||0))
     body+=heading('获得 '+m.parts+' 零件')+
-      sub('守住本波 +'+basic+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
+      sub('守住本波 +'+basic+(m.intercept?'　外圈截击 +'+m.intercept:'')+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
   }
   if(canReview())body+=sub('回放中可以从任一刻试守。只保留最近一波录像，刷新或返回标题后仍可读战报。')
   modal('report',loss?'失守战报':r.name+' · 战报',body+btn('back','返回','solid fill bottom'),
@@ -4288,15 +4722,34 @@ Object.assign(actions,{
   }
 })
 
+// Practice starts from the seventh morning of a legal seed-2 formation.
+// Keep 11 parts unspent for a specialization or two more buildings.
+function fortLesson(){
+  const s=newRun({mode:'rush',seed:2})
+  s.index=6;s.money=11;s.sites=1
+  s.owned=['quiver','repair','frost','bloom','shell','bank']
+  s.towers=[
+    makeTower('saw',-2.55,4.25,2),makeTower('wall',0,10.3,2),makeTower('pod',2.7,2.1,2),
+    makeTower('rail',-5.9,0,3,1),makeTower('rail',0,-5.9,3,1),
+    makeTower('rail',5.9,0,2),makeTower('rail',0,5.9,2),
+    makeTower('mortar',-2.4,-2.2,2),makeTower('pod',2.6,-2.1,2),makeTower('rail',0,2.6,2),
+    makeTower('wall',0,-10.3,2),makeTower('wall',10.3,0,2),makeTower('wall',-10.3,0,2),
+    makeTower('bell',-2.45,8.46,2),makeTower('saw',2.51,-8.3,2)
+  ]
+  prepare(s)
+  return s
+}
 const lessons={
+  fort:{title:'四面合围',plan:true,at:0,skill:'接管第七日的 15 座建筑，试试三级专精，再守住四面来敌。',short:'点二级塔选专精'},
+
   blade:{title:'最后六秒',seed:7,sell:2,at:22,skill:'点地面接管弥，让飞锯回程穿过敌群。',short:'点地面改变飞锯回程'},
   wall:{title:'九杆齐发',seed:4,sell:0,at:3,skill:'等滚筒贴住折墙，点墙齐射。别等到墙杆全被撞碎。',short:'滚筒靠近时点墙齐射'}
 }
 function beginLesson(key){
   if(ui.screen!=='title'||ui.modal!=='manual'||!Object.hasOwn(lessons,key))return
   const l=lessons[key]
-  const original=newRun({mode:'rush',seed:l.seed})
-  sell(original,l.sell)
+  const original=l.plan?fortLesson():newRun({mode:'rush',seed:l.seed,arena:false})
+  if(!l.plan)sell(original,l.sell)
   begin(original)
   const tape=openTape(original)
   original.silent=true
@@ -4325,6 +4778,12 @@ function beginPractice(){
 function repeatPractice(){
   const p=ui.practice
   if(!p)return
+  if(p.lesson?.plan){
+    ui.rate=0
+    toast('')
+    enterField(deserialize(p.tape.start))
+    return
+  }
   const v=openReplay(p.tape)
   game=seekReplay(v,p.at)
   $('field').hidden=false
@@ -4346,7 +4805,7 @@ function practiceMenu(){
   const l=ui.practice.lesson
   modal('practiceMenu',l?l.title:'试守中',sub(l?l.skill+'试守不影响存档。':'离开后回到原录像。这里的操作和结果不会写入战局。')+
     '<div class="stack">'+btn('back','返回试守'+icon('arrow'),'solid')+
-    btn('repeatPractice','重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
+    btn('repeatPractice',l?.plan?'重置试守阵地':'重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
     btn('endPractice',(l?'返回玩法':'返回原录像')+icon('back'))+'</div>')
 }
 function practiceResult(){
@@ -4359,7 +4818,7 @@ function practiceResult(){
   toast('')
   const summary=delta?'浮核比原来'+(delta>0?'少':'多')+'受到 '+Math.abs(delta)+' 点伤害。':'浮核受到的伤害与原来相同。'
   modal('practiceEnd',title,sub(p.lesson&&loss?p.lesson.skill:summary+'试守不会改变原战局。')+
-    row('本波','原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
+    row('本波',p.lesson?.plan?'原阵':'原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
     row('损失耐久',first.lostHp,second.lostHp)+row('击破',first.killed,second.killed)+
     row('接锯',first.catches,second.catches)+(p.lesson?row('射墙',p.original.record.walls,game.record.walls):row('收养',first.tamed||0,second.tamed||0))+
     '<div class="actions">'+btn('repeatPractice','再试一次','line')+btn('endPractice',p.lesson?'返回玩法':'返回录像','solid')+'</div>',
@@ -4373,6 +4832,7 @@ function endPractice(){
   clearSheet()
   toast('')
   if(p.lesson){
+    ui.undo=[]
     game=p.campaign
     ui.practice=null
     ui.rate=p.rate
@@ -4403,7 +4863,7 @@ Object.assign(actions,{lesson:beginLesson,practice:beginPractice,repeatPractice,
 // once. Inspecting a model must not move the battlefield or create another GL context.
 const portraits=new Map()
 let exhibitSurface
-function showModel(c,k,angle,large=false){
+function showModel(c,k,angle,large=false,tier=0){
   const old=[S,A,B,C,V,cx,cy]
   const w=large?460:134,h=large?254:134
   const target=c.getContext('2d')
@@ -4412,7 +4872,7 @@ function showModel(c,k,angle,large=false){
     S=large?80:42;cx=0;cy=0
     const time=['wing','gale'].includes(k)?.6185:1.42
     if(Object.hasOwn(types,k)){
-      const t={...makeTower(k,0,0),hp:112,max:112,erect:0,aim:-.2,kick:0,charge:8,barrel:0,disable:0,angle:.28}
+      const t={...makeTower(k,0,0,Math.min(3,tier+1),Math.max(0,tier-1)),hp:112,max:112,erect:0,aim:-.2,kick:0,charge:8,barrel:0,disable:0,angle:.28}
       towerModel(t,{phase:'fight',t:1.15,shots:[],origin:'arc'},time)
       if(k==='pod'){
         for(const j of [-1,1])blossom({x:j*.96,y:.89,aim:j*.28,flash:0,slot:1,open:j>0?1:.29},time)
@@ -4458,7 +4918,7 @@ function renderThumbs(){
 function rotateModel(angle){
   if(ui.modal!=='inspect'||!ui.exhibit)return
   ui.exhibit.angle=angle
-  showModel($('sculpt'),ui.exhibit.key,angle,true)
+  showModel($('sculpt'),ui.exhibit.key,angle,true,ui.exhibit.tier)
 }
 function inspectModel(k){
   if(ui.modal!=='archive')return
@@ -4472,10 +4932,11 @@ function inspectModel(k){
     '<canvas id="sculpt" aria-label="'+d.name+'模型，左右拖动旋转" width="1840" height="1016"></canvas>'+
     '<div class="bar orbit">'+btn('rotate',icon('reset'),'',-1,false,'向左旋转')+
     sub('左右拖动查看　·　方向键旋转')+btn('rotate',icon('reset'),'',1,false,'向右旋转')+'</div>'+
-    '<p class="lead">'+(tower?d.desc:d.tip)+'</p>'+
-    (tower?d.branches.map(([name,text])=>item(name,text)).join(''):''),
+    (tower?'<div class="options tiers">'+['Ⅰ','Ⅱ',...d.branches.map(b=>'Ⅲ '+b[0])].map((label,i)=>
+      selectBtn('tier',i,label,i===0)).join('')+'</div><p class="emphasis" id="tierNote">'+d.level[0]+'</p>':'')+
+    '<p class="lead">'+(tower?d.desc:d.tip)+'</p>',
     {parent:'archive',kicker:group+'　/　'+metric})
-  ui.exhibit={key:k,angle:.61,pos}
+  ui.exhibit={key:k,angle:.61,pos,tier:0}
   const c=$('sculpt')
   rotateModel(.61)
   let press
@@ -4488,7 +4949,13 @@ function inspectModel(k){
   }
   c.onpointerup=c.onpointercancel=()=>{press=null}
 }
-Object.assign(actions,{inspect:inspectModel,rotate(dir){rotateModel(ui.exhibit.angle+Number(dir)*Math.PI/6)}})
+Object.assign(actions,{inspect:inspectModel,tier(value){
+  const i=Number(value),ex=ui.exhibit,d=types[ex.key]
+  ex.tier=i
+  for(const button of $('sheet').querySelectorAll('[data-act="tier"]'))button.setAttribute('aria-pressed',button.dataset.arg===value)
+  $('tierNote').textContent=i<2?d.level[i]:d.branches[i-2][1]
+  rotateModel(ex.angle)
+},rotate(dir){rotateModel(ui.exhibit.angle+Number(dir)*Math.PI/6)}})
 
 // input.js
 'use strict'
@@ -4499,15 +4966,17 @@ function targetAt(x,y,activeOnly=false){
   const test=(i,X,Y,z,radius)=>{
     const [u,v]=project(X,Y,z)
     const r=Math.hypot(x-u,y-v)
-    if(r<Math.max(15,S*radius)&&r<d){d=r;best=i}
+    if(r<Math.max(game.arena?11:15,S*radius)&&r<d){d=r;best=i}
   }
   game.towers.forEach((t,i)=>{
     if(activeOnly&&!(t.k==='wall'&&t.hp>0||t.k==='well'))return
     if(t.k==='wall'){
-      for(let j=-t.l-3;j<=t.l+3;j++)for(const z of [.15,.68,1.27])test(i,t.x+j*.392,t.y,z,.4)
+      const f=facing(t)
+      for(let j=-t.l-3;j<=t.l+3;j++)for(const z of [.15,.68,1.27,1.64+(t.l-1)*.29])test(i,t.x+f.y*j*.392,t.y-f.x*j*.392,z,.4)
     }else{
       for(const z of [.18,.77,1.29,1.82])test(i,t.x,t.y,z,.715)
       if(t.k==='saw'||t.k==='rail')test(i,t.x,t.y,2.2,.54)
+      if(t.l>1)test(i,t.x,t.y,t.l===2?2.35:2.76,.68)
     }
   })
   return best
@@ -4517,13 +4986,14 @@ function showSites(ms=2450){
   if(ui.screen!=='field'||game.phase!=='plan')return
   clearTimeout(zoneTimer)
   ui.zone=true
-  zoneTimer=setTimeout(()=>{ui.zone=false},ms)
+  hud()
+  zoneTimer=setTimeout(()=>{if(ui.zone){ui.zone=false;hud()}},ms)
 }
 function pilotAt(x,y){
   const h=game.hero
   return [.21,.77,1.27].some(z=>{
     const [u,v]=project(h.x,h.y,z)
-    return Math.hypot(x-u,y-v)<Math.max(14,S*.48)
+    return Math.hypot(x-u,y-v)<Math.max(game.arena?11:14,S*.48)
   })
 }
 function tapGround(x,y,floorOnly=false){
@@ -4565,10 +5035,10 @@ function tapGround(x,y,floorOnly=false){
 }
 function fit(){
   Object.assign(view,{x:0,y:0,zoom:1})
-  camera();locate()
+  camera((ui.view?.s||game).arena);locate()
 }
 function zoom(x,y,k){
-  const f=clamp(view.zoom*k,.71,2.74)/view.zoom
+  const f=clamp(view.zoom*k,view.arena?.48:.71,view.arena?4.6:2.74)/view.zoom
   view.x+=(x-W/2-view.x)*(1-f)
   view.y+=(y-H/2-view.y)*(1-f)
   view.zoom*=f
@@ -4690,6 +5160,12 @@ function keyboardPilot(dtSeconds){
   const h=game.hero
   if(!h.manual){h.manual=true;hud()}
   const step=Math.max(.13,Math.min(1,dtSeconds*7))/Math.hypot(x,y)
+  if(game.arena){
+    const a=h.x+(A*x+B*y)*step,b=h.y+(B*x-A*y)*step
+    const scale=Math.max(1,Math.hypot(a,b)/postRadius)
+    h.tx=a/scale;h.ty=b/scale
+    return
+  }
   h.tx=clamp(h.x+(A*x+B*y)*step,-6,6)
   h.ty=clamp(h.y+(B*x-A*y)*step,-.2,10.3)
 }
@@ -4832,7 +5308,7 @@ function frame(ms){
   const victory=live&&s.phase==='won'&&ui.modal==='result'
   const active=live&&s.phase==='fight'&&!frozen()
   if(active){
-    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual
+    const speed=ui.aim?.16:rates[ui.rate],hp=s.hp,manual=s.hero.manual,outer=Math.min(12,s.outerKills)
     keyboardPilot(sec*speed)
     clockDebt+=sec*speed
     while(clockDebt>=dt&&s.phase==='fight'){
@@ -4844,7 +5320,7 @@ function frame(ms){
     if(s.phase!=='fight'){
       clockDebt=0
       phaseChange()
-    }else if(s.hp!==hp||s.hero.manual!==manual)hud()
+    }else if(s.hp!==hp||s.hero.manual!==manual||Math.min(12,s.outerKills)!==outer)hud()
     else if(ms-lastMeters>=82){
       progress()
       lastMeters=ms

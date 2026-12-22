@@ -322,6 +322,10 @@ button.close .icon{width:20px;height:20px}
  #strip{top:calc(var(--top) + 37px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-height:350px) and (orientation:landscape){
+ #drawer .catalog button{min-height:33px}
+ #drawer .catalog{margin-top:2px}
+}
 @media (max-height:390px) and (orientation:landscape){
  #setup h3{position:absolute;clip-path:inset(100%);margin:0}
  #setup .options{margin-top:5px}
@@ -489,3 +493,4 @@ button.close .icon{width:20px;height:20px}
 
 #sheet .inventory .price .icon{height:18px;width:18px}
 #sheet .orbit button:last-child .icon{transform:scaleX(-1)}
+#sheet .lessons button[data-arg="fort"]{grid-column:1/-1}

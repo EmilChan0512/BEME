@@ -1,9 +1,9 @@
 'use strict'
 const path=require('node:path')
 const {spawnSync}=require('node:child_process')
-const rules=['rules','campaign','combat','records','storage','aim','husk','replay','station','gifts','legacy','ledger']
+const rules=['rules','fronts','mortar','siege','campaign','combat','records','storage','aim','husk','replay','station','gifts','legacy','ledger']
 const browser=['controls','interface','drag','post','placement','ending','rewatch','rescue','fit','visual','files','fallback',
-  'depth','intel','inherit','journal','practice','lessons','gallery']
+  'depth','intel','inherit','journal','practice','lessons','gallery','arsenal','lineup']
 const args=process.argv.slice(2)
 const selected=args.includes('--all')?[...rules,...browser]:args.includes('--ui')?browser:rules
 const file=args.find(a=>!a.startsWith('--'))

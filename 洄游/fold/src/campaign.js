@@ -2,6 +2,20 @@
 
 const maxHP = 18
 const sizeOf = (k,l=1) => k==='wall' ? [1.87+.25*(l-1),.42] : [.78,.78]
+// A front's normal points out of the arena. Its local x-axis runs along the wall.
+const fieldRadius=14, postRadius=15, interceptRadius=8
+const laneName={front:'正面',back:'后方',left:'左翼',mid:'中路',right:'右翼'}
+const fronts={
+  front:{x:0,y:1,a:0},right:{x:1,y:0,a:TAU/4},
+  back:{x:0,y:-1,a:TAU/2},left:{x:-1,y:0,a:-TAU/4}
+}
+const quadrant=(x,y)=>Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'back':'front'
+const relative=(f,dx,dy)=>({x:f.y*dx+f.x*dy,y:-f.x*dx+f.y*dy})
+const facing=t=>fronts[t.face]||fronts.front
+function bounds(s,k,l,x,y){
+  const dims=sizeOf(k,l)
+  return s.arena&&k==='wall'&&Math.abs(x)>Math.abs(y)?dims.reverse():dims
+}
 const fee = (k,l=1) => types[k].cost[l-1]
 const invested = (k,l) => types[k].cost.slice(0,l).reduce((a,b)=>a+b,0)
 const makeTower = (k,x,y,l=1,path=0) => ({k,x,y,l,path})
@@ -12,26 +26,27 @@ function markGift(s,k,n=1){
 const statsFor = () => ({kills:0,damage:0,blocks:0,volleys:0,rodKills:0,bursts:0})
 const branch = (t,p) => t.l===3 && t.path===p
 function rangeOf(t) {
+  if(t.k==='mortar'&&t.l>1)return 13
   if(t.k==='bell'&&branch(t,1))return 4.1
   if(t.k==='well'&&branch(t,1))return 4.85
   return types[t.k].range
 }
 function layout(s) {
   const day=runInfo(s.mode,s.index).day
-  const cap=7+Number(day>=3)+Number(day>=5)+s.sites
+  const cap=s.arena?10+(day-1)+2*s.sites:7+Number(day>=3)+Number(day>=5)+s.sites
   return {
-    cap,expandFee:4+2*s.sites,canExpand:s.sites<3,
+    cap,expandFee:s.arena?3+s.sites:4+2*s.sites,canExpand:s.sites<(s.arena?4:3),
     scoutFee:s.mode==='journey'?3:1,
     scouted:s.intel.includes(day),day
   }
 }
-function occupies(p,x,y,k,l){
-  const [w,h]=sizeOf(k,l)
+function occupies(s,p,x,y,k,l){
+  const [w,h]=bounds(s,k,l,x,y)
   return Math.abs(p.x-x)<w+.36&&Math.abs(p.y-y)<h+.36
 }
 function canStation(s,x,y){
-  return Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=5.45&&y>=.12&&y<=9.65&&Math.hypot(x,y)>=1.68&&
-    !s.towers.some(t=>occupies({x,y},t.x,t.y,t.k,t.l))
+  return Number.isFinite(x)&&Number.isFinite(y)&&(s.arena?Math.hypot(x,y)<=postRadius:Math.abs(x)<=5.45&&y>=.12&&y<=9.65)&&Math.hypot(x,y)>=1.68&&
+    !s.towers.some(t=>occupies(s,{x,y},t.x,t.y,t.k,t.l))
 }
 function station(s,x,y){
   if(s.phase!=='plan')return false
@@ -47,20 +62,22 @@ function station(s,x,y){
 }
 function room(s,x,y,k,skip=-1,l=1){
   if(!Object.hasOwn(types,k)||!Number.isFinite(x)||!Number.isFinite(y))return false
-  const [w,h]=sizeOf(k,l)
-  if(s.rally&&occupies(s.rally,x,y,k,l))return false
-  if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
+  const [w,h]=bounds(s,k,l,x,y)
+  if(s.rally&&occupies(s,s.rally,x,y,k,l))return false
+  if(s.arena){
+    if(Math.hypot(x,y)<2||Math.hypot(x,y)>fieldRadius-sizeOf(k,l)[0]||Math.abs(x)<w+.85&&Math.abs(y)<h+.85)return false
+  }else if(Math.abs(x)+w>6.25||y<.2||y>7.95||Math.hypot(x,y)<2||Math.abs(x)<w+.85&&y<1.55)return false
   return s.towers.every((t,i)=>{
-    const [a,b]=sizeOf(t.k,t.l)
+    const [a,b]=bounds(s,t.k,t.l,t.x,t.y)
     return i===skip || Math.abs(t.x-x)>=w+a+.13 || Math.abs(t.y-y)>=h+b+.16
   })
 }
 const legacyFee=3
-function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited=''}={}){
+function newRun({seed=1,mode='journey',origin='arc',danger=false,inherited='',arena=true}={}){
   if(typeof inherited!=='string'||!Object.hasOwn(gifts,inherited))inherited=''
   const start=formations[origin]
   const s={
-    seed:seed>>>0, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
+    seed:seed>>>0, arena, mode, origin, danger, index:0, phase:'plan', hp:maxHP, maxHp:maxHP, money:start.parts-(inherited?legacyFee:0),
     retries:danger?0:mode==='journey'?3:1, sites:0, intel:[], inherited, owned:inherited?[inherited]:[], overrun:false, repaired:false,
     towers:start.start.map(([k,x,y])=>makeTower(k,x,y)),
     record:{uses:{},kills:0,damage:0,saved:0,seconds:0,perfect:0,repelled:0,tamed:0,catches:0,walls:0,extra:0,parts:0,seen:[],bestHit:0},
@@ -145,6 +162,52 @@ function waveData(s){
     }
     packs.sort((a,b)=>a.at-b.at)
   }
+  return s.arena?deployFronts(s,packs):packs
+}
+// Give each wave a primary attack and flanking parties. Packs that protect
+// each other keep the same route. Extra risk packs never reroll existing ones.
+function deployFronts(s,packs){
+  const {day,chapter,short,seconds,night}=runInfo(s.mode,s.index)
+  const rand=seeded(s.seed^Math.imul(35317,chapter+1))
+  const flank=rand()<.5?'left':'right'
+  const order=chapter===0?['front','left','right','back']:
+    day===1?['front',flank,flank==='left'?'right':'left','back']:
+    shuffle(rand,['front','right','back','left'])
+  const count=day===1?3:4
+  if(!chapter)packs.unshift({at:0,x:-3.45,k:'bud',n:3})
+  const times=new Map()
+  for(const p of packs){
+    if(p.k==='husk'){p.lane=quadrant(p.x,p.y);continue}
+    const offset=p.x
+    let lane
+    if(chapter===0){
+      lane=p.at===0&&offset<0?'back':offset<0?'left':'front'
+    }else if(p.risk||p.flank){
+      lane=offset<0?'left':'right'
+    }else{
+      if(!times.has(p.at))times.set(p.at,{id:times.size,lines:new Map()})
+      const {id,lines}=times.get(p.at)
+      const main=id%count
+      if(!lines.has(offset)){
+        const shift=count===4?[0,2,1,3]:[0,1,2]
+        lines.set(offset,order[(main+shift[lines.size])%count])
+      }
+      lane=lines.get(offset)
+    }
+    const f=fronts[lane]
+    // Stagger approach lines without putting the convoy outside a wall's reach.
+    const lateral=chapter===0?(p.at>0&&offset===0 ? .62 : 0):offset*(p.flank?.55:.38)
+    const distance=p.flank?(short?14.45:15.1):chapter===0?15.5:16.3
+    Object.assign(p,relative(f,lateral,distance),{lane})
+  }
+  if(day>=2){
+    const waves=day>=4&&(night||day>=6)?2:1
+    for(let i=0;i<waves;i++){
+      const lane=order[(i*2+1)%4],f=fronts[lane]
+      packs.push({lane,x:f.x*16.4,y:f.y*16.4,k:'siege',at:Math.round(seconds*(i ? .68 : .23)),n:1})
+    }
+    packs.sort((a,b)=>a.at-b.at)
+  }
   return packs
 }
 function choose(s,key){
@@ -165,7 +228,7 @@ function huskLanding(s,p){
   function consider(x,y){
     let gap=3
     for(const t of s.towers){
-      const [w,h]=sizeOf(t.k,t.l)
+      const [w,h]=bounds(s,t.k,t.l,t.x,t.y)
       gap=Math.min(gap,Math.hypot(Math.max(0,Math.abs(t.x-x)-w),Math.max(0,Math.abs(t.y-y)-h)))
     }
     const score=Math.min(1.24,gap)*3.6-Math.hypot(x-p.x,y-p.y)*.42
@@ -195,7 +258,7 @@ function retry(s,data=s.checkpoint){
   if(s.phase!=='lost'||!s.retries)return null
   const restored=deserialize(data)
   if(!restored||restored.phase!=='plan'||restored.index!==s.index||
-    restored.seed!==s.seed||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
+    restored.seed!==s.seed||restored.arena!==s.arena||restored.mode!==s.mode||restored.origin!==s.origin||restored.danger!==s.danger||restored.inherited!==s.inherited)return null
   restored.retries=s.retries-1
   return restored
 }
@@ -204,7 +267,7 @@ function serialize(s){
   if(s.phase==='fight')return s.checkpoint
   const {seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,overrun,repaired,record,report}=s
   const towers=s.towers.map(({k,x,y,l,path})=>makeTower(k,x,y,l,path))
-  return JSON.stringify({v:version,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
+  return JSON.stringify({v:version,arena:s.arena,seed,mode,origin,danger,index,phase,hp,money,retries,sites,intel,owned,
     overrun,repaired,towers,record,report,inherited:s.inherited,rally:s.rally||null,checkpoint:phase==='lost'?s.checkpoint:undefined})
 }
 const whole=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b
@@ -217,8 +280,11 @@ function deserialize(raw){
     if(s.v!==version||!whole(s.seed,0,4294967295)||!['journey','rush'].includes(s.mode)||
       !Object.hasOwn(formations,s.origin)||typeof s.origin!=='string'||typeof s.danger!=='boolean'||
       !whole(s.index,0,s.mode==='journey'?27:6)||!['plan','gift','won','lost'].includes(s.phase))return null
+    if(s.arena===undefined)s.arena=false
+    if(typeof s.arena!=='boolean')return null
+    const lanes=s.arena?Object.keys(fronts):['left','right','mid']
     const r=runInfo(s.mode,s.index)
-    if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,3)||!whole(s.retries,0,3)||
+    if(!whole(s.hp,s.phase==='lost'?0:1,maxHP)||!count(s.money)||!whole(s.sites,0,s.arena?4:3)||!whole(s.retries,0,3)||
       typeof s.overrun!=='boolean'||typeof s.repaired!=='boolean'||
       !oneOf(s.intel,d=>whole(d,1,r.day))||!oneOf(s.owned,k=>typeof k==='string'&&Object.hasOwn(gifts,k)))return null
     if(s.inherited===undefined)s.inherited=''
@@ -242,19 +308,19 @@ function deserialize(raw){
       for(const k of ['index','leaks','lostHp','killed','parts','well','bounty','blocks','catches']){
         if(!count(m[k]))return null
       }
-      if(['tamed','absorbed','healed'].some(k=>m[k]!==undefined&&!count(m[k])))return null
+      if(['tamed','absorbed','healed','intercept','outerKills'].some(k=>m[k]!==undefined&&!count(m[k])))return null
       if(m.risk!==undefined&&typeof m.risk!=='boolean')return null
       if(m.rows!==undefined){
-        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>12||!m.rows.every(t=>
+        if(!whole(m.frames,1,22000)||!Array.isArray(m.rows)||m.rows.length>(s.arena?24:12)||!m.rows.every(t=>
           typeof t.k==='string'&&Object.hasOwn(types,t.k)&&whole(t.l,1,3)&&
           (t.l===3?[1,2].includes(t.path):t.path===0)&&Number.isFinite(t.x)&&Number.isFinite(t.y)&&
-          Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)&&
+          (s.arena?Math.hypot(t.x,t.y)<=fieldRadius:Math.abs(t.x)<=6.3&&t.y>=0&&t.y<=8)&&count(t.damage)&&count(t.kills)&&count(t.blocks)&&count(t.yield)&&
           (t.volleys===undefined||count(t.volleys))&&(t.bursts===undefined||count(t.bursts))&&
           (t.rodKills===undefined||whole(t.rodKills,0,t.kills))))return null
         if(!Array.isArray(m.impacts)||m.impacts.length>64||!m.impacts.every(a=>typeof a.k==='string'&&
-          Object.hasOwn(foe,a.k)&&['left','right','mid'].includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
+          Object.hasOwn(foe,a.k)&&(a.ranged===undefined||typeof a.ranged==='boolean')&&lanes.includes(a.lane)&&whole(a.damage,1,maxHP)&&whole(a.frame,1,m.frames)))return null
       }else if(m.impacts!==undefined||m.frames!==undefined)return null
-      if(m.index>=r.total||!['left','right','mid',''].includes(m.lane)||
+      if(m.index>=r.total||![...lanes,''].includes(m.lane)||
         !(m.star===''||typeof m.star==='string'&&Object.hasOwn(types,m.star)))return null
     }
     if(s.phase==='lost'&&typeof s.checkpoint!=='string')return null

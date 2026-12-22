@@ -37,15 +37,17 @@ function burstReward(t){return 10+t.charge*(3.2+t.l)}
 function resetTowers(s){
   s.units=[]
   for(const t of s.towers){
+    t.face=s.arena?quadrant(t.x,t.y):'front'
     const hp=t.k==='wall'?[112,188,278][t.l-1]:0
-    Object.assign(t,{hp,max:hp,aim:0,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
+    Object.assign(t,{wide:s.arena,hp,max:hp,aim:facing(t).a,kick:0,barrel:0,cd:0,flash:0,spent:false,disable:0,boost:false,
       angle:0,charge:0,healed:false,volleyAt:null,volleyStart:0,revived:false,reviveIn:0,erect:0,roots:2,echo:0,stats:statsFor()})
     if(t.k==='pod'){
       const count=(branch(t,1)?6:branch(t,2)?4:t.l+2)+Number(s.origin==='swarm')+Number(has(s,'bloom'))
       for(let n=0;n<count;n++){
         const a=(n-(count-1)/2)*Math.min(.91,3.45/(count-1))
         const r=n%2===1&&count>4?1.88:1.33
-        s.units.push({base:t,x:t.x+r*sin(a),y:t.y+r*cos(a)+.77,slot:a,r,open:0,cd:n*.079,
+        const pos=relative(facing(t),r*sin(a),r*cos(a)+.77)
+        s.units.push({base:t,x:t.x+pos.x,y:t.y+pos.y,slot:a,r,open:0,cd:n*.079,
           aim:0,flash:0,rank:n,target:null})
       }
     }
@@ -57,15 +59,20 @@ function resetTowers(s){
 function trackType(s,k){
   if(!s.record.seen.includes(k))s.record.seen.push(k)
 }
-function addEnemy(s,k,x,y){
+function addEnemy(s,k,x,y,lane=s.arena?quadrant(x,y):x<-1.7?'left':x>1.7?'right':'mid'){
+  const face=s.arena?lane:'front'
   const a=foe[k]
   const max=Math.round(a.hp*s.scale*(s.overrun&&!a.boss?1.26:1))
-  const e={k,x,y,id:++s.id,hp:max,max,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:0,
+  const e={k,x,y,id:++s.id,hp:max,max,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:fronts[face].a,
     push:0,age:0,tier:0,next:3.3,charged:false,spike:0,entry:0,
-    lane:x<-1.7?'left':x>1.7?'right':'mid'}
+    lane,face}
   s.enemies.push(e)
   if(s.phase==='fight')trackType(s,k)
   return e
+}
+function escort(s,e,k,side,depth){
+  const q=relative(facing(e),side,depth)
+  return addEnemy(s,k,e.x+q.x,e.y+q.y,s.arena?e.lane:undefined)
 }
 function spawnPack(s,p,rows){
   const {x,k,n}=p
@@ -77,16 +84,17 @@ function spawnPack(s,p,rows){
     ring(s,p,1.12,'violet',.52)
     return
   }
-  const key=String(x)
+  const key=p.lane?p.lane+':'+x+':'+p.y:String(x)
   const small=['bud','dart','wing'].includes(k)
   const cols=small?4:k==='split'||k==='ram'?2:1
   const w=small?1.03:1.34
   const depth=small?1.12:1.64
-  const y=(p.y||10.42)+(rows[key]||0)
+  const y=(s.arena?0:p.y||10.42)+(rows[key]||0)
   for(let j=0;j<n;j++){
     const count=Math.min(cols,n-Math.floor(j/cols)*cols)
     const dx=w*(j%cols-(count-1)/2) + sin((j+x)*17)*.09
-    const e=addEnemy(s,k,x+dx,y+Math.floor(j/cols)*depth+cos(j*8)*.1)
+    const pos=relative(fronts[p.lane]||fronts.front,dx,y+Math.floor(j/cols)*depth+cos(j*8)*.1)
+    const e=addEnemy(s,k,x+pos.x,(s.arena?p.y:0)+pos.y,p.lane)
     if(p.at>0)e.entry=.28
   }
   rows[key]=(rows[key]||0)+Math.ceil(n/cols)*depth
@@ -97,7 +105,7 @@ function prepare(s){
     impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
     scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
     hero:{...start,tx:start.x,ty:start.y,manual:!!s.rally,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
-    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},leakMap:{left:0,right:0,mid:0}})
+    waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},outerKills:0,leakMap:s.arena?{front:0,left:0,right:0,back:0}:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
   const rows={}
   for(const p of s.packs) {
@@ -113,7 +121,7 @@ function guide(s,x,y){
   if(x===null&&y===null){
     h.manual=false; h.tx=home.x; h.ty=home.y
   }else{
-    if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>6||y<-.22||y>10.3)return false
+    if(!Number.isFinite(x)||!Number.isFinite(y)||(s.arena?Math.hypot(x,y)>postRadius:Math.abs(x)>6||y<-.22||y>10.3))return false
     h.manual=true; h.tx=x; h.ty=y
   }
   ring(s,{x:h.tx,y:h.ty},.51,formations[s.origin].color,.26)
@@ -122,14 +130,15 @@ function guide(s,x,y){
 }
 function validAim(w,aim){
   return !!aim&&Number.isFinite(aim.x)&&Number.isFinite(aim.y)&&
-    Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
+    (w.wide?Math.hypot(aim.x,aim.y)<=23:Math.abs(aim.x)<=7.5&&aim.y>=-.6&&aim.y<=15)&&dist(w,aim)>=1.26&&dist(w,aim)<=10.7
 }
 function rodVector(t,j,aim){
-  const x=t.x+j*.392,y=t.y
-  if(!aim)return {x,y,dx:j*.32,dy:10}
+  const f=facing(t)
+  const x=t.x+j*.392*f.y,y=t.y-j*.392*f.x
+  if(!aim)return {x,y,dx:f.x*10+j*.32*f.y,dy:f.y*10-j*.32*f.x}
   const dx=aim.x-x,dy=aim.y-y
   const d=Math.hypot(dx,dy)
-  return d<.001?{x,y,dx:0,dy:10}:{x,y,dx:10*dx/d,dy:10*dy/d}
+  return d<.001?{x,y,dx:f.x*10,dy:f.y*10}:{x,y,dx:10*dx/d,dy:10*dy/d}
 }
 function release(s,i,aim=null){
   const t=s.towers[i]
@@ -183,7 +192,9 @@ function stopWall(s,w,e) {
   if(w.hp<=0 || s.t<w.erect+.69)return false
   const a=foe[e.k]
   const half=w.root?.94:sizeOf('wall',w.l)[0]
-  if(Math.abs(e.x-w.x)>half+a.r*.6||e.y<w.y-.04||e.y>w.y+a.r+.21)return false
+  const f=facing(w),dx=e.x-w.x,dy=e.y-w.y
+  const along=dx*f.y-dy*f.x,depth=dx*f.x+dy*f.y
+  if(Math.abs(along)>half+a.r*.6||depth<-.04||depth>a.r+.21)return false
   if(!e.blocked)w.stats.blocks++
   e.blocked=true
   let blow=a.bite*dt
@@ -239,9 +250,10 @@ function closest(s,o,r,priority='near',except=-1){
     if(e.hp<=0||e.id===except)continue
     const near=dist(e,o)-foe[e.k].r
     if(near>r)continue
-    let score=near+.2*e.y
+    const threat=s.arena?Math.hypot(e.x,e.y):e.y
+    let score=near+.2*threat
     if(priority==='armor'&&heavy(e))score-=15
-    if(priority==='leak')score=.25*near+e.y-(foe[e.k].air?2:0)
+    if(priority==='leak')score=.25*near+threat-(foe[e.k].air?2:0)
     if(score<bestScore){bestScore=score;best=e}
   }
   return best
@@ -283,13 +295,17 @@ function hit(s,e,amount,source,kind){
     if(kind==='rod')source.stats.rodKills++
   }
   s.record.kills++
+  if(s.arena&&dist(e,core)>=interceptRadius){
+    s.outerKills++
+    if(!s.info.final&&(s.outerKills===6||s.outerKills===12))note(s,e,'外圈截击 +'+(s.info.short?2:1))
+  }
   const big=a.heavy||e.k==='split', color=big||e.k==='ward'?'violet':'lime'
   soundEvent(s,a.boss?'collapse':big?'break':'hit')
   burst(s,e,color,a.boss?44:big?18:7,a.boss?2.1:big?1.35:.88)
   if(a.boss){ring(s,e,4.5,'white',.8);s.trialDown=true}
   gainCharge(s,e)
   if(e.k==='split'){
-    for(const j of [-1,1])addEnemy(s,'seed',e.x+j*.38,e.y+.13)
+    for(const j of [-1,1])escort(s,e,'seed',j*.38,.13)
     if(has(s,'bloom'))for(const u of s.units)u.cd=0
   }
   if(kind==='blade'&&has(s,'grind')){
@@ -333,7 +349,7 @@ function dart(s,o,e,rail,offset=0,kind='dart'){
   const a=Math.atan2(e.x-o.x,e.y-o.y)+offset
   const speed=rail?19:13
   const side=rail?(o.barrel?1:-1)*.2:0
-  const x=o.x+cos(a)*side,y=o.y-sin(a)*side,z=rail?1.91:kind==='pilot'?.93:.58
+  const x=o.x+cos(a)*side,y=o.y-sin(a)*side,z=rail?1.91+(o.l-1)*.33:kind==='pilot'?.93:.58
   const base=rail?o:o.base
   const power=rail?(6+o.l*3.6)*(branch(o,2)?.77:1):kind==='pilot'?6:3+o.base.l*1.85
   const travel=Math.max(.04,dist(o,e)/speed)
@@ -383,6 +399,52 @@ function volley(s,t,e){
 function energized(s,t){
   return s.origin==='forge'&&t.k==='rail'&&t.disable<=0&&dist(s.hero,t)<3.6
 }
+// Only score crowd density on reload. The landing point stays fixed through
+// flight, so holding a group at a wall matters and fast targets can escape.
+function lob(s,t){
+  const targets=s.enemies.filter(e=>{
+    if(e.hp<=0||foe[e.k].air)return false
+    const d=dist(e,t)
+    return d>=types.mortar.minRange&&d<=rangeOf(t)
+  })
+  if(!targets.length){t.cd=.12;return}
+  let best,score=-Infinity
+  for(const e of targets){
+    let n=(e.blocked?.5:0)-dist(e,core)*.015
+    for(const other of targets)if(dist(e,other)<1.91)n++
+    if(n>score){best=e;score=n}
+  }
+  const d=dist(t,best),travel=.58+d*.024
+  const lead=best.blocked||best.stun>0?0:foe[best.k].speed*travel*.69
+  t.aim=Math.atan2(best.x-t.x,best.y-t.y)
+  t.kick=.33;t.cd=2.78-.24*t.l
+  s.shots.push({kind:'shell',base:t,x:t.x,y:t.y,z:2.12,ox:t.x,oy:t.y,time:0,travel,
+    tx:best.x-lead*sin(best.heading),ty:best.y-lead*cos(best.heading),
+    power:[32,49,68][t.l-1],radius:branch(t,1)?2.41:1.77})
+  soundEvent(s,'launch')
+}
+function fall(s,p){
+  p.time+=dt
+  const u=clamp(p.time/p.travel)
+  p.x=mix(p.ox,p.tx,u);p.y=mix(p.oy,p.ty,u)
+  p.z=(p.secondary?.28:2.12)*(1-u)+.18*u+(p.secondary?4.9:13.6)*u*(1-u)
+  if(u<1)return true
+  const t=p.base,stunHit=branch(t,1)
+  ring(s,p,p.radius,p.secondary?'lime':stunHit?'blue':'white',.33)
+  burst(s,p,'white',p.secondary?3:8,.91)
+  soundEvent(s,'thump')
+  for(const e of s.enemies.slice()){
+    if(e.hp<=0||foe[e.k].air||dist(e,p)>p.radius+foe[e.k].r)continue
+    if(stunHit)stun(e,.72)
+    hit(s,e,p.power,t,'shell')
+  }
+  if(branch(t,2)&&!p.secondary)for(let i=0;i<3;i++){
+    const a=t.aim+TAU*i/3
+    s.shots.push({...p,time:0,secondary:true,ox:p.x,oy:p.y,tx:p.x+1.36*sin(a),ty:p.y+1.36*cos(a),
+      travel:.39,z:.24,power:26,radius:1.17})
+  }
+  return false
+}
 function fire(s,t){
   t.kick=Math.max(0,t.kick-dt)
   t.flash=Math.max(0,t.flash-dt)
@@ -409,6 +471,10 @@ function fire(s,t){
   t.boost=boost
   const speed=(s.heat>0?1.3:1)*(boost?1.28:1)
   t.cd-=dt*speed
+  if(t.k==='mortar'){
+    if(t.cd<=0)lob(s,t)
+    return
+  }
   if(t.echo>0&&(t.echo-=dt)<=0)strikeBell(s,t,true)
   const e=closest(s,t,rangeOf(t),t.k==='rail'?'armor':'near')
   if(e)t.aim=Math.atan2(e.x-t.x,e.y-t.y)
@@ -462,8 +528,9 @@ function patrol(s,u){
   if(t.disable>0){u.open=Math.max(0,u.open-dt*3);return}
   const e=closest(s,u,4.75,'leak')||closest(s,t,7.45,'leak')
   u.flash-=dt;u.cd-=dt*(s.heat>0?1.3:1)
-  const tx=e?mix(t.x,e.x,.53)+sin(u.slot)*u.r:t.x+sin(u.slot)*u.r
-  const ty=e?mix(t.y,e.y,.51)+cos(u.slot)*.65:t.y+cos(u.slot)*u.r+.77
+  const off=relative(facing(t),sin(u.slot)*u.r,e?cos(u.slot)*.65:cos(u.slot)*u.r+.77)
+  const tx=(e?mix(t.x,e.x,.53):t.x)+off.x
+  const ty=(e?mix(t.y,e.y,.51):t.y)+off.y
   const f=Math.min(1,dt*2.65/Math.max(.08,Math.hypot(tx-u.x,ty-u.y)))
   u.x=mix(u.x,tx,f);u.y=mix(u.y,ty,f)
   const active=e&&dist(u,e)<4.76
@@ -533,6 +600,7 @@ function flyBlade(s,p) {
   return true
 }
 function flight(s,p){
+  if(p.kind==='shell')return fall(s,p)
   const blade=p.kind==='blade'
   if(blade){
     if(!flyBlade(s,p))return false
@@ -543,10 +611,13 @@ function flight(s,p){
       const d=Math.max(.01,dist(p,p.target))
       p.dx=13*(p.target.x-p.x)/d;p.dy=13*(p.target.y-p.y)/d
     }
-    const y=p.y
+    const x=p.x,y=p.y
     p.x+=p.dx*dt;p.y+=p.dy*dt;p.z=Math.max(.38,p.z+(p.dz||0)*dt)
     if(p.kind==='bolt'&&!p.magnet&&has(s,'magnet')){
-      for(const w of s.walls)if(w.hp>0&&(p.y-w.y)*(y-w.y)<=0&&Math.abs(w.x-p.x)<sizeOf('wall',w.l)[0]){
+      for(const w of s.walls){
+        const side=facing(w).x!==0
+        if(w.hp<=0||(side?(p.x-w.x)*(x-w.x):(p.y-w.y)*(y-w.y))>0||
+          Math.abs(side?w.y-p.y:w.x-p.x)>=sizeOf('wall',w.l)[0])continue
         markGift(s,'magnet')
         p.magnet=true;p.power*=1.55
         burst(s,p,'blue',3,.42)
@@ -557,9 +628,11 @@ function flight(s,p){
   for(const e of s.enemies){
     if(e.hp<=0||p.hit.includes(e.id))continue
     const r=foe[e.k].r+(blade?.29:p.kind==='rod'?.23:p.magnet?.25:.128)
-    const half=heavy(e)&&e.k!=='ram'?(foe[e.k].boss?.86:.67):0
-    const x=Math.max(0,Math.abs(e.x-p.x)-half)
-    if(x*x+(e.y-p.y)**2>r*r)continue
+    const half=heavy(e)&&e.k!=='ram'&&e.k!=='siege'?(foe[e.k].boss?.86:.67):0
+    const side=s.arena&&half&&facing(e).x
+    const x=Math.max(0,Math.abs(e.x-p.x)-(side?0:half))
+    const y=Math.max(0,Math.abs(e.y-p.y)-(side?half:0))
+    if(x*x+y*y>r*r)continue
     let power=p.power*(p.kind==='bolt'?Math.max(.6,1-p.hit.length*.16):1)
     if(p.kind==='bolt'&&heavy(e)){
       power*=1+.07*p.base.l
@@ -591,7 +664,7 @@ function flight(s,p){
 function bossAction(s,e) {
   if(e.k==='crown'&&e.hp<e.max*.54&&e.tier===0){
     e.tier=1
-    for(let j=-1;j<=1;j++)addEnemy(s,'bud',e.x+j*.84,e.y+1.2)
+    for(let j=-1;j<=1;j++)escort(s,e,'bud',j*.84,1.2)
     soundEvent(s,'alarm')
   }
   if(!foe[e.k].boss)return
@@ -601,7 +674,7 @@ function bossAction(s,e) {
       ring(s,e,2.4,'violet')
       for(let j=0;j<5;j++){
         const angle=j*TAU/5
-        addEnemy(s,'seed',e.x+1.3*cos(angle),e.y+.54+sin(angle))
+        escort(s,e,'seed',1.3*cos(angle),.54+sin(angle))
       }
       soundEvent(s,'alarm')
     }
@@ -615,7 +688,7 @@ function bossAction(s,e) {
         towers[0].disable=1.7
         trace(s,e,towers[0],'violet')
       }
-      for(const x of [-1,1])addEnemy(s,'wing',e.x+1.2*x,e.y+.6)
+      for(const x of [-1,1])escort(s,e,'wing',1.2*x,.6)
       soundEvent(s,'alarm')
     }
   }else if(e.k==='king'&&e.hp<e.max*.55&&e.tier===0){
@@ -626,13 +699,15 @@ function bossAction(s,e) {
   }
 }
 function saplings(s,e){
-  if(e.y>3.8||e.y<1.7||foe[e.k].air||!has(s,'seedbed'))return
+  const near=s.arena?dist(e,core):e.y
+  if(near>3.8||near<1.7||foe[e.k].air||!has(s,'seedbed'))return
   if(s.roots.some(t=>t.hp>0&&dist(t,e)<2.2))return
   const parent=s.pods.find(t=>t.roots>0&&t.disable<=0)
   if(parent){
     markGift(s,'seedbed')
     parent.roots--
-    const root={x:e.x,y:e.y-.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
+    const face=s.arena?quadrant(e.x,e.y):'front',f=fronts[face]
+    const root={face,x:e.x-f.x*.43,y:e.y-f.y*.43,hp:23,max:23,root:true,erect:s.t-1,l:1,k:'wall',stats:parent.stats}
     s.roots.push(root)
     ring(s,root,.86,'lime')
   }
@@ -653,6 +728,11 @@ function reachCore(s,e) {
   }
   if(e.hp<=0)return
   e.hp=0
+  hurtCore(s,e)
+  burst(s,e,'blue',10)
+}
+function hurtCore(s,e,ranged=false){
+  const a=foe[e.k]
   const shielded=s.shield>0&&!a.boss
   const damage=Math.max(0,a.hit-(shielded?2:0))
   if(shielded){
@@ -663,7 +743,7 @@ function reachCore(s,e) {
   }
   if(damage){
     const taken=Math.min(damage,s.hp)
-    s.impacts.push({k:e.k,lane:e.lane,frame:Math.round(s.t/dt),damage:taken})
+    s.impacts.push({k:e.k,lane:e.lane,ranged,frame:Math.round(s.t/dt),damage:taken})
     s.hp=Math.max(0,s.hp-damage)
     s.leakMap[e.lane]+=damage
     s.breaches++
@@ -671,7 +751,26 @@ function reachCore(s,e) {
     soundEvent(s,'hurt')
     note(s,core,'−'+taken)
   }
-  burst(s,e,'blue',10)
+}
+function siegeShot(s,e){
+  // A wall can physically cover the core even if it stood behind the firing line.
+  const f=facing(e),d=dist(e,core)
+  let wall,nearest=0
+  for(const w of s.walls){
+    if(w.hp<=0||facing(w)!==f||s.t<w.erect+.69)continue
+    const depth=w.x*f.x+w.y*f.y
+    if(depth<=nearest||depth>d||Math.abs(w.x*f.y-w.y*f.x)>sizeOf('wall',w.l)[0])continue
+    nearest=depth;wall=w
+  }
+  const end=wall?{x:f.x*nearest,y:f.y*nearest}:core
+  trace(s,e,end,'violet')
+  soundEvent(s,'thump')
+  ring(s,end,1.48,'violet',.33)
+  if(!wall)return hurtCore(s,e,true)
+  wall.stats.blocks++
+  wall.hp=Math.max(0,wall.hp-84)
+  if(!wall.hp)breakWall(s,wall)
+  note(s,end,'挡下投矛')
 }
 function march(s,e){
   const a=foe[e.k]
@@ -679,14 +778,17 @@ function march(s,e){
   e.slow-=dt;e.stun-=dt;e.flash-=dt;e.entry=Math.max(0,e.entry-dt)
   if(e.hp<=0)return
   if(a.boss||e.k==='crown')bossAction(s,e)
-  if(e.k==='dart'&&e.y<6.7&&e.spike===0&&e.slow<=0){
+  const f=facing(e),depth=e.x*f.x+e.y*f.y,side=e.x*f.y-e.y*f.x
+  if(e.k==='dart'&&depth<6.7&&e.spike===0&&e.slow<=0){
     e.spike=1
     burst(s,e,'light',6,.66)
   }
   for(const z of s.zones)if(dist(e,z)<z.r)slow(e,.12,.66)
   if(e.push>0){
     const step=Math.min(e.push,dt*3.9)
-    e.y+=step
+    const radius=s.arena?dist(e,core):0
+    e.x+=radius?step*e.x/radius:0
+    e.y+=radius?step*e.y/radius:step
     e.push-=step
     e.blocked=false
     return
@@ -697,23 +799,30 @@ function march(s,e){
   }
   e.blocked=false
   if(e.stun>0)return
+  if(e.k==='siege'&&!e.charged&&depth<=11.65){
+    e.windup=(e.windup||0)+dt*(e.slow>0?1-e.ice:1)
+    if(e.windup<4)return
+    e.charged=true;e.windup=0
+    siegeShot(s,e)
+  }
   const speed=a.speed*(1+(s.info.day-1)*(a.heavy?.024:.054))*(e.slow>0?1-e.ice:1)*(e.spike===1?1.96:e.k==='king'&&e.tier?1.61:1)
-  let angle=e.y>5.45?0:Math.atan2(-e.x,e.y)
-  if(e.k==='wing'&&e.y>4)angle=.43*sin(e.age*3.7+e.id)
+  let angle=depth>5.45?0:Math.atan2(-side,depth)
+  if(e.k==='wing'&&depth>4)angle=.43*sin(e.age*3.7+e.id)
   // Walk small foes around a plinth. Walls remain the only blocking buildings.
-  if(!a.air&&!a.heavy&&e.y>2.1){
+  if(!a.air&&!a.heavy&&depth>2.1){
     for(const t of s.towers){
       if(t.k==='wall')continue
-      const dx=e.x-t.x,dy=e.y-t.y
+      const dx=side-(t.x*f.y-t.y*f.x),dy=depth-(t.x*f.x+t.y*f.y)
       if(dy<-.16||dy>1.56||Math.abs(dx)>1.05)continue
       angle=mix(angle,(dx>=0?1:-1)*1.09,clamp((1.08-Math.abs(dx))*1.22))
     }
   }
   const step=dt*speed
-  e.x+=step*sin(angle)
-  e.y-=step*cos(angle)
+  const across=step*sin(angle),inward=step*cos(angle)
+  e.x+=across*f.y-inward*f.x
+  e.y-=across*f.x+inward*f.y
   e.roll+=step/a.r
-  e.heading=angle
+  e.heading=s.arena?f.a-angle:angle
   if(dist(e,core)<.75+a.r)reachCore(s,e)
 }
 function endWave(s,won){
@@ -721,12 +830,13 @@ function endWave(s,won){
   const well=s.wells.reduce((n,t)=>n+wellYield(t),0)
   const bounty=s.overrun&&!s.breaches?(r.short?3:1):0
   const interest=has(s,'bank')?Math.min(2,Math.floor(s.money/8)):0
-  const parts=won&&!r.final?moneyFor(s.mode,s.index)+well+bounty+interest:0
+  const intercept=won&&!r.final?Math.min(2,Math.floor(s.outerKills/6))*(r.short?2:1):0
+  const parts=won&&!r.final?moneyFor(s.mode,s.index,s.arena)+well+bounty+interest+intercept:0
   const star=s.towers.slice().sort((a,b)=>b.stats.damage-a.stats.damage)[0]
   const lane=Object.keys(s.leakMap).sort((a,b)=>s.leakMap[b]-s.leakMap[a])[0]
   const lostHp=s.impacts.reduce((n,impact)=>n+impact.damage,0)
   s.report={
-    risk:s.overrun,absorbed:s.record.saved-s.waveStart.saved,healed:s.hp+lostHp-s.waveStart.hp,
+    intercept,outerKills:s.outerKills,risk:s.overrun,absorbed:s.record.saved-s.waveStart.saved,healed:s.hp+lostHp-s.waveStart.hp,
     frames:Math.round(s.t/dt),impacts:s.impacts.slice(),
     rows:s.towers.map(t=>({k:t.k,l:t.l,path:t.path,x:t.x,y:t.y,damage:Math.round(t.stats.damage),
       kills:t.stats.kills,blocks:t.stats.blocks,volleys:t.stats.volleys,rodKills:t.stats.rodKills,bursts:t.stats.bursts,

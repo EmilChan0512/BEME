@@ -6,15 +6,17 @@ function targetAt(x,y,activeOnly=false){
   const test=(i,X,Y,z,radius)=>{
     const [u,v]=project(X,Y,z)
     const r=Math.hypot(x-u,y-v)
-    if(r<Math.max(15,S*radius)&&r<d){d=r;best=i}
+    if(r<Math.max(game.arena?11:15,S*radius)&&r<d){d=r;best=i}
   }
   game.towers.forEach((t,i)=>{
     if(activeOnly&&!(t.k==='wall'&&t.hp>0||t.k==='well'))return
     if(t.k==='wall'){
-      for(let j=-t.l-3;j<=t.l+3;j++)for(const z of [.15,.68,1.27])test(i,t.x+j*.392,t.y,z,.4)
+      const f=facing(t)
+      for(let j=-t.l-3;j<=t.l+3;j++)for(const z of [.15,.68,1.27,1.64+(t.l-1)*.29])test(i,t.x+f.y*j*.392,t.y-f.x*j*.392,z,.4)
     }else{
       for(const z of [.18,.77,1.29,1.82])test(i,t.x,t.y,z,.715)
       if(t.k==='saw'||t.k==='rail')test(i,t.x,t.y,2.2,.54)
+      if(t.l>1)test(i,t.x,t.y,t.l===2?2.35:2.76,.68)
     }
   })
   return best
@@ -24,13 +26,14 @@ function showSites(ms=2450){
   if(ui.screen!=='field'||game.phase!=='plan')return
   clearTimeout(zoneTimer)
   ui.zone=true
-  zoneTimer=setTimeout(()=>{ui.zone=false},ms)
+  hud()
+  zoneTimer=setTimeout(()=>{if(ui.zone){ui.zone=false;hud()}},ms)
 }
 function pilotAt(x,y){
   const h=game.hero
   return [.21,.77,1.27].some(z=>{
     const [u,v]=project(h.x,h.y,z)
-    return Math.hypot(x-u,y-v)<Math.max(14,S*.48)
+    return Math.hypot(x-u,y-v)<Math.max(game.arena?11:14,S*.48)
   })
 }
 function tapGround(x,y,floorOnly=false){
@@ -72,10 +75,10 @@ function tapGround(x,y,floorOnly=false){
 }
 function fit(){
   Object.assign(view,{x:0,y:0,zoom:1})
-  camera();locate()
+  camera((ui.view?.s||game).arena);locate()
 }
 function zoom(x,y,k){
-  const f=clamp(view.zoom*k,.71,2.74)/view.zoom
+  const f=clamp(view.zoom*k,view.arena?.48:.71,view.arena?4.6:2.74)/view.zoom
   view.x+=(x-W/2-view.x)*(1-f)
   view.y+=(y-H/2-view.y)*(1-f)
   view.zoom*=f
@@ -197,6 +200,12 @@ function keyboardPilot(dtSeconds){
   const h=game.hero
   if(!h.manual){h.manual=true;hud()}
   const step=Math.max(.13,Math.min(1,dtSeconds*7))/Math.hypot(x,y)
+  if(game.arena){
+    const a=h.x+(A*x+B*y)*step,b=h.y+(B*x-A*y)*step
+    const scale=Math.max(1,Math.hypot(a,b)/postRadius)
+    h.tx=a/scale;h.ty=b/scale
+    return
+  }
   h.tx=clamp(h.x+(A*x+B*y)*step,-6,6)
   h.ty=clamp(h.y+(B*x-A*y)*step,-.2,10.3)
 }

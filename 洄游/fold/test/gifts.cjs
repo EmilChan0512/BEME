@@ -17,7 +17,7 @@ function team(){
   assert(g.guide(s,-2.7,4.75))
   const tape=g.openTape(s)
   while(s.phase==='fight'){
-    if(tape.frames===215)g.commandRelease(s,tape,1)
+    if(tape.frames===473)g.commandRelease(s,tape,1)
     g.captureStep(s,tape)
   }
   const uses=s.record.uses
@@ -29,7 +29,7 @@ function team(){
   assert.equal(uses.repair,1)
   assert.equal(uses.thorns,1)
   assert.equal(uses.relay,s.record.catches)
-  assert.equal(uses.overdrive,new Set(g.schedule(s.seed,s.mode,0).map(p=>p.at)).size)
+  assert.equal(uses.overdrive,new Set(g.waveData({...s,index:0}).map(p=>p.at)).size)
   // The all-effects fixture cannot draw three more cards. An imported file must not get stuck here.
   assert.equal(s.phase,'gift')
   assert(!g.deserialize(g.serialize(s)))

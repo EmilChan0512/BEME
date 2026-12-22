@@ -26,7 +26,7 @@ function finish(s){
   assert.equal(m.risk,true)
   assert.equal(m.bounty,0)
   assert.equal(s.record.extra,1)
-  assert.equal(m.parts,14)
+  assert.equal(m.parts,21)
 }
 {
   const s=g.newRun({mode:'rush',seed:4,inherited:'shell'})
@@ -40,7 +40,7 @@ function finish(s){
   assert.equal(m.risk,true)
   assert.equal(m.lostHp,0)
   assert.equal(m.bounty,3)
-  assert.equal(m.parts,17)
+  assert.equal(m.parts,24)
   assert.equal(m.leaks,0)
   assert.equal(s.record.extra,1)
 }

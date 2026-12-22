@@ -5,12 +5,21 @@ const assert = require('node:assert/strict')
 // Fixed legal build orders. Each run faces its own seed and can only spend earned parts.
 // "skip" deliberately never spends a part. Everything else is driven through game actions.
 const slots = [
- [0,3.25,'rail'], [3.87,5.53,'bell'], [-3.35,1.51,'rail'],
- [1.76,4,'saw'], [-.8,1.36,'pod'], [-4.76,4.6,'pod'],
- [-4.09,6.67,'wall'], [4.12,7.4,'wall'], [4.8,2.75,'rail']
+ [-1.77,-1.64,'rail'], [1.78,-1.72,'rail'], [0,2.38,'rail'],
+ [0,-3.49,'pod'], [-4.79,0,'mortar'], [4.79,0,'rail'],
+ [0,-6.57,'wall'], [-7.6,0,'wall'], [7.6,0,'wall'], [0,-4.96,'bell'],
+ [2.32,5.18,'rail'], [-6,2.36,'pod'], [6,2.36,'pod']
+]
+// Build a dispersed formation from earned parts. Visit the workshop when
+// the mixed strategy would have focused on upgrading the centre.
+const rings=[
+  [-5.9,0,'rail'],[0,-5.9,'rail'],[5.9,0,'rail'],[0,5.9,'rail'],
+  [-2.4,-2.2,'mortar'],[2.6,-2.1,'pod'],[0,2.6,'rail'],
+  [0,-10.3,'wall'],[10.3,0,'wall'],[-10.3,0,'wall'],
+  [-2.45,8.46,'bell'],[2.51,-8.3,'saw'],[8,2.42,'well'],[-8,-2.38,'rail']
 ]
 const focus = ['frost','magnet','hedge','bloom','bank','echo','grind','overdrive','repair','shell','quiver','tide','reel','seedbed','relay','thorns','forge','jump']
-const paths={saw:1,wall:1,pod:2,rail:1,bell:2,well:1}
+const paths={saw:1,wall:1,pod:2,mortar:1,rail:1,bell:2,well:1}
 function adapt(s,style='mixed'){
   if(s.phase==='gift'){
     const options=g.offer(s.seed,s.info.day,s.owned)
@@ -22,13 +31,14 @@ function adapt(s,style='mixed'){
   if(style==='risky')g.risk(s)
   const mono=['saw','rail','pod','bell','wall'].includes(style)
   if(mono&&s.index===0)for(let i=s.towers.length-1;i>=0;i--)g.sell(s,i)
-  const choices = mono ? [[-2.55,4.25],[.1,6.35],[2.7,2.1],...slots].map(([x,y])=>[x,y,style]) : slots
+  if(style==='rings'&&!s.index&&s.origin==='arc')assert(g.move(s,1,0,10.3))
+  const choices = style==='rings'?rings:mono ? [[-2.55,4.25],[.1,6.35],[2.7,2.1],...slots].map(([x,y])=>[x,y,style]) : slots
   const buy=()=>{
     for(const [x,y,k] of choices)if(g.build(s,x,y,k))return true
     return false
   }
   const tier=(n)=>{
-    const byType=style==='pod'?['pod']:style==='saw'?['saw']:['rail','pod','saw','bell','wall','well']
+    const byType=style==='pod'?['pod']:style==='saw'?['saw']:['rail','pod','mortar','saw','bell','wall','well']
     for(const k of byType){
       for(let i=0;i<s.towers.length;i++){
         const t=s.towers[i]
@@ -38,10 +48,16 @@ function adapt(s,style='mixed'){
     return false
   }
   for(let j=0;j<22;j++){
-    if(s.towers.length<6&&buy())continue
+    if(style==='rings'){
+      if(s.towers.length<13&&buy())continue
+      if(s.towers.length<15&&s.towers.length===g.layout(s).cap&&s.money>=8&&g.expand(s))continue
+      if(tier(2))continue
+      if(s.towers.length<16&&buy())continue
+    }
+    if(s.towers.length<8&&buy())continue
     if(tier(2))continue
     if(tier(3))continue
-    if(s.towers.length<9&&buy())continue
+    if(s.towers.length<13&&buy())continue
     break
   }
 }

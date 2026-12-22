@@ -4,7 +4,7 @@
 // once. Inspecting a model must not move the battlefield or create another GL context.
 const portraits=new Map()
 let exhibitSurface
-function showModel(c,k,angle,large=false){
+function showModel(c,k,angle,large=false,tier=0){
   const old=[S,A,B,C,V,cx,cy]
   const w=large?460:134,h=large?254:134
   const target=c.getContext('2d')
@@ -13,7 +13,7 @@ function showModel(c,k,angle,large=false){
     S=large?80:42;cx=0;cy=0
     const time=['wing','gale'].includes(k)?.6185:1.42
     if(Object.hasOwn(types,k)){
-      const t={...makeTower(k,0,0),hp:112,max:112,erect:0,aim:-.2,kick:0,charge:8,barrel:0,disable:0,angle:.28}
+      const t={...makeTower(k,0,0,Math.min(3,tier+1),Math.max(0,tier-1)),hp:112,max:112,erect:0,aim:-.2,kick:0,charge:8,barrel:0,disable:0,angle:.28}
       towerModel(t,{phase:'fight',t:1.15,shots:[],origin:'arc'},time)
       if(k==='pod'){
         for(const j of [-1,1])blossom({x:j*.96,y:.89,aim:j*.28,flash:0,slot:1,open:j>0?1:.29},time)
@@ -59,7 +59,7 @@ function renderThumbs(){
 function rotateModel(angle){
   if(ui.modal!=='inspect'||!ui.exhibit)return
   ui.exhibit.angle=angle
-  showModel($('sculpt'),ui.exhibit.key,angle,true)
+  showModel($('sculpt'),ui.exhibit.key,angle,true,ui.exhibit.tier)
 }
 function inspectModel(k){
   if(ui.modal!=='archive')return
@@ -73,10 +73,11 @@ function inspectModel(k){
     '<canvas id="sculpt" aria-label="'+d.name+'模型，左右拖动旋转" width="1840" height="1016"></canvas>'+
     '<div class="bar orbit">'+btn('rotate',icon('reset'),'',-1,false,'向左旋转')+
     sub('左右拖动查看　·　方向键旋转')+btn('rotate',icon('reset'),'',1,false,'向右旋转')+'</div>'+
-    '<p class="lead">'+(tower?d.desc:d.tip)+'</p>'+
-    (tower?d.branches.map(([name,text])=>item(name,text)).join(''):''),
+    (tower?'<div class="options tiers">'+['Ⅰ','Ⅱ',...d.branches.map(b=>'Ⅲ '+b[0])].map((label,i)=>
+      selectBtn('tier',i,label,i===0)).join('')+'</div><p class="emphasis" id="tierNote">'+d.level[0]+'</p>':'')+
+    '<p class="lead">'+(tower?d.desc:d.tip)+'</p>',
     {parent:'archive',kicker:group+'　/　'+metric})
-  ui.exhibit={key:k,angle:.61,pos}
+  ui.exhibit={key:k,angle:.61,pos,tier:0}
   const c=$('sculpt')
   rotateModel(.61)
   let press
@@ -89,4 +90,10 @@ function inspectModel(k){
   }
   c.onpointerup=c.onpointercancel=()=>{press=null}
 }
-Object.assign(actions,{inspect:inspectModel,rotate(dir){rotateModel(ui.exhibit.angle+Number(dir)*Math.PI/6)}})
+Object.assign(actions,{inspect:inspectModel,tier(value){
+  const i=Number(value),ex=ui.exhibit,d=types[ex.key]
+  ex.tier=i
+  for(const button of $('sheet').querySelectorAll('[data-act="tier"]'))button.setAttribute('aria-pressed',button.dataset.arg===value)
+  $('tierNote').textContent=i<2?d.level[i]:d.branches[i-2][1]
+  rotateModel(ex.angle)
+},rotate(dir){rotateModel(ui.exhibit.angle+Number(dir)*Math.PI/6)}})

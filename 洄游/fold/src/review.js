@@ -22,6 +22,7 @@ function showReport(parent=''){
     if(m.healed)parts.push('回收井补回 '+m.healed+' 点耐久')
     body+=sub(parts.join('，')+'。')
   }
+  if(game.arena&&m.outerKills&&!r.final)body+=sub('外圈击破 '+m.outerKills+' 个。'+(m.intercept?'截击奖励已计入战利品。':loss?'失守时不结算截击奖励。':'满 6 个可获得截击奖励。'))
   if(m.risk&&!loss)body+=sub(m.bounty?'引敌成功，额外获得 '+m.bounty+' 个零件。':'守住了引敌波次。浮核受损，未获额外零件。')
   if(canReview()){
     body+='<div class="actions">'+btn('watch',icon('go')+'回放本波','solid','start')+
@@ -30,9 +31,9 @@ function showReport(parent=''){
   if(m.impacts.length){
     const at=m.impacts[0]
     body+=heading((loss?'防线失守':'敌人突破')+'　·　'+m.impacts.length+' 次')+
-      sub('首次在 '+asClock(at.frame*dt)+'，来自'+laneName[at.lane]+'的'+foe[at.k].name+'撞击浮核。')+
+      sub('首次在 '+asClock(at.frame*dt)+'，来自'+laneName[at.lane]+'的'+foe[at.k].name+(at.ranged?'投矛命中浮核。':'撞击浮核。'))+
       '<div class="events breaches">'+m.impacts.map(a=>'<div class="row"><time>'+asClock(a.frame*dt)+'</time><strong>'+
-        laneName[a.lane]+'</strong><span>'+foe[a.k].name+'</span><b>−'+a.damage+'</b></div>').join('')+'</div>'
+        laneName[a.lane]+'</strong><span>'+foe[a.k].name+(a.ranged?' · 远射':'')+'</span><b>−'+a.damage+'</b></div>').join('')+'</div>'
   }
   body+=heading('各塔表现')+'<div class="contributions">'
   for(const t of rows){
@@ -41,16 +42,16 @@ function showReport(parent=''){
     if(t.k==='wall')stat='拦截 '+t.blocks+(t.volleys?' · 齐射击破 '+t.rodKills:'')
     if(t.k==='well')stat='井中 '+t.yield+' 零件'+(t.bursts?' · 震爆 '+t.bursts+' 次':'')
     body+='<div class="entry">'+icon(t.k)+'<div class="stretch"><h4>'+types[t.k].name+' '+tier+'</h4>'+
-      '<small>'+sideName(t.x)+'　·　'+stat+'</small></div>'+
+      '<small>'+(game.arena?laneName[quadrant(t.x,t.y)]:sideName(t.x))+'　·　'+stat+'</small></div>'+
       '<div class="amount"><strong>'+t.damage+'</strong> 伤害<i><em style="width:'+t.damage*100/peak+'%"></em></i></div></div>'
   }
   const support=m.killed-rows.reduce((n,t)=>n+t.kills,0)
   body+='</div>'+sub('接锯 '+m.catches+' 枚，收养 '+(m.tamed||0)+' 名花瓣兵。'+(support>0?'角色与浮核等额外击破 '+support+' 个。':''))
   if(m.parts){
-    const basic=moneyFor(game.mode,m.index)
-    const interest=Math.max(0,m.parts-basic-m.well-m.bounty)
+    const basic=moneyFor(game.mode,m.index,game.arena)
+    const interest=Math.max(0,m.parts-basic-m.well-m.bounty-(m.intercept||0))
     body+=heading('获得 '+m.parts+' 零件')+
-      sub('守住本波 +'+basic+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
+      sub('守住本波 +'+basic+(m.intercept?'　外圈截击 +'+m.intercept:'')+(m.well?'　回收井 +'+m.well:'')+(m.bounty?'　引敌 +'+m.bounty:'')+(interest?'　复利 +'+interest:''))
   }
   if(canReview())body+=sub('回放中可以从任一刻试守。只保留最近一波录像，刷新或返回标题后仍可读战报。')
   modal('report',loss?'失守战报':r.name+' · 战报',body+btn('back','返回','solid fill bottom'),
@@ -150,15 +151,34 @@ Object.assign(actions,{
   }
 })
 
+// Practice starts from the seventh morning of a legal seed-2 formation.
+// Keep 11 parts unspent for a specialization or two more buildings.
+function fortLesson(){
+  const s=newRun({mode:'rush',seed:2})
+  s.index=6;s.money=11;s.sites=1
+  s.owned=['quiver','repair','frost','bloom','shell','bank']
+  s.towers=[
+    makeTower('saw',-2.55,4.25,2),makeTower('wall',0,10.3,2),makeTower('pod',2.7,2.1,2),
+    makeTower('rail',-5.9,0,3,1),makeTower('rail',0,-5.9,3,1),
+    makeTower('rail',5.9,0,2),makeTower('rail',0,5.9,2),
+    makeTower('mortar',-2.4,-2.2,2),makeTower('pod',2.6,-2.1,2),makeTower('rail',0,2.6,2),
+    makeTower('wall',0,-10.3,2),makeTower('wall',10.3,0,2),makeTower('wall',-10.3,0,2),
+    makeTower('bell',-2.45,8.46,2),makeTower('saw',2.51,-8.3,2)
+  ]
+  prepare(s)
+  return s
+}
 const lessons={
+  fort:{title:'四面合围',plan:true,at:0,skill:'接管第七日的 15 座建筑，试试三级专精，再守住四面来敌。',short:'点二级塔选专精'},
+
   blade:{title:'最后六秒',seed:7,sell:2,at:22,skill:'点地面接管弥，让飞锯回程穿过敌群。',short:'点地面改变飞锯回程'},
   wall:{title:'九杆齐发',seed:4,sell:0,at:3,skill:'等滚筒贴住折墙，点墙齐射。别等到墙杆全被撞碎。',short:'滚筒靠近时点墙齐射'}
 }
 function beginLesson(key){
   if(ui.screen!=='title'||ui.modal!=='manual'||!Object.hasOwn(lessons,key))return
   const l=lessons[key]
-  const original=newRun({mode:'rush',seed:l.seed})
-  sell(original,l.sell)
+  const original=l.plan?fortLesson():newRun({mode:'rush',seed:l.seed,arena:false})
+  if(!l.plan)sell(original,l.sell)
   begin(original)
   const tape=openTape(original)
   original.silent=true
@@ -187,6 +207,12 @@ function beginPractice(){
 function repeatPractice(){
   const p=ui.practice
   if(!p)return
+  if(p.lesson?.plan){
+    ui.rate=0
+    toast('')
+    enterField(deserialize(p.tape.start))
+    return
+  }
   const v=openReplay(p.tape)
   game=seekReplay(v,p.at)
   $('field').hidden=false
@@ -208,7 +234,7 @@ function practiceMenu(){
   const l=ui.practice.lesson
   modal('practiceMenu',l?l.title:'试守中',sub(l?l.skill+'试守不影响存档。':'离开后回到原录像。这里的操作和结果不会写入战局。')+
     '<div class="stack">'+btn('back','返回试守'+icon('arrow'),'solid')+
-    btn('repeatPractice','重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
+    btn('repeatPractice',l?.plan?'重置试守阵地':'重试 '+asClock(ui.practice.at*dt)+' 这一刻')+
     btn('endPractice',(l?'返回玩法':'返回原录像')+icon('back'))+'</div>')
 }
 function practiceResult(){
@@ -221,7 +247,7 @@ function practiceResult(){
   toast('')
   const summary=delta?'浮核比原来'+(delta>0?'少':'多')+'受到 '+Math.abs(delta)+' 点伤害。':'浮核受到的伤害与原来相同。'
   modal('practiceEnd',title,sub(p.lesson&&loss?p.lesson.skill:summary+'试守不会改变原战局。')+
-    row('本波','原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
+    row('本波',p.lesson?.plan?'原阵':'原局','试守')+row('结果',wasLost?'失守':'守住',loss?'失守':'守住')+
     row('损失耐久',first.lostHp,second.lostHp)+row('击破',first.killed,second.killed)+
     row('接锯',first.catches,second.catches)+(p.lesson?row('射墙',p.original.record.walls,game.record.walls):row('收养',first.tamed||0,second.tamed||0))+
     '<div class="actions">'+btn('repeatPractice','再试一次','line')+btn('endPractice',p.lesson?'返回玩法':'返回录像','solid')+'</div>',
@@ -235,6 +261,7 @@ function endPractice(){
   clearSheet()
   toast('')
   if(p.lesson){
+    ui.undo=[]
     game=p.campaign
     ui.practice=null
     ui.rate=p.rate

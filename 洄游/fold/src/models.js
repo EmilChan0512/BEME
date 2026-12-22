@@ -39,6 +39,18 @@ function saw(t,s,time){
   box(joint(r,0,.379,1.98),.26,.3,.99,'white',.94,1,-.3)
   box(joint(r,0,.196,2.4),.23,.3,.17)
  }
+ if(t.l>1){
+  const head=joint(m,0,0,2.55,time*.65)
+  disc(head,1.41,1.41,.22,'metal',8,.83)
+  disc(joint(head,0,0,.19),.92,.92,.21,'blue',8,.66)
+  if(branch(t,1)){
+   for(const j of [-1,1])box(joint(head,.51*j,0,.43,0,0,.33*j),.31,.46,.9,'white',.52)
+   diamond(joint(head,0,0,.66),.55,.97,'blue')
+  }else if(branch(t,2)){
+   shape(joint(head,0,0,.29,-time*2.2),teeth,2.12,2.12,.19,'white',.74)
+   diamond(joint(head,0,0,.54),.65,.85,'lime')
+  }
+ }
  for(let i=0;i<2+t.l;i++){
   if(s.shots.some(q=>q.kind==='blade'&&q.base===t&&q.slot===i))continue
   const a=i*TAU/(2+t.l)+(s.phase==='plan'||s.phase==='gift'?time*1.32:t.angle)
@@ -47,33 +59,62 @@ function saw(t,s,time){
 }
 function wall(t,s,time){
  if(!t.hp)return
- const n=3+t.l
+ const n=3+t.l,normal=facing(t)
  for(let j=-n;j<=n;j++){
   const i=j+n
-  const f=s.phase==='plan'||s.phase==='gift'?0:clamp((s.t-t.erect-.026*i)/.51)
+  const f=s.phase==='plan'||s.phase==='gift'?(s.arena&&t.l>1?1:0):clamp((s.t-t.erect-.026*i)/.51)
   const k=f*f*(3-2*f),spin=(i%3-1)*1.07+.53
-  const x=t.x+mix(Math.round(j/3)*1.17+.13*cos(spin),j*.392,k)
-  const y=t.y+mix(.12*sin(spin),0,k)
+  const o=relative(normal,mix(Math.round(j/3)*1.17+.13*cos(spin),j*.392,k),mix(.12*sin(spin),0,k))
+  const x=t.x+o.x,y=t.y+o.y
   const z=mix(.53+.072*(i%3),.845,k)+sin(k*Math.PI)*.84
   const a=spin*(1-k),p=(i%3===1?1.18:-.99)*(1-k)
-  const m=at(x,y,z,a,p,(1-k)*.19)
+  const m=at(x,y,z,a+normal.a,p,(1-k)*.19)
   const spent=Math.abs(j)>(wallAmmo(t)-1)/2
   box(spent?joint(m,0,0,-.57):m,.37,.4,spent?.54:1.68,spent?'metal':'white',1,.9)
   if(spent)continue
-  if(branch(t,1)&&i%2===0)disc(joint(m,0,.32,.17,0,-Math.PI/2),.31,.29,.45,'metal',5,.09)
-  if(branch(t,2))box(joint(m,0,0,.41),.385,.426,.087,'blue',1,.42)
-  if(t.l>1)box(joint(m,0,0,.51),.38,.42,.105,'metal',1,.5)
+  if(t.l>1){
+   box(joint(m,0,0,.58),.385,.46,.21,'blue',1,.55)
+   if(i%2===0)box(joint(m,0,0,.96),.37,.5,.42,'white',.78)
+  }
+  if(branch(t,1)){
+   disc(joint(m,0,.484,.27,0,-Math.PI/2),.34,.34,.68,'metal',5,.09)
+   if(i%2===0)disc(joint(m,0,0,1.38),.36,.36,.5,'blue',5,.04)
+  }
+  if(branch(t,2)&&i%2===0){
+   disc(joint(m,0,0,1.4),.22,.22,.61,'dark',6)
+   for(const h of [1.22,1.42,1.62])disc(joint(m,0,0,h),.41,.41,.1,'lime',6)
+  }
  }
 }
 function towerModel(t,s,time){
  if(t.k==='wall')return wall(t,s,time)
  if(t.k==='saw')saw(t,s,time)
- const m=at(t.x,t.y,0)
+ const m=at(t.x,t.y,0,t.k==='pod'?facing(t).a:0)
+ const tint=t.path===2?'lime':'blue'
  if(t.k==='rail'){
   box(joint(m,0,0,.5),1.52,1.52,1,'white',.68)
   box(joint(m,0,0,1.345),1.06,1.06,.78,'white',.63)
   disc(joint(m,0,0,1.8),.64,.64,.24,'dark',8)
-  const r=joint(m,0,0,1.99,s.phase==='plan'?.32*sin(time*1.3):t.aim,-.11)
+  const lift=(t.l-1)*.33
+  if(lift){
+   disc(joint(m,0,0,1.92+lift*.5),.92,.92,lift,'white',8,.76)
+   disc(joint(m,0,0,1.91+lift),1.15,1.15,.18,tint,8)
+  }
+  const r=joint(m,0,0,1.99+lift,s.phase==='plan'?facing(t).a+.32*sin(time*1.3):t.aim,-.11)
+  if(lift)for(const j of [-1,1]){
+   const arm=joint(r,.68*j,0,0,j*.51)
+   box(arm,.85,.32,.38,'white',.8)
+   box(joint(arm,.38*j,0,0),.21,.76,.36,tint,.86)
+   if(branch(t,1)){
+    box(joint(r,.22*j,1.11,0),.28,1.04,.28,'metal',.9)
+    box(joint(r,.22*j,1.54,0),.36,.26,.37,'blue')
+   }
+   if(branch(t,2)){
+    const wing=joint(r,.81*j,.64,.16,j*.27)
+    box(wing,.3,1.46,.36,'white')
+    box(joint(wing,0,.55,0),.33,.18,.39,'lime')
+   }
+  }
   for(let i=0;i<2;i++){
    const b=joint(r,i?.222:-.222,.16-(i===t.barrel?t.kick*1.95:0),0)
    box(b,.28,1.58,.33)
@@ -92,6 +133,39 @@ function towerModel(t,s,time){
   }
   box(joint(m,0,-.61,1.61),1.42,.31,.28)
   disc(joint(m,0,-.067,1.32),.62,.62,.4,'white',8,.56)
+  if(t.l>1){
+   const petals=branch(t,1)?6:3
+   for(let j=0;j<petals;j++){
+    const u=joint(m,0,0,1.82,TAU*j/petals+time*.37)
+    disc(joint(u,0,.62,.06,0,-.88+.12*sin(2*time)),.54,.34,1.05,'white',5,.38)
+    box(joint(u,0,.49,.18,0,-.83),.21,.12,.64,tint,.67)
+   }
+   if(branch(t,2))for(const j of [-1,1])diamond(joint(m,j*.37,0,2.26+.1*sin(time*2+j),time),.61,.91,'lime')
+   else diamond(joint(m,0,0,branch(t,1)?2.31:2.09,time),.63,branch(t,1)?1.26:.82,'blue')
+  }
+ }else if(t.k==='mortar'){
+  disc(joint(m,0,0,.2),1.79,1.79,.4,'metal',8,.89)
+  disc(joint(m,0,0,.57),1.43,1.43,.39,'white',8,.83)
+  const chassis=joint(m,0,0,.74,s.phase==='plan'?facing(t).a:t.aim)
+  const size=t.l===1?.86:t.l===2?1:1.12
+  for(const j of [-1,1]){
+   box(joint(chassis,.58*j,0,.41),.33,.97,.89,'white',.77)
+   disc(joint(chassis,.74*j,0,.74,0,0,Math.PI/2),.57,.57,.16,t.l>1?tint:'metal',8)
+  }
+  const barrel=scaled(joint(chassis,0,0,.78-t.kick*.66,0,-.63-t.kick*.55),size)
+  disc(barrel,.95,.95,1.53,'white',8,1.16)
+  disc(joint(barrel,0,0,.68),1.22,1.22,.32,'metal',8)
+  disc(joint(barrel,0,0,.85),.91,.91,.045,'dark',8)
+  if(t.l>1)disc(joint(barrel,0,0,.48),1.15,1.15,.19,tint,8)
+  if(branch(t,1))for(let j=0;j<4;j++){
+   const plate=joint(barrel,0,0,0,j*TAU/4)
+   box(joint(plate,0,.59,.61),.41,.26,.87,'white',.8)
+  }
+  if(branch(t,2))for(const j of [-1,1]){
+   disc(joint(barrel,j*.69,0,.39),.46,.46,1.1,'white',6)
+   disc(joint(barrel,j*.69,0,.96),.4,.4,.13,'lime',6)
+  }
+  if(!t.kick)diamond(joint(barrel,0,0,.9,time),.58,.71,t.l===1?'metal':tint)
  }else if(t.k==='well'){
   disc(joint(m,0,0,.167),1.62,1.62,.33,'white',8,.83)
   disc(joint(m,0,0,.36),1.12,1.12,.23,'dark',8)
@@ -99,6 +173,17 @@ function towerModel(t,s,time){
    const rib=joint(m,0,0,0,j*TAU/4)
    box(joint(rib,0,.53,.613),.43,.36,.77,'white',.72,1,.33)
    box(joint(rib,0,.646,1.054,0,.6),.316,.43,.188,'metal')
+  }
+  if(t.l>1){
+   const wheel=joint(m,0,0,1.21,time*.7)
+   arcModel(wheel,.88,.19,'white',10)
+   for(let j=0;j<4;j++){
+    const claw=joint(wheel,0,0,0,j*TAU/4)
+    box(joint(claw,0,.87,0),.31,.34,.36,tint,.85)
+    if(branch(t,1))box(joint(claw,0,.97,.41,0,-.24),.41,.33,.98,'white',.65)
+   }
+   if(branch(t,1))arcModel(joint(m,0,0,2.05),1.02,.18,'blue',10,1,-time)
+   if(branch(t,2))for(const j of [-1,1])box(joint(wheel,0,0,.86,j*TAU/8),.32,1.13,.31,'lime')
   }
   const amount=t.charge/wellCap(t)
   diamond(joint(m,0,0,.975+.065*sin(time*3)+amount*.3,time*1.4),.52+amount*.37,.78+amount*.37,t.charge?'lime':'metal')
@@ -113,6 +198,17 @@ function towerModel(t,s,time){
   disc(joint(m,0,0,z),1.26,1.26,.92,'white',8,.64,1)
   disc(joint(m,0,0,z-.48),1.25,1.25,.15,'dark',8)
   disc(joint(m,0,0,z+.64),.37,.37,.44,'metal',8)
+  if(t.l>1){
+   arcModel(joint(m,0,0,z+.09),1.05,.17,tint,12,1,time*.87)
+   disc(joint(m,0,0,z+.61),1.03,1.03,.42,'white',8,.63)
+   if(branch(t,1)){
+    box(joint(m,0,0,z+1.09,time*.53),1.86,.78,.57,'white',.88)
+    box(joint(m,0,0,z+1.09,time*.53),.42,.82,.62,'blue')
+   }else if(branch(t,2)){
+    arcModel(joint(m,0,0,z+.84),.84,.17,'white',12,1,-time)
+    diamond(joint(m,0,0,z+1.02,time),.62,.89,'lime')
+   }
+  }
  }
  if(t.l>=2)for(let j of [-1,1]){
   const emblem=joint(m,.65*j,0,.52,0,0,-.23*j)
@@ -182,7 +278,19 @@ function foeModel(e,time,battle){
   return
  }
  const m=scaled(at(e.x,e.y,(s+.071*stride+.07+(k==='wing'?1.36:0))*scale,e.heading+.09*stride),scale)
- if(k==='wing'||k==='gale'){
+ if(k==='siege'){
+  const open=clamp((e.windup||0)*1.4)
+  disc(m,1.11,1.11,1.07,flash?'light':'violet',6,.64)
+  for(const j of [-1,1]){
+   box(joint(m,j*.54,0,-.28,0,0,j*.18),.29,1.29,.51,'grape',.74)
+   box(joint(m,j*(.41+open*.29),0,.46,0,-.44,j*(.26+open*.79)),.3,.43,1.53,'violet',.4)
+  }
+  if(!e.charged){
+   box(joint(m,0,0,.78),.21,1.69,.21,'grape')
+   disc(joint(m,0,-1.09,.78,0,TAU/4),.48,.48,.83,'glow',5,.03)
+   diamond(joint(m,0,0,1.17,time*2),.44+open*.24,.68+open*.22,'lime')
+  }
+ }else if(k==='wing'||k==='gale'){
   const boss=k==='gale',body=scaled(m,boss?2.14:1)
   diamond(joint(body,0,0,0,time),.62,.91,flash?'light':boss?'grape':'lime')
   for(let j of [-1,1]){
