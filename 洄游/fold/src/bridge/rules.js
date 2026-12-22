@@ -1,0 +1,344 @@
+'use strict'
+// The bridge has two independent fronts. Only opening the span or taking
+// the valley ramp changes an enemy's layer. Simulation advances at 60 Hz.
+const Bridge=(()=>{
+ const Z=3,Y=9,gap=1.86,half=1.32,exit=9.45
+ const maps={mine:'高架矿场',valley:'回收谷'}
+ const names=['上下夹击','越桥浮翼','冠轮压境']
+ const waves=[
+  [[0,'drum',1],[1.85,'bud',8],[7,'bud',5],[11,'drum',1],[13,'bud',8],[21,'drum',1],[21.5,'bud',7]],
+  [[0,'wing',3],[1,'bud',9],[3,'drum',1],[7,'dart',5],[10,'drum',2],[13,'bud',10],[19,'wing',3],[21,'drum',2],[23,'ram',2],[25,'bud',8]],
+  [[0,'drum',2],[0,'ram',2],[1,'bud',12],[8,'wing',4],[9,'dart',7],[12,'drum',2],[15,'bud',10],[19,'crown',1],[20,'ram',3],[25,'bud',12],[29,'wing',3]]
+ ]
+ // In the valley, air units cross ahead of the rollers. Dropping
+ // the deck cannot keep them away from the far ramp.
+ const valleyWaves=[waves[0],
+  [[0,'wing',4],[2,'drum',2],[3,'bud',7],[8,'ram',1],[11,'wing',3],[13,'bud',10],[16,'drum',2],[22,'ram',1],[24,'dart',6]],
+  [[0,'drum',2],[.6,'bud',12],[6,'wing',4],[7,'ram',2],[11,'bud',8],[15,'wing',4],[18,'crown',1],[19,'ram',3],[21,'dart',6],[25,'drum',2],[27,'bud',9]]
+ ]
+ function scheduleFor(s){return (s.map==='valley'?valleyWaves:waves)[s.wave]}
+ function pads(map){
+  const pts=[
+   ['west',-5.2,11.42,Z],['east',4.05,11.42,Z],['high',6.72,6.58,Z],
+   ['gate',-3.42,Y,Z,1],['end',5.88,Y,Z,1],
+   ['north',-3.38,15.86,0],['bank',3.51,17.19,0],['near',-2.68,6.33,0],
+   ['south',.33,2.66,0],['bend',2.92,4.75,0],['nest',-2.86,1.91,0],
+   ['back',0,4.84,0,1],['lip',0,7.05,0,1],['front',0,15.07,0,1]
+  ]
+  if(map==='valley')pts.push(['well',-3.75,8.45,0],['spur',6.5,1.26,0],['turn',4.3,2.85,0,1])
+  return pts.map(([id,x,y,z,wall])=>({id,x,y,z,wall:!!wall,face:z||id==='turn'?'left':'front'}))
+ }
+ function prep(t){
+  const max=t.k==='wall'?[112,188,278][t.l-1]:0
+  return Object.assign(t,{max,hp:max,cd:0,erect:-1,aim:t.z?-Math.PI/2:0,kick:0,barrel:0,charge:0,damage:0,kills:0})
+ }
+ function create(map='mine'){
+  const slots=pads(map),towers=[]
+  for(const p of slots)if(p.id==='nest'||p.id==='well')towers.push(prep({...p,k:p.id==='nest'?'pod':'well',l:1,fixed:true}))
+  const h={k:'hero',l:1,damage:0,kills:0,x:2.46,y:.76,z:0,aim:Math.PI,walk:0,move:0,wave:0,cd:0}
+  const s={map,slots,phase:'plan',wave:0,hp:12,mine:6,money:7,towers,hero:h,origin:'arc',policy:0,
+   history:[],log:[],enemies:[],queue:[],sounds:[],fx:[],t:0,id:0,open:false,stats:{},pain:0,bridgeAge:0}
+  return s
+ }
+ const pad=(s,id)=>s.slots.find(p=>p.id===id)
+ const on=(s,id)=>s.towers.find(t=>t.id===id)
+ const allowed=p=>p.wall?['wall']:['rail','bell']
+ const snapshot=s=>structuredClone({money:s.money,hp:s.hp,mine:s.mine,hero:s.hero,towers:s.towers,policy:s.policy})
+ function remember(s){
+  s.history.push(snapshot(s))
+  if(s.history.length>30)s.history.shift()
+ }
+ function undo(s){
+  if(s.phase!=='plan'||!s.history.length)return false
+  Object.assign(s,s.history.pop())
+  return true
+ }
+ function build(s,id,k){
+  const p=pad(s,id),t=on(s,id)
+  if(s.phase!=='plan'||!p||t||!allowed(p).includes(k)||types[k].cost[0]>s.money)return false
+  remember(s)
+  s.money-=types[k].cost[0]
+  s.towers.push(prep({...p,k,l:1}))
+  return true
+ }
+ function change(s,id,action){
+  const t=on(s,id)
+  if(!t||s.phase!=='plan')return false
+  const fees=types[t.k].cost
+  if(action==='sell'&&!t.fixed){
+   remember(s)
+   s.money+=fees.slice(0,t.l).reduce((a,b)=>a+b,0)
+   s.towers.splice(s.towers.indexOf(t),1)
+  }else if(action==='up'&&t.l<3&&t.k!=='well'&&s.money>=fees[t.l]){
+   remember(s)
+   s.money-=fees[t.l++]
+   if(t.l===3)t.path=1
+   prep(t)
+  }else return false
+  return true
+ }
+ function moveHero(s,p){
+  if(!['plan','fight'].includes(s.phase)||!Number.isFinite(p.x+p.y+p.z))return false
+  const high=p.z===Z
+  if(high&&(Math.abs(p.y-Y)>half||p.x< -10.85||p.x>8.48||Math.abs(p.x)<gap))return false
+  if(!high&&(p.z!==0||p.y<-.9||p.y>18.6||Math.abs(p.x)>10.6))return false
+  if(s.phase==='plan')remember(s)
+  const h=s.hero
+  if(s.phase==='fight'){
+   h.cd=Math.max(h.cd,.65)
+   fx(s,h,'pulse',.4,1)
+  }
+  Object.assign(h,p,{wave:.34})
+  if(s.phase==='fight')fx(s,h,'pulse',.4,1)
+  return true
+ }
+ function resetWave(s){
+  Object.assign(s,{enemies:[],t:0,id:0,fx:[],sounds:[],queue:[],open:false,bridgeAge:0,pain:0,flash:0,stats:{killed:0,crushed:0,falls:0,scrap:0,bonus:0,leaks:0}})
+  for(const t of s.towers)prep(t)
+  Object.assign(s.hero,{cd:0,kills:0,damage:0,wave:0,barrel:0})
+ }
+ function start(s){
+  if(s.phase!=='plan')return false
+  s.before=snapshot(s)
+  resetWave(s)
+  s.phase='fight'
+  for(const [at,k,count] of scheduleFor(s)){
+   for(let j=0;j<count;j++){
+    const upper=['drum','wing','crown'].includes(k)
+    const interval=upper?k==='wing'?1.08:2.84:k==='ram'?1.41:.42
+    s.queue.push({at:at+j*interval,k,upper})
+   }
+  }
+  s.queue.sort((a,b)=>a.at-b.at)
+  return true
+ }
+ function retry(s){
+  if(!s.before||s.phase==='plan')return false
+  Object.assign(s,structuredClone(s.before))
+  resetWave(s);s.phase='plan'
+  return true
+ }
+ function next(s){
+  if(s.phase!=='clear')return false
+  s.log.push({...s.stats})
+  s.wave++
+  resetWave(s)
+  s.phase='plan';s.history=[];s.before=null
+  return true
+ }
+ function fx(s,p,kind,life,r=0,extra={}){
+  s.fx.push({x:p.x,y:p.y,z:p.z||0,kind,age:0,life,r,...extra})
+ }
+ const sound=(s,key)=>{if(!s.sounds.includes(key))s.sounds.push(key)}
+ function spawn(s,k,upper){
+  const spec=foe[k],id=++s.id
+  const hp=Math.round(spec.hp*[1,1.11,1.29][s.wave]*(k==='drum'?.87:k==='wing'?.79:1))
+  const e={k,id,upper,x:upper?-11.6:(id%3-1)*.68,y:upper?Y:19,z:upper?Z:0,
+   hp,max:hp,roll:0,entry:.26,heading:upper?-Math.PI/2:0,flash:0,slow:0,stun:0,air:!!spec.air,
+   speed:spec.speed*(upper?1.32:1.1),heavy:!!spec.heavy,r:spec.r,hit:spec.hit}
+  s.enemies.push(e)
+  return e
+ }
+ const over=e=>Math.abs(e.x)<=gap&&Math.abs(e.y-Y)<=half
+ const aboard=e=>e.upper&&!e.air&&over(e)
+ const below=e=>e.z===0&&over(e)
+ const covered=(s,e)=>Math.abs(e.x)<11.8&&e.x<10.5&&Math.abs(e.y-Y)<half&&(Math.abs(e.x)>gap||!s.open)
+ function drop(e){
+  e.upper=false;e.falling=true;e.vz=0;e.heading=0
+ }
+ function cut(s){
+  if(s.phase!=='fight'||s.open)return false
+  s.open=true;s.bridgeAge=0;s.flash=.45
+  for(const e of s.enemies)if(aboard(e))drop(e)
+  sound(s,'collapse')
+  return true
+ }
+ function hurt(s,e,damage,t){
+  if(e.hp<=0)return
+  if(t)t.damage+=Math.min(e.hp,damage)
+  e.hp=Math.max(0,e.hp-damage);e.flash=.105
+  if(e.hp)return
+  s.stats.killed++
+  if(t)t.kills++
+  const well=on(s,'well')
+  if(well&&e.z===0&&dist(e,well)<=4.65){
+   const old=s.stats.scrap
+   s.stats.scrap+=e.heavy?3:1
+   well.charge=Math.min(8,s.stats.scrap)
+   if(old<16&&Math.floor(s.stats.scrap/4)>Math.floor(old/4)){
+    fx(s,well,'text',1,0,{text:'+1 零件'});sound(s,'charge')
+   }
+  }
+  fx(s,e,'burst',.43,e.heavy?1.32:.73)
+  sound(s,e.heavy?'break':'hit')
+ }
+ function damageWall(s,w,damage){
+  w.hp=Math.max(0,w.hp-damage)
+  if(!w.hp){fx(s,w,'burst',.46,1.35);sound(s,'break')}
+ }
+ function land(s,e){
+  e.z=0;e.falling=false;e.stun=.55
+  s.stats.falls++
+  const r=e.k==='crown'?3:2.36
+  let crushed=0
+  for(const q of s.enemies){
+   if(q===e||!q.hp||q.z!==0||dist(e,q)>r)continue
+   hurt(s,q,96);q.stun=1.25
+   if(!q.hp)crushed++
+  }
+  for(const w of s.towers)if(w.hp&&!w.z&&w.k==='wall'&&dist(e,w)<r)damageWall(s,w,77)
+  hurt(s,e,42)
+  s.stats.crushed+=crushed
+  fx(s,e,'smash',.66,r)
+  fx(s,e,'text',1.38,0,{text:crushed?'砸杀 × '+crushed:'重坠'})
+  s.flash=.24
+  sound(s,'thump')
+ }
+ function leak(s,e,mine){
+  e.hp=0
+  if(mine){
+   const damage=Math.min(s.mine,e.hit)
+   s.mine-=damage
+   if(!damage)return
+   fx(s,{x:exit,y:Y,z:Z},'text',1.15,0,{text:s.mine?'矿站 −'+damage:'矿站失守',bad:true})
+  }else{
+   s.hp=Math.max(0,s.hp-e.hit);s.pain=.34;s.stats.leaks+=e.hit
+   fx(s,core,'text',1.1,0,{text:'浮核 −'+e.hit,bad:true})
+  }
+  sound(s,'hurt')
+ }
+ function walk(s,e){
+  e.entry=Math.max(0,e.entry-dt)
+  e.flash-=dt;e.slow-=dt;e.stun-=dt
+  if(e.falling){
+   e.vz+=dt*19;e.z-=dt*e.vz
+   e.x*=1-dt*.62
+   if(e.z<=0)land(s,e)
+   return
+  }
+  if(e.stun>0)return
+  let step=e.speed*dt*(e.slow>0?.45:1)
+  if(e.upper&&!e.air&&s.open&&over(e)){drop(e);return}
+  const ramp=e.ramp,side=e.side
+  const axis=e.upper||side?'x':'y',sign=e.upper?1:-1
+  let block=null
+  if(!e.air&&!ramp)for(const t of s.towers){
+   if(t.k!=='wall'||!t.hp||t.z!==e.z||!!side!==(t.id==='turn'))continue
+   const d=(t[axis]-e[axis])*sign
+   if(d>=0&&d<e.r+.38){block=t;break}
+  }
+  if(block){
+   damageWall(s,block,foe[e.k].bite*dt)
+   e.roll+=dt*.83
+   return
+  }
+  // A stalled front line makes a real queue. Parallel files can still
+  // advance side by side, and the other floor never blocks this one.
+  if(!e.air){
+   for(const ahead of s.enemies){
+    if(!ahead.hp||ahead.air||ahead.falling||e.upper!==ahead.upper||ramp!==ahead.ramp||side!==ahead.side)continue
+    const separation=(ahead[axis]-e[axis])*sign
+    if(separation<=0||separation>2.45)continue
+    const lateral=axis==='x'?Math.abs(ahead.y-e.y):Math.abs(ahead.x-e.x)
+    if(lateral>=(e.r+ahead.r)*.9)continue
+    step=Math.min(step,Math.max(0,separation-e.r-ahead.r-.1))
+   }
+  }
+  e.roll+=step/Math.max(e.r,.35)
+  if(e.upper){
+   e.x+=step
+   if(s.open&&!e.air&&over(e)){drop(e);return}
+   if(s.map==='mine'&&e.x>=exit-.72)leak(s,e,true)
+   else if(s.map==='valley'&&e.x>=8.9){
+    e.x=8.9;e.upper=false;e.ramp=true;e.heading=0
+   }
+  }else if(ramp){
+   e.y=Math.max(2.85,e.y-step);e.z=Z*clamp((e.y-2.85)/(Y-half-2.85))
+   if(e.y<=2.85){e.ramp=false;e.side=true;e.heading=Math.PI/2}
+  }else if(side){
+   e.x-=step
+   if(e.x<3)e.y=Math.max(0,e.x*.95)
+   if(e.x<.85)leak(s,e,false)
+  }else{
+   e.y-=step
+   if(Math.abs(e.x)>.71||e.y<2)e.x*=1-dt*1.4
+   if(e.y<1.03)leak(s,e,false)
+  }
+ }
+ const reach=t=>t.k==='hero'?3.95:t.k==='pod'?5.6:t.k==='well'?4.65:t.k==='bell'?3.75:7.6
+ function canHit(s,t,e){
+  if(!e.hp||e.falling||dist(t,e)>reach(t))return false
+  if(t.k==='bell')return Math.abs(t.z-e.z)<.3&&!e.air
+  if(t.z<e.z-.35)return false
+  if(t.z>e.z+.35){
+   if(t.k!=='rail'||covered(s,e))return false
+   // Intersect a downward shot with the solid part of the deck.
+   const f=(t.z+1.42-Z)/(t.z+1.42-e.z-.5)
+   if(f>0&&f<1&&covered(s,{x:mix(t.x,e.x,f),y:mix(t.y,e.y,f)}))return false
+  }
+  return true
+ }
+ function fireAt(s,t){
+  t.kick=Math.max(0,(t.kick||0)-dt)
+  t.cd-=dt
+  if(t.cd>0)return
+  const targets=s.enemies.filter(e=>canHit(s,t,e))
+  if(!targets.length){t.cd=.066;return}
+  const bell=t.k==='bell',bow=t.k==='rail',h=t.k==='hero'
+  const rank=e=>(t.z&&e.z===Z?28:0)+(e.heavy&&bow?6:0)+(e.air?8:0)-(e.upper?exit-e.x:e.side?e.x:e.y)
+  targets.sort((a,b)=>rank(b)-rank(a))
+  const e=targets[0],dx=e.x-t.x,dy=e.y-t.y
+  t.aim=Math.atan2(dx,dy);t.kick=.123;t.barrel=((t.barrel||0)+1)%(t.k==='pod'?3:2)
+  if(bell){
+   t.cd=[1.71,1.41,1.23][t.l-1]
+   for(const q of targets){
+    hurt(s,q,[15,23,34][t.l-1],t);q.slow=1.38
+    if(t.l===3)q.stun=.42
+   }
+   fx(s,t,'pulse',.55,reach(t));sound(s,'bell')
+   return
+  }
+  t.cd=h?.68:bow?[.86,.667,.53][t.l-1]:[.352,.307,.239][t.l-1]
+  const levelShot=bow&&Math.abs(t.z-e.z)<.3&&!e.air
+  const d=Math.hypot(dx,dy)||.01,f=levelShot?reach(t)/d:1
+  const start={x:t.x,y:t.y,z:t.z+(h?1:bow?1.96:.87)}
+  if(t.k==='pod')Object.assign(start,petal(t,t.barrel%3,s.t))
+  fx(s,start,'bolt',bow?.2:.145,0,{bx:t.x+dx*f,by:t.y+dy*f,bz:e.z+(e.air?1.75:.55),heavy:bow})
+  if(h)t.wave=.34
+  if(levelShot){
+   for(const q of targets){
+    if(q.air||Math.abs(q.z-t.z)>.3)continue
+    const u=q.x-t.x,v=q.y-t.y
+    if(u*dx+v*dy>=0&&Math.abs(u*dy-v*dx)/d<=q.r+.29)
+     hurt(s,q,[20,26,36][t.l-1]*(q.heavy?1.32:1),t)
+   }
+  }else hurt(s,e,h?7:bow?[22,29,42][t.l-1]:[8,11,15][t.l-1],t)
+  sound(s,bow?'launch':'tap')
+ }
+ function petal(t,i,time){
+  const a=i*TAU/3+time*.61
+  return {x:t.x+1.22*cos(a),y:t.y+1.22*sin(a),z:t.z+.41}
+ }
+ function tick(s){
+  if(s.phase!=='fight')return
+  s.t+=dt;s.pain-=dt;s.flash-=dt;s.hero.wave=Math.max(0,s.hero.wave-dt)
+  s.fx=s.fx.filter(q=>(q.age+=dt)<q.life)
+  while(s.queue[0]?.at<=s.t){const a=s.queue.shift();spawn(s,a.k,a.upper)}
+  if(s.open)s.bridgeAge+=dt
+  if(!s.open&&s.policy&&s.enemies.some(e=>aboard(e)&&e.x>=-.6)){
+   if(s.policy===1||s.enemies.filter(below).length>=3)cut(s)
+  }
+  for(const e of s.enemies)if(e.hp>0)walk(s,e)
+  for(const t of s.towers)if(t.k!=='well'&&t.k!=='wall')fireAt(s,t)
+  fireAt(s,s.hero)
+  s.enemies=s.enemies.filter(e=>e.hp>0)
+  if(s.hp===0){s.phase='lost';sound(s,'lost')}
+  else if(!s.queue.length&&!s.enemies.length){
+   s.stats.bonus=s.map==='mine'?(s.mine>0?3:0):Math.min(4,Math.floor(s.stats.scrap/4))
+   s.phase=s.wave===waves.length-1?'won':'clear'
+   if(s.phase==='clear')s.money+=4+s.stats.bonus
+   sound(s,s.phase==='won'?'won':'win')
+  }
+ }
+ return {Z,Y,gap,half,exit,maps,names,waves,scheduleFor,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
+})()

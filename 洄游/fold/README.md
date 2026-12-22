@@ -1,5 +1,22 @@
 # 折阵 · 第七日
 
+## 断桥试守
+
+[直接玩《折阵 · 断桥》](../折阵·断桥.html)　[十种美术方案归档](../十种战场/索引.md)
+
+独立的三波关卡，沿用极简模型、接锯手和原版音效。左上角切换高架矿场与回收谷。点加号建塔、点横栏筑墙，拖动弥可到上下层驻守。布防时右下角可以设置收桥条件，战中按 B 手动收桥，空格暂停，X 倍速。每波可重试，刷新后回到最近一次布防。切换地图会重开，使用独立存档 `fold.bridge.checkpoint.v1`。
+
+地形和模拟在 `src/bridge/rules.js`，战场绘制在 `draw.js`，输入和存档在 `play.js`。从本目录运行以下命令。
+
+```powershell
+node bridge.cjs
+node bridge.cjs --check
+node test/bridge.cjs
+node test/bridge-play.cjs
+```
+
+## 七日战役
+
 [本地游戏](../折阵·第七日.html)　[玩家说明](../折阵·第七日-说明.md)
 
 玩家只需 HTML。开发时在本目录用 Node.js 22 执行以下命令。浏览器测试另需 Playwright 和本机 Chrome，录制另需 FFmpeg。

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#afadae">
+<title>折阵 · 断桥</title>
+<style>
+/* styles */
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="断桥战场。点击加号建塔，点击横栏建墙。拖动弥换层，拖空地平移。"></canvas>
+<canvas id="marks" aria-hidden="true"></canvas>
+<header id="hud">
+ <div class="tools">
+  <button data-act="maps" id="mapName" title="切换地图"></button>
+  <div id="meter"></div>
+ </div>
+ <div class="tools" id="playback">
+  <button data-act="mute" id="mute"></button>
+  <button data-act="help" id="help" aria-label="玩法说明"></button>
+  <button data-act="rate" id="rate" title="倍速（X）">1×</button>
+  <button data-act="go" id="go" class="primary"></button>
+ </div>
+</header>
+<section id="phaseBar">
+ <strong id="waveName"></strong><span id="forecast"></span>
+ <div id="remaining" hidden><i></i></div>
+</section>
+<div id="readout" role="status"></div>
+<footer id="bottomBar">
+ <div class="tools">
+  <button data-act="undo" id="reverse" aria-label="撤销"></button>
+  <button data-act="see" id="see" aria-label="查看桥下"></button>
+  <button data-act="fit" id="fitView" aria-label="复位视角"></button>
+  <button data-act="retry" id="resetWave" aria-label="本波重布"></button>
+ </div>
+ <div id="guide"></div>
+ <button data-act="trigger" id="trigger"></button>
+</footer>
+<div id="options" hidden></div>
+<dialog id="dialog"><div id="pane"></div></dialog>
+<script>
+/* scripts */
+</script>
+</body>
+</html>

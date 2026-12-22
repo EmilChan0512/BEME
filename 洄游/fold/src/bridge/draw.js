@@ -1,0 +1,289 @@
+'use strict'
+const deck=Bridge.Z,bridgeY=Bridge.Y
+const cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'
+const screenPt=(p,extra=0)=>project(p.x,p.y,(p.z||0)+extra)
+const offset=(p,x,y)=>[p[0]+x,p[1]+y]
+function bridgeCamera(){
+ const portrait=H>W*1.18,short=H<500
+ const theta=portrait?.76:.42
+ A=cos(theta);B=sin(theta)
+ C=portrait?.75:.618;V=Math.sqrt(1-C*C)
+ // Fit projected extents including the upper inlet and the far bank.
+ const corners=[[-12.9,7.68,deck],[-11.8,10.62,deck+2.2],[-1.35,20,1.1],
+  [10.85,10.48,deck],[10.6,6.8,deck],[2,-1.2,0],[-4,.1,0],[9.8,1.38,0]]
+ const sx=corners.map(([x,y])=>A*x+B*y)
+ const sy=corners.map(([x,y,z])=>C*(B*x-A*y)-V*z)
+ const fromX=Math.min(...sx),toX=Math.max(...sx),fromY=Math.min(...sy),toY=Math.max(...sy)
+ const head=short?55:portrait?115:92,feet=short?46:portrait?126:84
+ scale0=Math.min((W-(portrait?34:short?58:137))/(toX-fromX),(H-head-feet)/(toY-fromY))
+ S=scale0*view.zoom
+ cx=W/2-(fromX+toX)*S/2+view.x
+ cy=(H+head-feet)/2-(fromY+toY)*S/2+view.y
+}
+function stroke2d(points,tone,width=1.4,dash=[]){
+ ctx.beginPath();ctx.moveTo(...points[0])
+ for(const p of points.slice(1))ctx.lineTo(...p)
+ ctx.strokeStyle=tone;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])
+}
+function ellipse2d([u,v],r,h,tone,fill=null,width=1.4,dashed=false){
+ ctx.beginPath();ctx.ellipse(u,v,r,h,0,0,TAU)
+ if(fill){ctx.fillStyle=fill;ctx.fill()}
+ ctx.lineWidth=width;ctx.strokeStyle=tone
+ if(dashed)ctx.setLineDash([5,5])
+ ctx.stroke();ctx.setLineDash([])
+}
+function label2d([u,v],text,color=dark,align='center',size=13,bg=null){
+ const mobile=W<630
+ ctx.font='bold '+(mobile?Math.max(10,size-2):size)+'px "Microsoft YaHei","PingFang SC",sans-serif'
+ ctx.textAlign=align;ctx.textBaseline='middle'
+ if(bg){
+  const w=ctx.measureText(text).width+13
+  ctx.fillStyle=bg
+  ctx.fillRect(u-(align==='center'?w/2:align==='right'?w-5:6),v-size*.83,w,size*1.65)
+ }else{
+  ctx.strokeStyle='#afadaee0';ctx.lineWidth=3;ctx.strokeText(text,u,v)
+ }
+ ctx.fillStyle=color;ctx.fillText(text,u,v)
+}
+function markLine(p,q,color){
+ const a=screenPt(p),b=screenPt(q)
+ stroke2d([a,b],color,1.6,[5,7])
+ const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1
+ for(let i=.21;i<.98;i+=.36){
+  const x=mix(a[0],b[0],i),y=mix(a[1],b[1],i)
+  const dx=(b[0]-a[0])/l*6,dy=(b[1]-a[1])/l*6
+  stroke2d([[x-dx-dy,y-dy+dx],[x,y],[x-dx+dy,y-dy-dx]],color,1.85)
+ }
+}
+function roadPiece(m,w,d,h,col='white',pen=.94){
+ shape(m,mesh(),w,d,h,col,pen,false)
+}
+function platform(x,y,z,w,d){
+ roadPiece(at(x,y,z-.135),w,d,.27,'metal')
+ roadPiece(at(x,y,z-.015),w-.045,d-.05,.065,'white',.68)
+ for(const j of [-1,1])roadPiece(at(x,y+j*(d/2-.08),z+.025),w-.04,.098,.052,'dark',.46)
+}
+function causeway(s,glass){
+ const {gap,half}=Bridge
+ const east=s.map==='mine'?10.63:10.22
+ const left=-12.4
+ platform((left-gap)/2,bridgeY,deck,-left-gap,half*2)
+ platform((east+gap)/2,bridgeY,deck,east-gap,half*2)
+ for(const x of [-10.84,-2.43,2.43,8.9]){
+  for(const j of [-1,1]){
+   const y=bridgeY+j*.96
+   roadPiece(at(x,y,.14),.71,.64,.28,'dark')
+   roadPiece(at(x,y,deck*.5),.44,.41,deck-.36)
+   roadPiece(at(x,y,deck-.49),.62,.59,.48,'metal')
+   roadPiece(at(x,y,deck-.62),.644,.604,.126,'blue')
+  }
+ }
+ for(const p of s.slots)if(p.z&&!p.wall){
+  platform(p.x,p.y+Math.sign(bridgeY-p.y)*.106,deck,2.47,2.38)
+  for(const j of [-1,1])roadPiece(at(p.x+j*.85,p.y,deck-.78,0,-.58*Math.sign(bridgeY-p.y)),.19,2.12,.27,'metal')
+ }
+ if(s.map==='valley'){
+  const len=bridgeY-half-2.85
+  const m=at(8.9,2.85+len/2,deck/2-.11,0,Math.atan2(deck,len))
+  roadPiece(m,half*2,Math.hypot(deck,len),.21)
+  for(const i of [-1,1])roadPiece(joint(m,i*1.23,0,.14),.13,Math.hypot(deck,len),.1,'blue')
+ }
+ const k=s.open?clamp(s.bridgeAge/.42):0
+ for(const j of [-1,1]){
+  const hinge=at(j*gap,bridgeY,deck-.095,0,0,j*1.45*k)
+  if(!glass||s.open){
+   roadPiece(joint(hinge,-j*gap/2,0,0),gap-.036,half*2,.189,'metal')
+   for(let i=0;i<3;i++)roadPiece(joint(hinge,-j*gap/2,(i-1)*.87,.104),gap-.067,.83,.04,'white',.66)
+   roadPiece(joint(hinge,-j*(gap-.108),0,.14),.15,2.57,.058,'blue',.42)
+  }
+  for(const side of [-1,1]){
+   const end=joint(hinge,0,side*1.33,0,0,Math.PI/2)
+   shape(end,mesh(8),.47,.47,.29,'dark',.8,false)
+   shape(joint(end,0,0,-side*.156),mesh(8),.31,.31,.064,'blue',.8,false)
+  }
+ }
+}
+function mineModel(s,time){
+ const m=at(Bridge.exit,bridgeY,0)
+ disc(joint(m,0,0,.147),2.07,2.07,.294,'dark',8)
+ for(let i=0;i<4;i++){
+  const p=joint(m,0,0,0,i*TAU/4)
+  box(joint(p,0,.736,s.mine?.626:.32),.632,.463,s.mine?1.17:.46,'white',.8)
+  box(joint(p,0,.736,s.mine?1.12:.58),.71,.56,.14,s.mine?'blue':'metal')
+ }
+ if(s.mine)for(const j of [-1,0,1]){
+  const gem=joint(m,.367*j,0,1.35-.21*Math.abs(j)+.063*sin(time*2+j),.48,0,.29*j)
+  diamond(gem,.547,1.36-.22*Math.abs(j),'lime')
+ }
+}
+// Reuse the game's articulated models without projecting upper shadows on the lane below.
+function raised(z,draw){
+ if(z===0){draw();return}
+ const n=shadows.n,base=origin[2]
+ origin[2]=z
+ try{draw()}finally{origin[2]=base;shadows.n=n}
+}
+function paintPad(p,hot){
+ const a=screenPt(p,.05),r=clamp(S*.47,10,25),col=hot?cobalt:dark
+ if(p.wall){
+  const side=!!p.z||p.id==='turn'
+  const [x,y]=a
+  const dx=side?B:A,dy=side?-C*A:C*B
+  const l=clamp(S*.96,12,55)
+  for(const k of [-1,1])stroke2d([[x-dx*l,y-dy*l+k*3],[x+dx*l,y+dy*l+k*3]],col,1.8)
+  for(const k of [-1,0,1]){
+   const u=x+dx*l*k,v=y+dy*l*k
+   stroke2d([[u,v-6],[u,v+6]],col,2.2)
+  }
+ }else{
+  ellipse2d(a,r*1.23,r*.93,hot?cobalt:p.z?dark:'#f6f6f9',hot?'#f8f8fb':p.z?'#f9faffcc':'#ffffff22',1.6,!hot&&!p.z)
+  const d=r*.48
+  stroke2d([offset(a,-d,0),offset(a,d,0)],col,2)
+  stroke2d([offset(a,0,-d),offset(a,0,d)],col,2)
+ }
+}
+function targetLines(s,p,preview){
+ if(p.wall)return
+ const tower=Bridge.on(s,p.id)||{...p,k:preview||'rail'}
+ const r=Bridge.reach(tower)*S
+ ellipse2d(screenPt(p),r,r*C,cobalt+'b8','#e8f0ff19',1.3,true)
+ // Sample the real firing check along both paths, including the blind patch.
+ for(const upper of [true,false]){
+  let chain=[]
+  for(let i=0;i<=100;i++){
+   const q=upper?{x:mix(-11.5,8.7,i/100),y:bridgeY,z:deck}:{x:0,y:mix(1.2,19,i/100),z:0}
+   const valid=tower.k==='well'?(!upper&&dist(q,tower)<=4.65):Bridge.canHit(s,tower,{...q,hp:1})
+   if(valid)chain.push(screenPt(q,.145))
+   if(!valid||i===100){
+    if(chain.length>1)stroke2d(chain,cobalt+'88',clamp(S*.13,3,8))
+    chain=[]
+   }
+  }
+ }
+}
+function conditionBar(p,f,hue){
+ const [u,v]=p,w=clamp(S*.86,15,43)
+ ctx.fillStyle='#f6f5f8';ctx.fillRect(u-w/2-1,v-1,w+2,5)
+ ctx.fillStyle=hue;ctx.fillRect(u-w/2,v,w*clamp(f),3)
+}
+function bridgeFX(s){
+ for(const q of s.fx){
+  const k=q.age/q.life,a=screenPt(q,.1)
+  ctx.globalAlpha=clamp(1.48-1.52*k)
+  if(q.kind==='bolt'){
+   const b=project(q.bx,q.by,q.bz),f=clamp(6*k)
+   const tail=clamp(1.62*k-.27)
+   const point=n=>[mix(a[0],b[0],n),mix(a[1],b[1],n)]
+   if(q.heavy)stroke2d([point(tail),point(f)],milk,4)
+   stroke2d([point(tail),point(f)],q.heavy?cobalt:milk,q.heavy?2:2.6)
+  }else if(q.kind==='text'){
+   label2d(offset(a,0,-S*1.7-35*k),q.text,milk,'center',14,q.bad?violet:cobalt)
+  }else if(q.kind==='pulse'||q.kind==='smash'){
+   const r=S*q.r*(1-(1-k)**2)
+   ellipse2d(a,r,r*C,q.kind==='pulse'?cobalt:milk,'#ffffff18',3)
+   if(q.kind==='smash')ellipse2d(a,r*.83,r*C*.83,violet,null,2)
+  }
+  ctx.globalAlpha=1
+ }
+}
+function bridgeScene(s,time,opt){
+ ctx.clearRect(0,0,W,H)
+ ctx.lineJoin='round';ctx.lineCap='round'
+ const plan=s.phase==='plan'
+ const covered=s.enemies.some(e=>e.z<deck&&Math.abs(e.y-bridgeY)<1.8&&Math.abs(e.x)<2)
+ const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
+ causeway(s,glass)
+ if(s.map==='mine')raised(deck,()=>mineModel(s,time))
+ // Small contact shadows are placed on the platform rather than the ground.
+ for(const a of [...s.towers,...s.enemies,s.hero]){
+  if(a.z!==deck||a.wall||a.air)continue
+  const radius=a.k==='hero'?.69:a.upper?.98:1.63
+  shape(at(a.x+.09,a.y,deck+.036),mesh(10),radius,radius*.9,.017,'metal',0,false)
+ }
+ heart(s,time)
+ for(const t of s.towers){
+  raised(t.z,()=>towerModel(t,plan&&t.wall?{phase:'fight',t:1}:s,time))
+  if(t.k==='pod')for(let i=0;i<3;i++)blossom({...Bridge.petal(t,i,time),slot:i,open:t.kick>0?1:.65,aim:time*.6,flash:t.kick},time)
+ }
+ for(const e of s.enemies)raised(e.z,()=>foeModel(e,time,true))
+ if(plan){
+  for(const p of [{x:-11.22,y:bridgeY,z:deck,k:Bridge.scheduleFor(s)[0][1]},
+   ...[-1,0,1].map(i=>({x:i*.94,y:18.74-Math.abs(i)*.64,z:0,k:s.wave===2?'ram':'bud'}))])
+   raised(p.z,()=>foeModel({...p,entry:0,heading:p.z?-Math.PI/2:0,id:3,roll:0,flash:0},time,false))
+ }
+ for(const q of s.fx)if(q.kind==='burst'||q.kind==='smash'){
+  const k=q.age/q.life
+  for(let i=0;i<10;i++){
+   const a=i*2.39,r=q.r*(.36+.73*k)*(.78+.19*sin(a*3))
+   const m=at(q.x+r*cos(a),q.y+r*sin(a),q.z+.1+sin(Math.PI*k)*(.55+.62*Math.abs(sin(i))),k*7,a)
+   const f=.16*(1-k)
+   roadPiece(m,f*1.51,f,f,i%3?'violet':'white',.5)
+  }
+ }
+ const n=faces.n
+ raised(s.hero.z,()=>pilot(s,time,S>34,1.09))
+ flush(n)
+ if(plan||opt.peek||s.open){
+  if(plan||opt.peek){
+   markLine({x:-9.47,y:bridgeY,z:deck+.12},{x:-5.08,y:bridgeY,z:deck+.12},violet)
+   markLine({x:0,y:17.26,z:0},{x:0,y:12.8,z:0},violet)
+  }
+  if(plan&&s.map==='valley')markLine({x:8.9,y:7.59,z:deck},{x:8.9,y:2.85,z:0},violet)
+  if(s.open)markLine({x:-3,y:bridgeY,z:deck},{x:-1.38,y:bridgeY,z:.12},violet)
+ }
+ if(glass&&!s.open){
+  // Thin translucent deck over the ground lane. Both rims disappear when cut.
+  ctx.beginPath()
+  for(const [i,[x,y]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()){
+   const p=project(x*Bridge.gap,bridgeY+y*Bridge.half,deck)
+   if(i)ctx.lineTo(...p)
+   else ctx.moveTo(...p)
+  }
+  ctx.fillStyle='#f6f5f834';ctx.fill()
+  for(const d of [-1,1]){
+   stroke2d([project(-Bridge.gap,bridgeY+d*Bridge.half,deck),project(Bridge.gap,bridgeY+d*Bridge.half,deck)],'#ffffffbf',1.7,[4,4])
+   stroke2d([project(d*.09,bridgeY-Bridge.half,deck),project(d*.09,bridgeY+Bridge.half,deck)],cobalt+'8a',1.65,[5,5])
+  }
+ }
+ const danger=s.enemies.find(Bridge.aboard)
+ if(danger||opt.peek||s.open&&s.bridgeAge<.75){
+  const p=project(0,bridgeY)
+  const r=(danger?.k==='crown'?3:2.36)*S
+  ellipse2d(p,r,r*C,violet+'bd','#8040c617',1.5,true)
+  stroke2d([project(0,bridgeY,deck),p],violet,1.4,[3,4])
+ }
+ if(plan){
+  const p=Bridge.pad(s,opt.pick||opt.hover)
+  if(p)targetLines(s,p,opt.preview)
+  for(const q of s.slots)if(!Bridge.on(s,q.id))paintPad(q,q===p)
+  label2d(offset(project(-11.4,bridgeY,deck+2.35),H<500?35:0,-12),'上层',violet)
+  label2d(offset(project(0,19,1.2),3,-5),'地面',violet)
+ }
+ if(plan&&!opt.pick&&!opt.hover){
+  markLine({x:0,y:9.51,z:0},{x:0,y:7.67,z:0},violet+'bb')
+ }
+ if(opt.ghost){
+  const p=opt.ghost,a=screenPt(p)
+  ellipse2d(a,S*1.01,S*C,cobalt,'#ffffff55',2)
+  label2d(offset(a,0,-24),p.z?'上桥驻守':'地面驻守',milk,'center',13,cobalt)
+ }
+ for(const t of s.towers){
+  if(t.l>1)label2d(offset(screenPt(t,.1),0,7),t.l===2?'Ⅱ':'Ⅲ',cobalt)
+  if(t.hp&&t.hp<t.max)conditionBar(screenPt(t,2.1),t.hp/t.max,cobalt)
+ }
+ for(const e of s.enemies)if(e.hp<e.max||e.heavy){
+  conditionBar(screenPt(e,(e.k==='crown'?2.78:e.heavy?2.04:e.air?2.58:1.13)),e.hp/e.max,violet)
+ }
+ const small=W<540
+ if(s.map==='mine'){
+  const p=offset(project(9.45,bridgeY,deck+2.61),small?1:7,-9)
+  label2d(p,s.mine?'矿站 '+s.mine+' / 6':'矿站失守',s.mine?dark:violet)
+  if(plan&&s.mine)label2d(offset(p,0,small?-16:-19),'每波 +3',cobalt)
+ }else{
+  const well=Bridge.on(s,'well')
+  label2d(offset(screenPt(well,1),-S*.8,0),plan?'回收井':'回收 +'+Math.min(4,Math.floor(s.stats.scrap/4)),cobalt,'right')
+ }
+ if(plan)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
+ if(s.pain>0)conditionBar(screenPt(core,3),s.hp/12,violet)
+ bridgeFX(s)
+}
