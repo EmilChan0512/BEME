@@ -278,7 +278,32 @@ function foeModel(e,time,battle){
   return
  }
  const m=scaled(at(e.x,e.y,(s+.071*stride+.07+(k==='wing'?1.36:0))*scale,e.heading+.09*stride),scale)
- if(k==='siege'){
+ if(k==='prism'){
+  diamond(joint(m,0,0,.15,time*.7),.93,1.34,flash?'light':'glow')
+  for(const j of [-1,1]){
+   disc(joint(m,j*.38,0,-.09,0,0,j*.32),.46,.89,.97,'grape',5,.47)
+  }
+  if(e.barrier!==0)for(let i=0;i<6;i++){
+   const facet=joint(m,0,0,.23,i*TAU/6+time*.38)
+   const plate=joint(facet,0,.626,0,0,-.16)
+   box(plate,.55,.133,1.15,flash?'light':'violet',.57)
+   box(joint(plate,0,0,.55),.34,.164,.093,'lilac')
+  }
+ }else if(k==='mender'){
+  diamond(joint(m,0,0,.15,-time),.79,1.08,flash?'light':'grape')
+  for(let i=0;i<4;i++){
+   const petal=joint(m,0,0,.26,i*TAU/4+time*.79)
+   diamond(joint(petal,0,.44,.09,0,-.68),.36,.74,'violet')
+  }
+  const crest=joint(m,0,0,.99,-e.heading-.69)
+  box(crest,.69,.16,.18,'glow')
+  box(crest,.17,.16,.69,'glow')
+ }else if(k==='blink'){
+  diamond(joint(m,0,0,.08),.55,.67,flash?'light':'glow')
+  for(const j of [-1,1])for(let i=0;i<(e.charged?1:2);i++){
+   box(joint(m,j*.22,.54*i,.074,-j*.65),.183,.83,.39,i?'grape':'violet',.36)
+  }
+ }else if(k==='siege'){
   const open=clamp((e.windup||0)*1.4)
   disc(m,1.11,1.11,1.07,flash?'light':'violet',6,.64)
   for(const j of [-1,1]){

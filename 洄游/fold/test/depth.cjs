@@ -11,6 +11,7 @@ async function render(force){
     }
   })
   await p.goto(url)
+  await p.locator('[data-act="skin"][data-arg="minimal"]').tap()
   assert.equal(await p.evaluate(()=>!!gl),!force)
   for(const pose of ['arc','forge','swarm','fight']){
    const b64=await p.evaluate(pose=>{

@@ -35,6 +35,7 @@ function checkpoint(){
   writeSlot()
 }
 function syncEffects(){
+  applySkin(settings().skin)
   document.body.classList.toggle('calm',settings().calm)
   if(view.low!==settings().low){
     view.low=settings().low
@@ -67,7 +68,7 @@ function titleView(){
   links+='<div class="minor">'+(saved?btn('new','新的一局'):'')+
     btn('archive',icon('book')+'图鉴')+btn('manual',icon('tip')+'玩法')+'</div>'
   $('homeActions').innerHTML=links
-  $('coverTools').innerHTML=btn('mute',icon(settings().muted?'mute':'sound'),'','',false,settings().muted?'打开声音':'关闭声音')+
+  $('coverTools').innerHTML=skinShortcut()+btn('mute',icon(settings().muted?'mute':'sound'),'','',false,settings().muted?'打开声音':'关闭声音')+
     btn('settings',icon('settings'),'','',false,'设置')
   cover=newRun({mode:'rush',origin:ui.config.origin})
   fit()
@@ -170,6 +171,7 @@ function showSettings(){
   const pref=settings(),unlocked=checkBadges(slot.book)
   const control=(id,label)=>'<label class="setting"><strong>'+label+'</strong><input type="range" min="0" max="100" value="'+pref[id]+'" data-audio="'+id+'"></label>'
   modal('settings','设置',
+    '<div class="options looks" aria-label="界面皮肤">'+Object.keys(skins).map(k=>selectBtn('skin',k,skinChoice(k),k===pref.skin)).join('')+'</div>'+
     control('volume','音效')+control('music','音乐')+
     [['muted','静音'],['low','节能渲染'],['calm','减少动态效果'],['warnings','来袭预警'],['tips','操作提示']].map(([k,label])=>
       '<div class="setting">'+checkBtn('setting',k,label,pref[k])+'</div>').join('')+
@@ -196,15 +198,16 @@ function showSettings(){
 }
 function manual(){
   modal('manual','如何守住七天',
-    '<p class="lead">保护蓝色浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
+    '<p class="lead">保护中央浮核。守住前三天的来袭，留意逐渐出现的征兆。第七日还有一位旧造物会回来。</p>'+
     (ui.screen==='title'?heading('试守　·　不占存档')+
-      sub('直接布置第七日防线，或接管下面两场残局。可以反复尝试。')+
-      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='fort'?'mortar':k==='wall'?'wall':'saw')+
+      sub('试试第五日的异种夹击、第七日防线，或接管两场残局。可以反复尝试。')+
+      '<div class="lessons">'+Object.entries(lessons).map(([k,l])=>btn('lesson',icon(k==='trio'?'bell':k==='fort'?'mortar':k==='wall'?'wall':'saw')+
         '<span><strong>'+l.title+'</strong><small>'+l.skill+'</small></span>'+icon('arrow'),'line',k)).join('')+'</div>':'')+
     item('布防','点空地建塔。长按拖动可挑选落点，按 G 临时查看可建区域。点现有的塔迁移、升级、回收。回收会退还全部造价。建筑每波重组，浮核受到的伤害会保留。')+
     item('四面布防','箭头标记本波来向。折墙随位置自动朝外，空中敌人会飞越墙体。按 G 或长按空地查看外圈，虚线外每击破 6 个，守住后多得 1 个零件，速战多得 2 个。每波最多两次，终局不结算。')+
     item('第一波可以直接开战','飞锯会离塔切入，花瓣兵自行追击。点折墙可向正面扫射。从墙上按住拖动，时间放慢，松手让墙杆在指定位置交叉。拖回墙心或按 Esc 取消。射完就失去这段拦截。')+
     item('角色与回程','布防时点角色或按 C 设定驻守位置。战斗中点地面或按方向键临时移动。接管后，飞出的锯片会绕到角色所在位置再回塔。走远了，下一次齐射也会晚一些。点归位可解除引导。')+
+    item('敌人等级','敌人随天数从 1 升至 7 级，生命、移速和攻墙能力随之成长。第二日起可能出现带变异的领头个体，额外升一级，上限仍为七级。暂停后点选敌人查实时属性。')+
     item('眠茧',foe.husk.tip)+
     item('来敌与零件','打开敌情查看本波。侦察能揭示所有队伍并短暂削弱它们。引敌可换额外零件，也会增加风险。回收井集满后可等波末结算，或点井消耗库存震退敌人。')+
     item('局内成长','每天结束选一项改装，持续到本局结束。三级塔可选一个专精。图鉴中的建筑模型可切换等级查看。点击浮核可修复或扩建，操控失误时可在布防阶段撤销。')+
@@ -234,7 +237,7 @@ function archive(){
   let html='<div class="options">'+[['enemies','敌人'],['towers','建筑'],['marks','徽记'],['history','战绩'],['journal','手记']]
     .map(([k,n])=>selectBtn('tab',k,n,k===ui.tab)).join('')+'</div>'
   if(ui.tab==='enemies'){
-    html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种后开放花群阵容。点模型可旋转查看。')
+    html+=sub('已遇见 '+b.seen.length+' / '+Object.keys(foe).length+' 种。遇见五种后开放花群阵容。点模型可旋转查看，对比各级属性。')
     html+='<div class="inventory">'+Object.entries(foe).map(([k,e])=>
       b.seen.includes(k)?'<div class="item">'+modelThumb(k)+
        '<div><h3>'+e.name+'</h3><p>'+e.tip+'</p><p class="dim">'+(e.boss?'审判者 · 不可漏过':e.special?'可收养':'撞击伤害 '+e.hit)+'</p></div></div>':
@@ -335,6 +338,15 @@ Object.assign(actions,{
     syncEffects()
     writeSlot()
     titleView()
+  },
+  skin(key){
+    if(!Object.hasOwn(skins,key))return
+    settings().skin=key
+    syncEffects()
+    writeSlot()
+    if(ui.modal==='settings'){
+      for(const b of $('sheet').querySelectorAll('[data-act="skin"]'))b.setAttribute('aria-pressed',b.dataset.arg===key)
+    }else titleView()
   },
   setting(arg){
     slot.settings[arg]=!slot.settings[arg]

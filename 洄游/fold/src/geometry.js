@@ -2,26 +2,16 @@
 // All meshes share a world-space Z axis. Orthographic camera, one hard planar shadow pass,
 // flat face colours and a separate depth-tested ink pass for creases and silhouettes.
 const $=id=>document.getElementById(id),canvas=$('world'), overlay=$('marks'),ctx=overlay.getContext('2d')
-const gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false})
+const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4),16)/255]
-const ground=rgb('afadae'),shadow=rgb('0824b6'),ink=rgb('242633')
-const palette={
- white:['fdfbfb','ebe9ec','b9bbc4','828799','585f75'],
- metal:['f6f6fc','cbced9','939aad','606778','343848'],
- dark:['888ca2','59627b','3c455e','272c3e','15182a'],
- light:['ffffff','ffffff','ffffff','ffffff','f8f9ff'],
- blue:['aabeea','5273fa','2746dd','1129ad','112267'],
- lilac:['f7eaff','e7bdff','d7a1ff','bf8dee','9959d7'],
- violet:['ebc6ff','cd8aff','ad59ee','8742c2','622a9a'],
- grape:['cb89ff','a05ae7','8334c3','541f9e','37146d'],
- lime:['edffa9','c4ef4f','a3d436','79aa24','487720'],
- hair:['ffffff','f8f7ff','d8dce7','a4acc4','7b839c'],
- porcelain:['fffcfa','f7f3f3','e7e3e8','c9c9d2','abaebc'],
- onyx:['4c5061','323848','252939','181d2d','111528'],
- glass:['dce6ff','b3caff','6d91f6','4565db','243f9d'],
- glow:['efffc5','deff67','c1ff2f','94f637','85de19']
+let ground,shadow,ink,palette,softEdge,seam,markColors,materials
+function useMaterials(skin){
+ materials=skin
+ ground=rgb(skin.floor);shadow=rgb(skin.shadow);ink=rgb(skin.ink)
+ softEdge=rgb(skin.soft);seam=rgb(skin.seam);markColors=skin.marks
+ palette=Object.fromEntries(Object.entries(skin.tones).map(([k,v])=>[k,v.map(rgb)]))
 }
-for(const k in palette)palette[k]=palette[k].map(rgb)
+useMaterials(skins.minimal)
 let W,H,D,S,A,B,scale0,cx,cy
 const view={zoom:1,x:0,y:0,low:false}
 let C,V
@@ -59,7 +49,7 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ const renderScale=materials.pixel?Math.min(1,(view.low?760:930)/W,1280/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -124,7 +114,8 @@ const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
 function flush(pilotBegin=faces.n,pilotLines=lines.n){
  if(gl){
   gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
-  gl.clearColor(...ground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  if(materials.paint)gl.clearColor(0,0,0,0);else gl.clearColor(...ground,1)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   shadows.draw();faces.draw(pilotBegin);lines.draw()
  }else{
   flushSoftware(pilotBegin)
@@ -147,7 +138,7 @@ function flushSoftware(pilotBegin,target=flat,width=W,height=H,surface=null){
   if(target===flat)raster=surface
  }
  const {image,rgba,depth}=surface
- rgba.fill(pixel(...ground))
+ rgba.fill(materials.paint&&target===flat?0:pixel(...ground))
  depth.fill(-64)
  const xScale=w/width,yScale=h/height
  const ghost=pixel(.67,.76,1)
@@ -246,7 +237,6 @@ function mesh(n=4,top=1,offset=0){
 function scaled(m,x,y=x,z=x){
  return m.slice(0,3).concat(m.slice(3,6).map(v=>v*x),m.slice(6,9).map(v=>v*y),m.slice(9,12).map(v=>v*z))
 }
-const softEdge=rgb('636577'),seam=rgb('414455')
 function shape(m,g,w,d,h,color='white',pen=1,shade=true){
  const pts=[],drops=[],front=[],col=palette[color]
  for(const [x,y,z] of g.pts){

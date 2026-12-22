@@ -42,6 +42,8 @@ function tapGround(x,y,floorOnly=false){
   if(game.phase==='fight'){
     const pod=huskAt(game,x,y)
     if(pod&&guide(game,pod.x,pod.y)){hud();return}
+    const target=ui.paused&&enemyAt(x,y)
+    if(target)return examine(target)
     const i=targetAt(x,y,true)
     if(i!=null){
       const t=game.towers[i]
@@ -74,6 +76,8 @@ function tapGround(x,y,floorOnly=false){
   }
 }
 function fit(){
+  // A screen transition can precede the pending DOM resize event.
+  if(W!==innerWidth||H!==innerHeight)resize()
   Object.assign(view,{x:0,y:0,zoom:1})
   camera((ui.view?.s||game).arena);locate()
 }
@@ -134,7 +138,7 @@ canvas.addEventListener('pointermove',e=>{
     if(ui.screen==='review'){canvas.style.cursor='grab';return}
     const i=targetAt(x,y,game.phase==='fight')
     ui.cursor=i==null||ui.moving!=null||ui.stationing?unproject(x,y):null
-    canvas.style.cursor=i!=null||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
+    canvas.style.cursor=i!=null||ui.paused&&enemyAt(x,y)||huskAt(game,x,y)||game.phase==='plan'&&pilotAt(x,y)?'pointer':game.phase==='plan'?'crosshair':'grab'
     return
   }
   if(!fingers.has(e.pointerId))return

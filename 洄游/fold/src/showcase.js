@@ -75,9 +75,12 @@ function inspectModel(k){
     sub('左右拖动查看　·　方向键旋转')+btn('rotate',icon('reset'),'',1,false,'向右旋转')+'</div>'+
     (tower?'<div class="options tiers">'+['Ⅰ','Ⅱ',...d.branches.map(b=>'Ⅲ '+b[0])].map((label,i)=>
       selectBtn('tier',i,label,i===0)).join('')+'</div><p class="emphasis" id="tierNote">'+d.level[0]+'</p>':'')+
+    (tower||d.special?'':'<div class="options ranks">'+Array.from({length:7},(_,n)=>selectBtn('enemyLevel',n+1,n+1,n===0)).join('')+
+      '</div><div id="enemyStats"></div>')+
     '<p class="lead">'+(tower?d.desc:d.tip)+'</p>',
     {parent:'archive',kicker:group+'　/　'+metric})
   ui.exhibit={key:k,angle:.61,pos,tier:0}
+  if($('enemyStats'))actions.enemyLevel('1')
   const c=$('sculpt')
   rotateModel(.61)
   let press
@@ -90,7 +93,12 @@ function inspectModel(k){
   }
   c.onpointerup=c.onpointercancel=()=>{press=null}
 }
-Object.assign(actions,{inspect:inspectModel,tier(value){
+Object.assign(actions,{inspect:inspectModel,enemyLevel(value){
+  const n=+value
+  const stats=monsterStats(ui.exhibit.key,{arena:true,mode:'rush',index:n-1})
+  for(const b of $('sheet').querySelectorAll('[data-act="enemyLevel"]'))b.setAttribute('aria-pressed',b.dataset.arg===value)
+  $('enemyStats').innerHTML='<span class="caption">Lv.'+n+'　/　普通难度 · 基础属性</span>'+profileGrid(stats)
+},tier(value){
   const i=Number(value),ex=ui.exhibit,d=types[ex.key]
   ex.tier=i
   for(const button of $('sheet').querySelectorAll('[data-act="tier"]'))button.setAttribute('aria-pressed',button.dataset.arg===value)

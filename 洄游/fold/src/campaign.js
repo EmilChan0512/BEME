@@ -208,6 +208,7 @@ function deployFronts(s,packs){
     }
     packs.sort((a,b)=>a.at-b.at)
   }
+  diversifyPacks(s,packs)
   return packs
 }
 function choose(s,key){

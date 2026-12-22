@@ -46,6 +46,8 @@ function hud(){
   let tip=''
   const phone=W<740
   if(ui.aim)tip=phone?'松手集火\n拖回墙心取消':'松手集火　 /　拖回墙心或按 Esc 取消'
+  else if(ui.paused&&settings().tips)tip=phone?'点敌人查属性':'点敌人查属性　 /　点空地指定角色位置'
+  else if(ui.practice?.lesson===lessons.trio)tip=plan?(phone?lessons.trio.short:'正面折跃会穿墙，右翼棱盾有治疗掩护　 /　用 5 零件造一座震钟'):(phone?'暂停点怪查属性':'异种试守　 /　暂停后点敌人查属性')
   else if(ui.practice?.lesson?.plan)tip=plan?(phone?'点二级塔选专精':'点二级塔选专精　 /　可自由迁移和回收，试守不影响存档'):(phone?'试守中 · 不计战绩':'第七日试守　 /　保留折墙挡下投矛，或拖墙瞄准反击')
   else if(ui.practice?.lesson)tip=phone?ui.practice.lesson.short:ui.practice.lesson.skill
   else if(ui.practice)tip=phone?'试守中 · 不计战绩':'试守　/　'+asClock(ui.practice.at*dt)+' 起　·　不消耗回溯，不改写战果'
@@ -55,13 +57,12 @@ function hud(){
   else if(ui.moving!=null)tip=phone?'点空地迁移\n点原塔取消':'点空地迁移建筑　 /　点原塔取消'
   else if(ui.selected)tip=''
   else if(settings().tips&&plan){
-    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住蓝色浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
-    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住蓝色浮核　 /　点空地建塔，点塔改装，点角色驻守'
+    if(s.index===0&&s.arena)tip=phone?'点空地建塔\n长按查看外圈':'守住中央浮核　 /　点空地建塔，按 G 查看外圈，点塔升级'
+    else if(s.index===0)tip=phone?'点空地建塔\n也可以直接开战':'守住中央浮核　 /　点空地建塔，点塔改装，点角色驻守'
     else if(s.report&&!phone)tip=lastSummary(s.report)+'　·　'+(s.report.intercept?'含外圈截击 +'+s.report.intercept:s.report.star?types[s.report.star].name+'输出最高':'查看敌情')
     else tip=lastSummary(s.report)
   }else if(settings().tips&&fight){
-    if(ui.paused)tip='暂停中也能指定角色位置'
-    else if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
+    if(s.hero.manual)tip=phone?'接管中 · 可归位':'接管中　 /　点地面移动，按 R 归位'
     else if(s.index===0){
       const wall=s.walls.some(t=>t.hp>0)
       const skill=s.origin==='forge'?'靠近双弩为它加速':s.origin==='swarm'?'靠近敌人自动支援':'引导飞锯回程'
@@ -89,7 +90,7 @@ function progress(){
   const boss=s.enemies.find(e=>foe[e.k].boss)
   $('boss').hidden=!boss
   if(boss){
-    $('boss').innerHTML=foe[boss.k].name+'<div><b style="width:'+clamp(boss.hp/boss.max*100,0,100)+'%"></b></div>'
+    $('boss').innerHTML=foe[boss.k].name+'　Lv.'+boss.level+'<div><b style="width:'+clamp(boss.hp/boss.max*100,0,100)+'%"></b></div>'
   }
   if(s.phase!=='fight'||!$('progress'))return
   $('progress').style.width=Math.min(100,100*s.t/s.info.seconds)+'%'
@@ -102,6 +103,34 @@ function progress(){
   }
   $('arrival').textContent=(brief?'':'第 '+s.info.beat+' 波　')+(p?asClock(s.t):s.husks.length?'眠茧 '+s.husks.length:'余敌 '+s.enemies.length)+next
 }
+function profileGrid(e,live=false){
+  const row=(label,value)=>'<span>'+label+'<b>'+value+'</b></span>'
+  const speed=live?(e.stun>0||e.blocked||e.windup?0:strideSpeed(e)):e.speed
+  return '<div class="enemyGrid">'+row('生命',(live?Math.ceil(e.hp)+'/':'')+e.max)+
+    row('移速',speed.toFixed(2))+row('攻墙 / 秒',e.bite||'—')+row('撞核',e.impact)+
+    (e.barrier?row('晶盾',Math.ceil(e.barrier)):'')+'</div>'
+}
+function mutationNote(trait){
+  const m=mutations[trait]
+  return m?'<p class="emphasis">'+m.name+'　'+m.tip+'</p>':''
+}
+function enemyAt(x,y){
+  let target,nearest=Infinity
+  for(const e of game.enemies){
+    const d=foe[e.k]
+    const [u,v]=project(e.x,e.y,d.air?1.69:d.r)
+    const delta=Math.hypot(u-x,v-y)
+    if(delta<Math.max(15,S*(d.r+.23))&&delta<nearest){target=e;nearest=delta}
+  }
+  return target
+}
+function examine(e){
+  const d=foe[e.k],states=[e.blocked?'抵墙':'',e.stun>0?'震晕':'',e.slow>0?'减速':'',e.windup?'蓄力':'',
+    e.k==='blink'&&e.charged?'已消耗闪跃':'',e.trait==='haste'&&e.hp<e.max*.5?'狂奔中':''].filter(Boolean)
+  modal('examine',d.name+'　Lv.'+e.level,profileGrid(e,true)+mutationNote(e.trait)+
+    (states.length?sub(states.join(' · ')):'')+'<p class="lead">'+d.tip+'</p>'+btn('back','返回战场','line fill'),
+    {kicker:fromName(e)+'　/　'+(d.boss?'审判者':d.air?'飞行':d.heavy?'重甲':'地面')})
+}
 function forecast(index=game.index){
   const s=game,shop=layout(s),last=s.info.day*s.info.perDay-1
   if(!s.scouted||!whole(index,s.index,last))index=s.index
@@ -110,7 +139,8 @@ function forecast(index=game.index){
   const visible=packs.filter(p=>s.scouted||p.at<=(s.phase==='fight'?s.t+3:0))
   const seen=[...new Set(visible.map(p=>p.k).concat(now?s.enemies.map(e=>e.k):[],now&&s.husks.length?['husk']:[]))]
   const detail=visible.filter(p=>!now||plan||p.at>=s.t)
-  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+fromName(p)+'</strong><span>'+foe[p.k].name+' × '+p.n+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
+  const stage={mode:s.mode,index,arena:s.arena,danger:s.danger,overrun:now&&s.overrun}
+  const events=detail.map(p=>'<div class="row"><time>'+asClock(p.at)+'</time><strong>'+fromName(p)+'</strong><span>'+foe[p.k].name+' × '+p.n+(p.trait?' · '+mutations[p.trait].name:'')+'</span>'+(p.risk?'<span class="tint">引敌</span>':p.flank?'<span class="tint">突袭</span>':'')+'</div>').join('')
   const extra=r.short?3:1
   let body=''
   if(s.scouted&&last>s.index){
@@ -123,7 +153,7 @@ function forecast(index=game.index){
   if(s.arena)body+=item('本波来向　'+directions(packs),'折墙自动朝外架设。正面在右上，后方在左下，左翼在左上，右翼在右下。')
   const siege=packs.filter(p=>p.k==='siege')
   if(siege.length&&!seen.includes('siege'))body+=item(directions(siege)+'出现投矛架',foe.siege.tip)
-  if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。紫色箭头指向近处的来敌，留意另一翼的重甲。')
+  if(packs.some(p=>p.flank))body+=sub('本波有侧翼突袭。双箭头标记来向，留意另一翼的重甲。')
   if(packs.some(p=>p.k==='husk')&&!seen.includes('husk'))body+=item('侧翼出现了眠茧的征兆',foe.husk.tip)
   if(plan){
     body+=item(s.scouted?'今日已侦察':'侦察今日来敌', '揭示当日各波的来袭顺序。敌人出现后 3.5 秒内多受 15% 伤害。',s.scouted?icon('check'):btn('scout','侦察 '+price(shop.scoutFee),'line','',s.money<shop.scoutFee))
@@ -132,7 +162,18 @@ function forecast(index=game.index){
   body+=heading(s.scouted?'来袭顺序':'已观察到的敌人')
   if(events)body+='<div class="events">'+events+'</div>'
   else if(s.scouted)body+=sub('来敌已全部入场。')
-  body+=seen.map(k=>item(foe[k].name,foe[k].tip)).join('')
+  for(const k of seen){
+    const d=foe[k]
+    if(d.special){body+=item(d.name,d.tip);continue}
+    const stats=monsterStats(k,stage)
+    const variant=visible.find(p=>p.k===k&&p.trait)
+    body+='<section class="item"><h3>'+d.name+'　Lv.'+stats.level+'</h3>'+profileGrid(stats)+sub(d.tip)
+    if(variant){
+      const v=monsterStats(k,stage,variant.trait)
+      body+=sub(fromName(variant)+'领头个体　Lv.'+v.level+' · 生命 '+v.max+' · 移速 '+v.speed.toFixed(2))+mutationNote(v.trait)
+    }
+    body+='</section>'
+  }
   if(!s.scouted)body+=sub(settings().warnings?'后续增援将在入场前三秒预警。':'来袭预警已在设置中关闭。')
   if(s.report&&plan){
     const m=s.report

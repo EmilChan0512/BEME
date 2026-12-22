@@ -1,0 +1,82 @@
+/* 紫夜 · Keep text, input and focus in CSS pixels above the low-resolution passes. */
+:root[data-skin="violet"]{
+  --floor:#100b24;--ink:#f6efff;--paper:#211739;--white:#eee6ff;
+  --quiet:#c4b9e2;--grey:#493766;--blue:#93edff;--light:#342457;
+  --violet:#ff98db;--accent:#c6acff;--deep:#160f2c;--edgeGlow:#906bdd;
+  color-scheme:dark;
+  scrollbar-color:#73599f #1a1030;
+  --steps:polygon(0 7px,4px 7px,4px 3px,8px 3px,8px 0,100% 0,100% calc(100% - 7px),calc(100% - 4px) calc(100% - 7px),calc(100% - 4px) calc(100% - 3px),calc(100% - 8px) calc(100% - 3px),calc(100% - 8px) 100%,0 100%);
+}
+[data-skin="violet"] #world{image-rendering:pixelated}
+[data-skin="violet"] .icon{stroke-linecap:square;stroke-linejoin:miter}
+[data-skin="violet"] #coverTools{color:var(--accent)}
+[data-skin="violet"] #welcome h1{filter:drop-shadow(0 0 17px #a056ff6e)}
+[data-skin="violet"] #welcome h1 use:first-of-type{fill:#8c4bff;transform:translate(2px,3px)}
+[data-skin="violet"] #welcome h1 use:last-of-type{fill:#fff7ff}
+[data-skin="violet"] #welcome h1 svg>path{fill:var(--blue)}
+[data-skin="violet"] .motto{color:#e7d9ff;text-shadow:0 2px 1px #0f0926}
+[data-skin="violet"] #homeActions .resumed,[data-skin="violet"] #setup .sub{color:#dacdf3}
+[data-skin="violet"] #homeActions .minor{color:var(--accent)}
+[data-skin="violet"] #setup input{background:#221740;border-bottom-color:#9672d9}
+[data-skin="violet"] #setup input::placeholder{color:#c0acd8}
+[data-skin="violet"] #setup .legacyLine{border-color:#72549a}
+[data-skin="violet"] #setup .options button,[data-skin="violet"] #sheet .options button,
+[data-skin="violet"] button.line{border-color:#745d9a}
+[data-skin="violet"] button.plain,[data-skin="violet"] #drawer .actions button{background:var(--light)}
+[data-skin="violet"] #setup .options button[aria-pressed=true],
+[data-skin="violet"] #sheet .options button[aria-pressed=true]{
+  background:#453071;border-color:var(--accent);color:#fff;
+  box-shadow:inset 0 -3px var(--accent);
+}
+[data-skin="violet"] button.solid,[data-skin="violet"] button.primary,
+[data-skin="violet"] #homeActions button.primary{
+  background:linear-gradient(#bcfbff 0 3px,#8aebff 3px calc(100% - 5px),#6189dc calc(100% - 5px));
+  color:#1b1136;box-shadow:none;clip-path:var(--steps);font-weight:750;
+}
+[data-skin="violet"] #homeActions .primary::after{
+  content:'';position:absolute;right:23%;bottom:5px;width:5px;height:5px;background:#619cdb;
+  box-shadow:5px -5px #619cdb,10px -10px #619cdb,16px 0 #619cdb,21px -5px #619cdb,26px -10px #619cdb;
+}
+[data-skin="violet"] button.primary{position:relative}
+[data-skin="violet"] button:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+[data-skin="violet"] :is(button.primary,button.solid):focus-visible{outline:2px solid #49278b;outline-offset:-6px}
+[data-skin="violet"] #veil:not(.victory){background:#09051d9e}
+[data-skin="violet"] :is(#sheet,#drawer),[data-skin="violet"] #viewer .scrub{
+  background:linear-gradient(155deg,#312052 0%,#211738 30%,#1c1332 90%);
+  border:1px solid #795ba7;box-shadow:0 0 0 3px #130c27,0 5px #593595,0 10px 38px #090317aa;
+}
+[data-skin="violet"] #sheet .sheetHeader h2::before{
+  content:'';display:inline-block;vertical-align:.15em;width:8px;height:8px;background:var(--blue);
+  margin:0 15px 0 6px;box-shadow:0 0 12px #56caff,0 -6px 0 -2px #bda4ff,0 6px 0 -2px #bda4ff,6px 0 0 -2px #bda4ff,-6px 0 0 -2px #bda4ff;
+}
+[data-skin="violet"] #sheet :is(.gift,.trait,.lessons button){border-color:#654a93;background:#2c1d48}
+[data-skin="violet"] #sheet .trait.active,[data-skin="violet"] #sheet .trait:hover,
+[data-skin="violet"] #sheet .lessons button:hover{border-color:var(--blue);background:var(--light)}
+[data-skin="violet"] #sheet .item.lock{color:#a899c5}
+[data-skin="violet"] #sheet .modelThumb,[data-skin="violet"] #sheet #sculpt{outline:1px solid #4d3870}
+[data-skin="violet"] #sheet .modelThumb:hover{outline-color:var(--blue)}
+[data-skin="violet"] #purse .low,[data-skin="violet"] button.danger{color:var(--violet)}
+[data-skin="violet"] #field,[data-skin="violet"] #viewer{color:#eee6ff;text-shadow:0 2px 2px #140926}
+[data-skin="violet"] #wave strong{color:var(--accent)}
+[data-skin="violet"] #wave .mark,[data-skin="violet"] #strip,[data-skin="violet"] #tip{color:#d5c5f4}
+[data-skin="violet"] #strip .lineup i{background:#624b95}
+[data-skin="violet"] #strip .lineup .done{background:var(--accent)}
+[data-skin="violet"] #strip .lineup .current{background:var(--blue);box-shadow:0 0 7px #47e8ff80}
+[data-skin="violet"] #strip .stagebar{background:#4b3269;height:4px}
+[data-skin="violet"] #strip .stagebar b{box-shadow:0 0 9px #73e2ff}
+[data-skin="violet"] #boss div{background:var(--deep);border-color:#edb9fb}
+[data-skin="violet"] #boss b{background:var(--violet)}
+[data-skin="violet"] #field footer button,[data-skin="violet"] #top .controls :is(#speed,#menu){
+  color:#dfd2ff;background:#251843a6;box-shadow:inset 0 -2px #5d448c;
+}
+[data-skin="violet"] #toast{background:#29194f;border:1px solid var(--edgeGlow);box-shadow:0 3px #502e86}
+[data-skin="violet"] #sheet .emphasis{color:var(--blue)}
+@media(hover:hover){
+ [data-skin="violet"] button:enabled:hover{background:#492e7466;color:#bcf8ff}
+ [data-skin="violet"] button.solid:enabled:hover,[data-skin="violet"] button.primary:enabled:hover,
+ [data-skin="violet"] #homeActions button.primary:enabled:hover{color:#1b1136;background:#d6fcff;box-shadow:inset 0 -4px #92c9fa}
+ [data-skin="violet"] #sheet .gift:enabled:hover{background:#443264;color:#fff;border-color:var(--accent);box-shadow:0 3px var(--accent)}
+}
+@media(max-width:760px) and (orientation:portrait){
+ [data-skin="violet"] #setup{background:#130b29eb}
+}

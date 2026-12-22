@@ -5,6 +5,7 @@ const out=makeOutput('controls')
 console.log(out)
 launch(async({p,c,tap,hit,shot,pos,size,state})=>{
   await p.goto(url)
+  await p.locator('[data-act="skin"][data-arg="minimal"]').tap()
   await tap('settings')
   await tap('setting','muted')
   await tap('setting','calm')

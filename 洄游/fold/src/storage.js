@@ -2,12 +2,13 @@
 const saveId='huiyou.fold.seven.1'
 function preferences(raw){
   const defaults={
-    music:24,volume:55,muted:false,low:false,tips:true,warnings:true,decor:0,
+    skin:defaultSkin,music:24,volume:55,muted:false,low:false,tips:true,warnings:true,decor:0,
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches
   }
   if(raw&&typeof raw==='object'){
     for(const k of Object.keys(defaults))if(typeof raw[k]===typeof defaults[k])defaults[k]=raw[k]
     for(const k of ['music','volume'])defaults[k]=Number.isFinite(defaults[k])?Math.round(clamp(defaults[k],0,100)):0
+    defaults.skin=savedSkin(typeof raw.skin==='string'?raw.skin:'minimal')
     if(![0,1,2].includes(defaults.decor))defaults.decor=0
   }
   return defaults

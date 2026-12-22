@@ -4,7 +4,7 @@ const {chromium}=require('playwright')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const root=path.join(__dirname,'..','src')
 const read=k=>fs.readFileSync(path.join(root,k+'.js'),'utf8')
-const src=['content','campaign','combat','records','geometry','models','pilot','world'].map(read).join('\n')
+const src=['content','monsters','campaign','combat','records','skins','geometry','models','pilot','world'].map(read).join('\n')
 const out=fs.mkdtempSync(path.join(process.env.QA_OUTPUT||require('os').tmpdir(),'art-'))
 console.log(out)
 ;(async()=>{

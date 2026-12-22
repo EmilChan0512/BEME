@@ -1,7 +1,7 @@
 'use strict'
 const path = require('node:path')
 const fs = require('node:fs')
-const sources = ['content','campaign','combat','records','replay']
+const sources = ['content','monsters','campaign','combat','records','replay']
 const source = sources.map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n')
 module.exports = Function(source+'\nreturn { '+[
  'TAU','dt','clamp','enemyScale','types','foe','formations','gifts','giftUnits','offer','runInfo','trialInfo','schedule','sizeOf',

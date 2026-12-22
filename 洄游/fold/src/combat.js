@@ -59,11 +59,10 @@ function resetTowers(s){
 function trackType(s,k){
   if(!s.record.seen.includes(k))s.record.seen.push(k)
 }
-function addEnemy(s,k,x,y,lane=s.arena?quadrant(x,y):x<-1.7?'left':x>1.7?'right':'mid'){
+function addEnemy(s,k,x,y,lane=s.arena?quadrant(x,y):x<-1.7?'left':x>1.7?'right':'mid',trait=''){
   const face=s.arena?lane:'front'
-  const a=foe[k]
-  const max=Math.round(a.hp*s.scale*(s.overrun&&!a.boss?1.26:1))
-  const e={k,x,y,id:++s.id,hp:max,max,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:fronts[face].a,
+  const profile=monsterStats(k,s,trait)
+  const e={k,x,y,id:++s.id,hp:profile.max,shieldMax:profile.barrier,...profile,slow:0,ice:0,stun:0,flash:0,roll:0,blocked:false,heading:fronts[face].a,
     push:0,age:0,tier:0,next:3.3,charged:false,spike:0,entry:0,
     lane,face}
   s.enemies.push(e)
@@ -85,7 +84,7 @@ function spawnPack(s,p,rows){
     return
   }
   const key=p.lane?p.lane+':'+x+':'+p.y:String(x)
-  const small=['bud','dart','wing'].includes(k)
+  const small=['bud','dart','wing','blink'].includes(k)
   const cols=small?4:k==='split'||k==='ram'?2:1
   const w=small?1.03:1.34
   const depth=small?1.12:1.64
@@ -94,7 +93,7 @@ function spawnPack(s,p,rows){
     const count=Math.min(cols,n-Math.floor(j/cols)*cols)
     const dx=w*(j%cols-(count-1)/2) + sin((j+x)*17)*.09
     const pos=relative(fronts[p.lane]||fronts.front,dx,y+Math.floor(j/cols)*depth+cos(j*8)*.1)
-    const e=addEnemy(s,k,x+pos.x,(s.arena?p.y:0)+pos.y,p.lane)
+    const e=addEnemy(s,k,x+pos.x,(s.arena?p.y:0)+pos.y,p.lane,j===0?p.trait:'')
     if(p.at>0)e.entry=.28
   }
   rows[key]=(rows[key]||0)+Math.ceil(n/cols)*depth
@@ -103,7 +102,7 @@ function prepare(s){
   const start=s.rally||home
   Object.assign(s,{t:0,id:0,wait:0,pain:0,breaches:0,shield:has(s,'shell')?2:0,pulse:has(s,'tide'),
     impacts:[],enemies:[],husks:[],queue:[],shots:[],roots:[],zones:[],fx:[],sounds:[],heat:0,
-    scale:enemyScale(s),scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
+    scouted:layout(s).scouted,trial:trialInfo(s.seed),info:runInfo(s.mode,s.index),
     hero:{...start,tx:start.x,ty:start.y,manual:!!s.rally,aim:Math.PI,move:0,walk:0,wave:0,cd:.3,jump:0},
     waveStart:{hp:s.hp,kills:s.record.kills,catches:s.record.catches,tamed:s.record.tamed},outerKills:0,leakMap:s.arena?{front:0,left:0,right:0,back:0}:{left:0,right:0,mid:0}})
   s.packs=waveData(s)
@@ -195,9 +194,20 @@ function stopWall(s,w,e) {
   const f=facing(w),dx=e.x-w.x,dy=e.y-w.y
   const along=dx*f.y-dy*f.x,depth=dx*f.x+dy*f.y
   if(Math.abs(along)>half+a.r*.6||depth<-.04||depth>a.r+.21)return false
+  if(e.k==='blink'&&!e.charged){
+    e.charged=true
+    if(e.slow<=0&&e.stun<=0){
+      if(!s.fx.some(p=>p.kind==='text'&&p.text==='闪跃'&&dist(e,p)<3))note(s,e,'闪跃')
+      ring(s,e,.78,'violet')
+      e.x-=f.x*1.25;e.y-=f.y*1.25
+      burst(s,e,'glow',6,.82)
+      return false
+    }
+    if(!s.fx.some(p=>p.kind==='text'&&p.text==='封跃'&&dist(e,p)<3))note(s,e,'封跃')
+  }
   if(!e.blocked)w.stats.blocks++
   e.blocked=true
-  let blow=a.bite*dt
+  let blow=e.bite*dt
   if(e.k==='ram'&&!e.charged){
     e.charged=true
     if(e.slow<=0&&e.stun<=0){blow+=62;soundEvent(s,'thump');ring(s,w,1.7)}
@@ -278,7 +288,10 @@ function hit(s,e,amount,source,kind){
       damage*=.68
     }
   }
-  const dealt=Math.min(e.hp,damage)
+  if(e.trait==='armor'&&kind!=='bolt'&&kind!=='rod')damage*=.65
+  const before=e.barrier
+  if(before>0)damage=breakShield(s,e,damage,kind)
+  const dealt=Math.min(e.hp,damage)+(before-e.barrier)
   if(source?.stats)source.stats.damage+=dealt
   s.record.damage+=Math.round(dealt)
   s.record.bestHit=Math.max(s.record.bestHit,Math.round(dealt))
@@ -628,7 +641,7 @@ function flight(s,p){
   for(const e of s.enemies){
     if(e.hp<=0||p.hit.includes(e.id))continue
     const r=foe[e.k].r+(blade?.29:p.kind==='rod'?.23:p.magnet?.25:.128)
-    const half=heavy(e)&&e.k!=='ram'&&e.k!=='siege'?(foe[e.k].boss?.86:.67):0
+    const half=heavy(e)&&e.k!=='ram'&&e.k!=='siege'&&e.k!=='prism'?(foe[e.k].boss?.86:.67):0
     const side=s.arena&&half&&facing(e).x
     const x=Math.max(0,Math.abs(e.x-p.x)-(side?0:half))
     const y=Math.max(0,Math.abs(e.y-p.y)-(side?half:0))
@@ -734,11 +747,11 @@ function reachCore(s,e) {
 function hurtCore(s,e,ranged=false){
   const a=foe[e.k]
   const shielded=s.shield>0&&!a.boss
-  const damage=Math.max(0,a.hit-(shielded?2:0))
+  const damage=Math.max(0,e.impact-(shielded?2:0))
   if(shielded){
     s.shield--
-    markGift(s,'shell',a.hit-damage)
-    s.record.saved+=a.hit-damage
+    markGift(s,'shell',e.impact-damage)
+    s.record.saved+=e.impact-damage
     ring(s,core,1.8,'white')
   }
   if(damage){
@@ -778,6 +791,7 @@ function march(s,e){
   e.slow-=dt;e.stun-=dt;e.flash-=dt;e.entry=Math.max(0,e.entry-dt)
   if(e.hp<=0)return
   if(a.boss||e.k==='crown')bossAction(s,e)
+  if(e.k==='mender')mend(s,e)
   const f=facing(e),depth=e.x*f.x+e.y*f.y,side=e.x*f.y-e.y*f.x
   if(e.k==='dart'&&depth<6.7&&e.spike===0&&e.slow<=0){
     e.spike=1
@@ -805,7 +819,7 @@ function march(s,e){
     e.charged=true;e.windup=0
     siegeShot(s,e)
   }
-  const speed=a.speed*(1+(s.info.day-1)*(a.heavy?.024:.054))*(e.slow>0?1-e.ice:1)*(e.spike===1?1.96:e.k==='king'&&e.tier?1.61:1)
+  const speed=strideSpeed(e)
   let angle=depth>5.45?0:Math.atan2(-side,depth)
   if(e.k==='wing'&&depth>4)angle=.43*sin(e.age*3.7+e.id)
   // Walk small foes around a plinth. Walls remain the only blocking buildings.

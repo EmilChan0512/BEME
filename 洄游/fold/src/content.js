@@ -124,6 +124,9 @@ const enemies = {
   ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
   ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
   siege: {name:'投矛架', hp:139, speed:1.1, hit:2, r:.57, bite:12, heavy:true, tip:'停在外圈蓄力 4 秒，投矛使浮核损失 2 点耐久。用折墙挡住投矛，或在蓄力结束前击破它。发射后会继续推进。'},
+  prism: {name:'棱盾', hp:94, speed:1.06, hit:3, r:.57, bite:18, heavy:true, shield:74, tip:'外层晶盾先吸收伤害。震钟和回收井对盾造成双倍伤害，破盾后用双弩收尾。'},
+  mender:{name:'缀星', hp:60, speed:1.17, hit:2, r:.42, bite:5, tip:'每 2 秒修复 3.6 格内受伤最重的同伴或未破的晶盾，对审判者无效。集中火力破盾，或用震晕打断修复。'},
+  blink: {name:'折跃', hp:39, speed:1.59, hit:2, r:.34, bite:6, tip:'第一次触墙时闪到墙后。减速或震晕可封住这次闪跃，也可以用两排墙拦住它。'},
   crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
   king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
   nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
@@ -261,8 +264,8 @@ function moneyFor(mode, index, arena=false) {
   if(arena)return r.short ? 21 : r.night ? 7 : 4
   return r.short ? 14 : r.night ? 6 : 3
 }
-function enemyScale(s) {
-  const r=runInfo(s.mode,s.index)
+function enemyScale(s,level,beat) {
+  const r=level?{day:level,beat}:runInfo(s.mode,s.index)
   const growth=s.arena?.24:.31
   return (1 + (r.day-1)*growth+(r.day-1)**2*(s.arena?.019:.023) + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
 }

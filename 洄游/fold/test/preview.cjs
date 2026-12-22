@@ -13,6 +13,7 @@ const ffmpeg=process.env.FFMPEG||'ffmpeg'
 const draft=process.env.CLIP_DRAFT==='1'
 const fps=30
 const portrait=process.env.FOLD_PHONE==='1'
+const night=process.env.FOLD_CLIP==='violet'
 const size=portrait?'780:1688':'1280:800'
 const output=name=>path.join(out,name)
 const pipeOptions={windowsHide:true,stdio:['pipe','ignore','inherit']}
@@ -214,8 +215,41 @@ launch(async({p,pos})=>{
     await press('wear','1')
     await frames(35);await still('16-crown');await frames(28)
   }
+  const nightRun=async()=>{
+    await press('skin','minimal')
+    await frames(24);await still('grey');await frames(12)
+    await press('skin','violet')
+    await frames(32);await still('violet');await frames(32)
+    await press('manual');await frames(35)
+    await press('lesson','trio')
+    await frames(33);await still('arrivals')
+    await tap(0,7.5)
+    await frames(28)
+    await press('build','bell')
+    await frames(16)
+    await press('start')
+    await frames(46)
+    await press('start')
+    const where=await p.evaluate(()=>{
+      const e=game.enemies.find(e=>e.trait)
+      return project(e.x,e.y,foe[e.k].r)
+    })
+    await p.touchscreen.tap(...where)
+    assert.equal(await p.evaluate(()=>ui.modal),'examine')
+    await frames(31);await still('mutation');await frames(44)
+    await press('back');await press('start')
+    await frames(65);await still('seal');await frames(93);await still('crystal')
+    await frames(34);await press('endPractice')
+    await press('lesson','fort')
+    await frames(18);await press('start')
+    await cut(16.3)
+    await frames(45);await still('fort');await frames(71)
+    await cut(51)
+    await frames(43);await still('judge');await frames(62)
+  }
   try{
-    if(portrait)await lesson()
+    if(night)await nightRun()
+    else if(portrait)await lesson()
     else await run()
     console.log('frames',frame,'seconds',frame/fps)
     if(draft)return
@@ -237,7 +271,7 @@ launch(async({p,pos})=>{
     },frame/fps)
     const mux=spawnSync(ffmpeg,['-loglevel','error','-i',output('silent.mp4'),'-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
       '-af','loudnorm=I=-17:TP=-2:LRA=9,afade=t=out:st='+(frame/fps-.39)+':d=0.39',
-      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output(portrait?'折阵·第七日-最后六秒.mp4':'折阵·第七日-实机.mp4')],
+      '-c:a','aac','-b:a','152k','-ar','48000','-c:v','copy','-movflags','+faststart',output(night?'折阵·第七日-紫夜实机.mp4':portrait?'折阵·第七日-最后六秒.mp4':'折阵·第七日-实机.mp4')],
       {windowsHide:true,input:Buffer.from(result,'base64'),stdio:['pipe','ignore','inherit']})
     assert.equal(mux.status,0)
     console.log('实机剪辑导出完成')

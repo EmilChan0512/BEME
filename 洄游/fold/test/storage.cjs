@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs')
 const game=require('./load.cjs')
-const code=fs.readFileSync(path.join(__dirname,'../src/storage.js'),'utf8')
+const code=['skins','storage'].map(k=>fs.readFileSync(path.join(__dirname,'../src/'+k+'.js'),'utf8')).join('\n')
 const store=new Map()
 const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
 const {recover,persist,decodeSlot,fileData}=Function('localStorage','matchMedia','window',

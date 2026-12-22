@@ -110,9 +110,9 @@ function drawAim(s,a){
   ctx.lineWidth=2.4
   ctx.beginPath()
   ctx.arc(x,y,r,0,TAU)
-  ctx.strokeStyle=ok?'#102db4':'#6a2c90'
+  ctx.strokeStyle=ok?markColors.valid:markColors.alert
   ctx.stroke()
-  ctx.fillStyle=ok?'#102db4':'#6a2c90'
+  ctx.fillStyle=ok?markColors.aim:markColors.alert
   ctx.beginPath();ctx.arc(x,y,3.45,0,TAU);ctx.fill()
   ctx.textAlign='center'
   ctx.font='bold 13px "Segoe UI","Microsoft YaHei",sans-serif'
@@ -169,15 +169,15 @@ function approaches(s,calm){
     ctx.lineWidth=3.1
     for(const n of [-3,4]){
       ctx.beginPath();ctx.moveTo(n-4+pulse,-7);ctx.lineTo(n+1+pulse,0);ctx.lineTo(n-4+pulse,7)
-      ctx.strokeStyle=alert?'#6a2c90':'#fff';ctx.stroke()
+      ctx.strokeStyle=alert?markColors.alert:'#fff';ctx.stroke()
     }
     ctx.rotate(-a)
     if(light){
       const label=laneName[lane]+(p.k==='siege'?' · 投矛':'')
       ctx.textAlign='center'
       ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
-      ctx.fillStyle=alert?'#6a2c90':'#36384c'
-      ctx.lineWidth=2.8;ctx.strokeStyle='#afadaed9';ctx.lineJoin='round'
+      ctx.fillStyle=alert?markColors.alert:markColors.text
+      ctx.lineWidth=2.8;ctx.strokeStyle=markColors.outline;ctx.lineJoin='round'
       ctx.strokeText(label,0,base<H/2?24:-14)
       ctx.fillText(label,0,base<H/2?24:-14)
     }
@@ -245,13 +245,13 @@ function markHusk(s,a,opt){
   ctx.save()
   ctx.font='bold 12px "Segoe UI","Microsoft YaHei",sans-serif'
   const w=ctx.measureText(label).width+18
-  ctx.fillStyle=signal?'#102db4':'#4c2869'
+  ctx.fillStyle=signal?markColors.aim:'#4c2869'
   ctx.fillRect(labelX-w*.5,line-12,w,24)
   ctx.fillStyle='white'
   ctx.textAlign='center'
   ctx.fillText(label,labelX,line+4)
   ctx.fillStyle='#b4b1c7';ctx.fillRect(labelX-w*.5,line+12,w,3)
-  ctx.fillStyle='#d5fa6c';ctx.fillRect(labelX-w*.5,line+12,w*t,3)
+  ctx.fillStyle=markColors.positive;ctx.fillRect(labelX-w*.5,line+12,w*t,3)
   ctx.lineWidth=1.55;ctx.strokeStyle='#fff'
   ctx.beginPath();ctx.arc(x,y,clamp(S*.95,21,59),-TAU/4,-TAU/4+t*TAU);ctx.stroke()
   ctx.restore()
@@ -295,7 +295,7 @@ function buildMask(s,opt){
       const [x,y]=bounds(s,u.k,u.l,u.x,u.y)
       exclude(u.x,u.y,w+x+(opt.stationing?0:.13),h+y+(opt.stationing?0:.16))
     }
-    ctx.fillStyle='#f6f8ff62'
+    ctx.fillStyle=markColors.zone
     ctx.fillRect(-20,-20,40,40)
     ctx.restore()
   }
@@ -310,13 +310,13 @@ function footprint(s,x,y,t,ok){
   for(const [u,v] of poly)ctx.lineTo(...project(x+u,y+v))
   ctx.closePath()
   ctx.lineWidth=1.45
-  ctx.strokeStyle=ok?'#102db4':'#793395'
+  ctx.strokeStyle=ok?markColors.valid:markColors.invalid
   ctx.fillStyle=ok?'#8ea1ef6b':'#9d51cf59'
   ctx.fill();ctx.stroke()
   if(ok&&types[t.k].range){
     ctx.setLineDash([5,6])
     groundRing(x,y,rangeOf(t),'#f9faffce')
-    if(types[t.k].minRange)groundRing(x,y,types[t.k].minRange,'#554d6bc4')
+    if(types[t.k].minRange)groundRing(x,y,types[t.k].minRange,markColors.blind)
     ctx.setLineDash([])
   }
 }
@@ -325,17 +325,28 @@ function worldMarks(s,opt) {
     if(opt.warnings)signals(s,opt.calm)
     for(const t of s.towers){
       if(t.k==='wall'&&t.hp>0&&t.hp<t.max)meter(t.x,t.y,2,t.hp/t.max,1.26,'#fafbff')
-      if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,'#c4ef4f')
+      if(t.k==='well')meter(t.x,t.y,2,t.charge/wellCap(t),1,markColors.positive)
     }
     for(const p of s.shots)if(p.kind==='shell'&&!p.secondary){
       ctx.save();ctx.setLineDash([3,5]);groundRing(p.tx,p.ty,p.radius,'#fff9');ctx.restore()
     }
     for(const e of s.enemies){
+      if(e.barrier>0)meter(e.x,e.y,2.36,e.barrier/e.shieldMax,1.17,markColors.shield)
+      if(e.trait&&S>12){
+        const [u,v]=project(e.x,e.y,2.64)
+        ctx.save()
+        ctx.font='bold 11px "Segoe UI","Microsoft YaHei",sans-serif'
+        ctx.textAlign='center';ctx.lineWidth=3;ctx.lineJoin='round'
+        ctx.strokeStyle=markColors.outline;ctx.fillStyle=markColors.alert
+        const label=mutations[e.trait].name+' '+e.level
+        ctx.strokeText(label,u,v-2);ctx.fillText(label,u,v-2)
+        ctx.restore()
+      }
       if(e.windup>0){
         ctx.save()
         ctx.beginPath();ctx.moveTo(...project(e.x,e.y,1.3));ctx.lineTo(...project(0,0,1.3))
-        ctx.strokeStyle='#692792';ctx.lineWidth=1.4;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore()
-        meter(e.x,e.y,2.81,e.windup/4,1.42,'#d5fa6c')
+        ctx.strokeStyle=markColors.danger;ctx.lineWidth=1.4;ctx.setLineDash([4,6]);ctx.stroke();ctx.restore()
+        meter(e.x,e.y,2.81,e.windup/4,1.42,markColors.positive)
       }
       if(!foe[e.k].boss&&e.hp<e.max&&e.max>120)meter(e.x,e.y,e.k==='crown'?2.95:2.36,e.hp/e.max,1.1,'#eccdff')
     }
@@ -344,7 +355,7 @@ function worldMarks(s,opt) {
       if(p.kind==='line'){
         const [u,v]=project(p.bx,p.by,.85)
         ctx.lineWidth=1.7;ctx.globalAlpha=1-p.age/p.life
-        ctx.strokeStyle=p.color==='violet'?'#742ca2':p.color==='lime'?'#dafa6c':'#162dcf'
+        ctx.strokeStyle=p.color==='violet'?markColors.danger:p.color==='lime'?markColors.positive:markColors.line
         ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
         ctx.globalAlpha=1
       }
@@ -354,8 +365,8 @@ function worldMarks(s,opt) {
         ctx.textAlign='center'
         ctx.lineWidth=3;ctx.lineJoin='round'
         ctx.globalAlpha=clamp((1-f)*4)
-        ctx.strokeStyle='white'
-        ctx.fillStyle='#202539'
+        ctx.strokeStyle=markColors.stroke
+        ctx.fillStyle=markColors.caption
         ctx.strokeText(p.text,x,y-f*41-22)
         ctx.fillText(p.text,x,y-f*41-22)
         ctx.globalAlpha=1
@@ -368,7 +379,7 @@ function worldMarks(s,opt) {
       if(Math.hypot(h.tx-h.x,h.ty-h.y)>.25)groundRing(h.tx,h.ty,.43,'#ffffffbc')
       groundRing(h.x,h.y,.59,'#ffffffd6')
       if(s.origin==='forge'&&h.move>.2)groundRing(h.x,h.y,3.6,'#f5ddffcb','#ead2ff15')
-      ctx.setLineDash([4,7]);ctx.lineWidth=1.2;ctx.strokeStyle='#243cff9e'
+      ctx.setLineDash([4,7]);ctx.lineWidth=1.2;ctx.strokeStyle=markColors.tether
       for(const p of s.shots)if(p.kind==='blade'&&p.phase==='catch'&&p.slot===0){
         const [a,b]=project(p.tx,p.ty,.49),[c,d]=project(p.x,p.y,p.z+p.air)
         ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()
@@ -382,7 +393,7 @@ function worldMarks(s,opt) {
     if(opt.stationing||opt.placing||opt.zone||moving!=null)buildMask(s,opt)
     if(opt.stationing||s.rally)groundRing(s.hero.x,s.hero.y,.68,'white','#4966ef44')
     if(opt.stationing&&cursor){
-      groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?'#102db4':'#763797')
+      groundRing(cursor[0],cursor[1],.61,canStation(s,...cursor)?markColors.valid:markColors.invalid)
       return
     }
     if(selected){
@@ -390,7 +401,7 @@ function worldMarks(s,opt) {
       if(!t.k&&k==='wall')footprint(s,t.x,t.y,{k,l:1},room(s,t.x,t.y,k))
       if(k&&types[k].range){
         ctx.setLineDash([5,6]);groundRing(t.x,t.y,rangeOf(t.k?t:{k}),'#ffffffc9','#f3f4ff18')
-        if(types[k].minRange)groundRing(t.x,t.y,types[k].minRange,'#554d6bc4','#322d490f')
+        if(types[k].minRange)groundRing(t.x,t.y,types[k].minRange,markColors.blind,'#322d490f')
         ctx.setLineDash([])
       }
       groundRing(t.x,t.y,.93,'white')
@@ -428,8 +439,11 @@ function ceremony(s,time,opt){
 }
 function drawWorld(s,time,opt={}){
   ctx.clearRect(0,0,W,H)
-  if(opt.screen==='title')return drawCover(s,time,opt)
-  if(opt.screen==='victory')return ceremony(s,time,opt)
+  if(opt.screen==='title'||opt.screen==='victory'){
+    if(opt.screen==='title')drawCover(s,time,opt);else ceremony(s,time,opt)
+    materials.paint?.(s,time,opt)
+    return
+  }
   camera(s.arena)
   heart(s,time)
   for(const t of s.towers)towerModel(t,s,time)
@@ -446,6 +460,7 @@ function drawWorld(s,time,opt={}){
   const pilotBegin=faces.n,pilotLines=lines.n
   pilot(s,time,false,.81,opt.decor)
   flush(pilotBegin,pilotLines)
+  materials.paint?.(s,time,opt)
   ctx.save()
   worldMarks(s,opt)
   ctx.restore()

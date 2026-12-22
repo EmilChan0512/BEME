@@ -168,8 +168,25 @@ function fortLesson(){
   prepare(s)
   return s
 }
+function trioLesson(){
+  const s=newRun({mode:'rush',seed:4})
+  s.index=4;s.money=5;s.hp=12
+  s.owned=['frost','bloom','quiver','repair']
+  s.intel=[5]
+  s.towers=[
+    makeTower('wall',0,9.45),makeTower('wall',9.45,0),
+    makeTower('rail',0,4.55,2),makeTower('rail',4.55,0,2),
+    makeTower('saw',-2.6,3.6),makeTower('pod',2.7,2.1),
+    makeTower('rail',-4.3,0,2),makeTower('pod',-2.7,-2.3),
+    makeTower('rail',0,-4.55,2),makeTower('mortar',2.43,-2.18,2),
+    makeTower('wall',0,-9.45),makeTower('wall',-9.45,0)
+  ]
+  prepare(s)
+  return s
+}
 const lessons={
-  fort:{title:'四面合围',plan:true,at:0,skill:'接管第七日的 15 座建筑，试试三级专精，再守住四面来敌。',short:'点二级塔选专精'},
+  trio:{title:'异种试守',plan:trioLesson,at:0,skill:'正面折跃，右翼棱盾带着缀星。五个零件够造一座震钟，先守哪边？',short:'一座震钟守哪边？'},
+  fort:{title:'四面合围',plan:fortLesson,at:0,skill:'接管第七日的 15 座建筑，试试三级专精，再守住四面来敌。',short:'点二级塔选专精'},
 
   blade:{title:'最后六秒',seed:7,sell:2,at:22,skill:'点地面接管弥，让飞锯回程穿过敌群。',short:'点地面改变飞锯回程'},
   wall:{title:'九杆齐发',seed:4,sell:0,at:3,skill:'等滚筒贴住折墙，点墙齐射。别等到墙杆全被撞碎。',short:'滚筒靠近时点墙齐射'}
@@ -177,7 +194,7 @@ const lessons={
 function beginLesson(key){
   if(ui.screen!=='title'||ui.modal!=='manual'||!Object.hasOwn(lessons,key))return
   const l=lessons[key]
-  const original=l.plan?fortLesson():newRun({mode:'rush',seed:l.seed,arena:false})
+  const original=l.plan?l.plan():newRun({mode:'rush',seed:l.seed,arena:false})
   if(!l.plan)sell(original,l.sell)
   begin(original)
   const tape=openTape(original)
