@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>折阵 · 飞锯塔 / 暗色样稿</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#e6dfd3;--dim:#aba59e;--rule:#343232;--serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong","SimSun",serif}
+body{margin:0;background:#0b0b0c;color:var(--paper);font:14px/1.5 "Microsoft YaHei","PingFang SC",sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+body,button{touch-action:manipulation}
+button{font:inherit;color:inherit;border:none;cursor:pointer;background:none;padding:0}
+button:focus-visible{outline:1px solid currentColor;outline-offset:-3px}
+button:hover{color:white}
+svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#world{filter:contrast(1.19) brightness(.89) saturate(.91)}
+main{position:relative;height:100vh;height:100dvh;padding:clamp(13px,3.25vw,74px);padding-top:max(env(safe-area-inset-top),3vh);padding-bottom:max(1.7vh,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto;gap:2vh;max-width:2100px;margin:auto}
+header,footer,.brand,.action,.tools,.switch{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding-bottom:1.6vh}
+.brand{gap:19px}
+.brand svg{width:50px;height:50px;color:#d2b591;stroke-width:1.1}
+h1{margin:0;font:normal clamp(25px,2.3vw,40px)/1.2 var(--serif);letter-spacing:.12em}
+.eyebrow{color:#bba990;font-size:11px;letter-spacing:.2em;margin-bottom:5px}
+.serial{font:italic 17px Georgia,serif;color:#afa294;letter-spacing:.06em}
+.tools{gap:10px}
+.action,.switch button{height:41px;min-width:41px;justify-content:center;gap:9px;border:1px solid var(--rule);padding:0 15px;color:#c6c1bb;font-size:13px}
+.action:hover,.switch button:hover{background:#ffffff0a;border-color:#80776c;color:#fff}
+#pause{padding:0}
+#grid{min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.02vw,22px)}
+#grid.focus{grid-template-columns:1fr;grid-template-rows:1fr}
+.plate{position:relative;isolation:isolate;min-height:0;touch-action:none;cursor:grab;text-align:left;overflow:hidden;--pad:clamp(18px,1.7vw,40px);box-shadow:inset 0 0 0 1px #ffffff1a}
+.plate:active{cursor:grabbing}
+.plate:hover{box-shadow:inset 0 0 0 1px var(--line);color:var(--paper)}
+.letter{position:absolute;left:var(--pad);top:var(--pad);font:italic 25px/1 Georgia,serif;color:var(--tint)}
+.open{position:absolute;right:var(--pad);top:var(--pad);color:#f9eeee88}
+.copy{position:absolute;left:0;right:0;bottom:6.5%;text-align:center}
+.title{display:inline-flex;gap:15px;align-items:center;font:normal clamp(24px,2.1vw,46px)/1.15 var(--serif);color:var(--tint);letter-spacing:.22em;text-indent:.22em}
+.title::before,.title::after{content:"";background:linear-gradient(to right,transparent,var(--line));width:clamp(23px,3.2vw,76px);height:1px}
+.title::after{transform:rotate(180deg)}
+.caption{margin-top:1.4vh;font-size:13px;letter-spacing:.18em;color:#d5cdbe}
+.focus .copy{text-align:left;left:4%;bottom:6%}
+.focus .title::before,.focus .title::after{display:none}
+.focus .title{text-indent:0}
+footer{min-height:44px;color:var(--dim)}
+.hint{font-size:13px;letter-spacing:.08em}
+.switch{gap:8px}
+.switch button{padding:0}
+.switch button[aria-pressed=true]{border-color:var(--tint);color:var(--tint);background:var(--line)}
+.switch .idx{font:italic 17px Georgia,serif}
+@media(max-aspect-ratio:11/10){
+ #grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .focus .copy{bottom:6%;left:0;text-align:center}
+ .copy{bottom:4.7%}
+ .caption{margin-top:5px}
+}
+@media(max-width:760px),(max-height:520px){
+ .brand svg{display:none}
+ main{padding-inline:12px;gap:9px;padding-top:max(13px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .eyebrow{font-size:10px;letter-spacing:.09em;margin-bottom:3px}
+ h1{font-size:22px}
+ header{padding-bottom:3px}
+ .tools{gap:6px}
+ .action{padding-inline:9px;font-size:12px;gap:5px}
+ .letter{font-size:18px}
+ .title{font-size:21px;gap:7px}
+ .caption{font-size:11px;letter-spacing:.05em;margin-top:4px}
+ .plate{--pad:12px}
+ .open svg{width:15px;height:15px}
+ .hint{font-size:11px;letter-spacing:.04em}
+ .serial{font-size:14px}
+ .switch{gap:5px}
+ footer{min-height:34px}
+}
+@media(max-width:370px),(max-height:480px){
+ .caption,.serial{display:none}
+ .action{min-width:36px;height:37px}
+ #all{font-size:0;gap:0}
+ .title{font-size:18px}
+ .hint{letter-spacing:0}
+ .switch button{height:35px;min-width:35px}
+}
+</style>
+<canvas id="ground"></canvas><canvas id="world"></canvas><canvas id="marks"></canvas>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="-25 -25 50 50" aria-hidden="true"><path d="M0-23L5-12 16-16 12-5 23 0 12 5 16 16 5 12 0 23-5 12-16 16-12 5-23 0-12-5-16-16-5-12Z"/><circle r="9"/><path d="M0-6L3 0 0 6-3 0Z" fill="currentColor"/></svg>
+<div><div class="eyebrow">折阵　/　第七日</div><h1>飞锯塔</h1></div>
+</div>
+<div class="tools">
+<button id="all" class="action" hidden aria-label="全部对比"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>全部对比</button>
+<button id="angle" class="action"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6-10 6zM2 14l10 6 10-6"/></svg><span>战场视角</span></button>
+<button id="pause" class="action" aria-label="暂停动画"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+</header>
+<section id="grid" aria-label="飞锯塔四款样稿"></section>
+<footer><div class="hint" id="hint">左右拖动同步旋转　·　点塔放大</div><div class="serial">A　—　D</div><nav class="switch" hidden aria-label="选择样稿"></nav></footer>
+</main>
+<script>
+'use strict'
+
+// Fixed time step. All world distances are expressed in ground units.
+const TAU = Math.PI * 2
+const { sin, cos } = Math
+const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n))
+const mix = (a, b, f) => a + (b-a)*f
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const core = Object.freeze({x:0,y:0})
+const dt = 1/60
+const version = 1
+function seeded(seed) {
+  let x = seed >>> 0
+  return () => {
+    x = (x + 0x6D2B79F5) >>> 0
+    let y = Math.imul(x ^ x >>> 15, 1 | x)
+    y ^= y + Math.imul(y ^ y >>> 7, 61 | y)
+    return ((y ^ y >>> 14) >>> 0) / 4294967296
+  }
+}
+function sample(r, list) { return list[Math.floor(r()*list.length)] }
+function shuffle(r, source) {
+  const a = source.slice()
+  for(let i = a.length-1; i > 0; --i) {
+    const j = Math.floor(r()*(i+1))
+    ;[a[i],a[j]] = [a[j],a[i]]
+  }
+  return a
+}
+const types = {
+  saw: {
+    name:'飞锯塔', cost:[6,6,9], range:5.8, tag:'往返切割',
+    desc:'锯片往返各能命中一次。站在侧翼的接锯手可以把回程拉向自己。',
+    level:['三枚锯片','四枚锯片，回转加快'],
+    branches:[
+      ['回锋','五枚锯片，回程伤害翻倍。'],
+      ['绞盘','飞锯在最远处盘旋，持续切割附近敌人。']
+    ]
+  },
+  wall: {
+    name:'折墙', cost:[3,4,6], range:0, tag:'拦截与齐射',
+    desc:'拦住地面部队。点墙向前齐射，从墙上拖动可以瞄准集火。受损会失去弹药，下一波复原。',
+    level:['九根杆，耐久 112','十一根杆，耐久 188'],
+    branches:[
+      ['棘面','十三根杆，持续刺伤抵墙的敌人。'],
+      ['弹簧','耐久耗尽时自动齐射。主动发射后可重组一次。']
+    ]
+  },
+  pod: {
+    name:'花舱', cost:[5,5,8], range:5, tag:'追击补漏',
+    desc:'花瓣兵在敌人接近时展开，能越过折墙射击，优先追赶漏过防线的目标。',
+    level:['三名花瓣兵','四名花瓣兵，射速提升'],
+    branches:[
+      ['繁花','六名花瓣兵，多路追击。'],
+      ['连心','花瓣兵的飞针会跳向附近另一个目标。']
+    ]
+  },
+  rail: {
+    name:'双弩塔', cost:[4,5,8], range:7.4, tag:'贯穿重甲',
+    desc:'两条弩臂交替开火，优先瞄准重甲。弩箭能穿透同一条直线上的多个目标。',
+    level:['交替发射','射速和穿甲伤害提升'],
+    branches:[
+      ['钉枪','命中重甲时造成额外伤害，并使它短暂停步。'],
+      ['分弦','每次射出两枚向两侧分开的穿透箭。']
+    ]
+  },
+  bell: {
+    name:'震钟', cost:[5,6,8], range:3.25, tag:'震击减速',
+    desc:'震伤并减速范围内的敌人。把它安在墙后，给飞锯留出下一轮的时间。',
+    level:['减速 48%','减速 60%，缩短间隔'],
+    branches:[
+      ['重锤','扩大震荡范围，并把地面来敌向后推。'],
+      ['余响','主震后再敲一次，能连续拦住两拨敌人。']
+    ]
+  },
+  mortar: {
+    name:'抛石台', cost:[6,6,9], range:12, minRange:4.5, tag:'远程轰击',
+    desc:'越过前排，向聚在一起的地面敌人抛出石弹。近处 4.5 格是盲区，适合隔着折墙轰击。',
+    level:['射程 12 格，落点范围伤害','弹丸变重，装填加快，射程增至 13 格'],
+    branches:[
+      ['重砸','扩大爆炸范围，震晕地面敌人。'],
+      ['碎星','石弹落地后裂成三枚，短暂腾空后再次爆炸。']
+    ]
+  },
+  well: {
+    name:'回收井', cost:[5,5,7], range:3.65, tag:'收集零件',
+    desc:'收集附近敌人的碎片，满后在波末产出零件。每份碎片只归最近的一口井。战时点井可消耗存量震伤周围敌人。',
+    level:['收集 8 份换 1 零件','收集 12 份换 2 零件'],
+    branches:[
+      ['铸模','收集 15 份换 3 零件，扩大收集范围。'],
+      ['复原','集满时修复浮核 1 点，每波一次。仍可换 2 零件。']
+    ]
+  }
+}
+const keys = Object.keys(types)
+const formations = {
+  arc:{
+    name:'回旋', title:'弥', color:'blue', skill:'回环',
+    text:'带一座飞锯塔、一面折墙和一座花舱出发。弥接过的锯片会多切一段。',
+    effect:'引导飞锯时额外造成 35% 伤害。',
+    start:[['saw',-2.55,4.25],['wall',.1,6.35],['pod',2.7,2.1]], parts:8
+  },
+  forge:{
+    name:'铸线', title:'岑', color:'violet', skill:'锐角',
+    text:'两座双弩与两面折墙守住窄口。岑靠近双弩时，弩臂会亮起，射速提高 28%。',
+    effect:'距岑 3.6 格内的双弩攻速提高 28%。',
+    start:[['rail',.27,3.2],['wall',0,6.4],['wall',-4.28,6.4],['rail',3.29,2.15]], parts:7
+  },
+  swarm:{
+    name:'花群', title:'初', color:'lime', skill:'双生',
+    text:'两座花舱跟随震钟展开。初的同伴会从每座花舱额外孵出一名花瓣兵。',
+    effect:'每座花舱额外放出一名花瓣兵。',
+    start:[['pod',-2.65,2.3],['pod',2.65,2.3],['bell',0,4.2]], parts:6
+  }
+}
+const enemies = {
+  bud:   {name:'芽群', hp:25, speed:1.42, hit:1, r:.32, bite:4, tip:'成群推进。让飞锯穿过整队。'},
+  husk:  {name:'眠茧',special:true,tip:'在阵地侧翼醒来。点茧让角色靠近，可收养一名跟随到本波结束的花瓣兵。放任孵化会冒出一群幼芽。'},
+  seed:  {name:'幼芽', hp:13, speed:1.83, hit:1, r:.23, bite:3, tip:'从紫壳裂口钻出，跑得很快。'},
+  drum:  {name:'滚筒', hp:257, speed:1.02, hit:3, r:.65, bite:18, heavy:true, tip:'沿直线碾压折墙。双弩优先瞄准它。'},
+  split: {name:'裂壳', hp:65, speed:1.19, hit:2, r:.49, bite:8, tip:'破裂后生出两只幼芽，留意后排。'},
+  dart:  {name:'疾刺', hp:37, speed:1.56, hit:2, r:.33, bite:7, tip:'穿过前线时加速冲刺，震钟可以打断冲刺。'},
+  wing:  {name:'浮翼', hp:48, speed:1.6, hit:2, r:.37, bite:0, air:true, tip:'越过墙体飞行，花瓣兵擅长追击它。'},
+  ward:  {name:'护灯', hp:92, speed:1.01, hit:2, r:.43, bite:7, tip:'为附近同伴分担伤害。范围打击可以一起击碎。'},
+  ram:   {name:'撞角', hp:184, speed:1.26, hit:3, r:.57, bite:32, heavy:true, tip:'第一次撞墙造成重击，若被减速就会失去冲力。'},
+  siege: {name:'投矛架', hp:139, speed:1.1, hit:2, r:.57, bite:12, heavy:true, tip:'停在外圈蓄力 4 秒，投矛使浮核损失 2 点耐久。用折墙挡住投矛，或在蓄力结束前击破它。发射后会继续推进。'},
+  prism: {name:'棱盾', hp:94, speed:1.06, hit:3, r:.57, bite:18, heavy:true, shield:74, tip:'外层晶盾先吸收伤害。震钟和回收井对盾造成双倍伤害，破盾后用双弩收尾。'},
+  mender:{name:'缀星', hp:60, speed:1.17, hit:2, r:.42, bite:5, tip:'每 2 秒修复 3.6 格内受伤最重的同伴或未破的晶盾，对审判者无效。集中火力破盾，或用震晕打断修复。'},
+  blink: {name:'折跃', hp:39, speed:1.59, hit:2, r:.34, bite:6, tip:'第一次触墙时闪到墙后。减速或震晕可封住这次闪跃，也可以用两排墙拦住它。'},
+  crown: {name:'冠轮', hp:495, speed:.84, hit:5, r:.83, bite:24, heavy:true, tip:'精英滚筒。护甲开裂时会呼唤援军。'},
+  king:  {name:'铁冕', hp:1745, speed:.69, hit:80, r:1.02, bite:36, heavy:true, boss:true, tip:'撕裂整面折墙，半血后加速。让双弩对准它的正面。'},
+  nest:  {name:'空巢', hp:1670, speed:.68, hit:80, r:.93, bite:24, heavy:true, boss:true, tip:'每次裂开都会释放幼芽。别把所有火力留在前线。'},
+  gale:  {name:'逆风', hp:1670, speed:.68, hit:80, r:.93, bite:27, heavy:true, boss:true, tip:'召来浮翼并释放脉冲，短暂打断最近的塔。分散火力。'}
+}
+const foe = enemies
+const days = ['初醒','裂隙','逆风','共生','重围','回声','审判']
+const chapters = [
+  ['初次碰撞',27,'train'], ['左右试探',40,'wings'], ['滚筒阵',48,'iron'], ['裂壳出巢',55,'eggs'],
+  ['潮头',55,'flood'], ['两路急行',56,'haste'], ['空心甲',60,'eggs'], ['冠轮',65,'elite'],
+  ['越墙',58,'air'], ['交错',61,'wings'], ['冲阵',62,'haste'], ['长翼',70,'air'],
+  ['灯下',62,'ward'], ['两面夹击',64,'wings'], ['撞角',67,'ram'], ['双生',72,'elite'],
+  ['群飞',65,'air'], ['暗涌',68,'eggs'], ['拱卫',70,'ward'], ['满潮',76,'flood'],
+  ['叩门',68,'ram'], ['强袭',71,'haste'], ['旧影',73,'omen'], ['最后的冠轮',79,'elite'],
+  ['余震',70,'omen'], ['列阵',74,'iron'], ['暴风眼',80,'omen'], ['归来者',90,'trial']
+]
+const judgeTypes = [
+  {boss:'king',sign:'地面传来两次沉闷的滚动声。',echo:'白墙上出现了与滚筒同宽的压痕。',kin:'ram',story:'那道最深的压痕，停在最后一块白砖前。'},
+  {boss:'nest',sign:'空壳里还留着细碎的呼吸声。',echo:'每一块剥落的紫壳下，都藏着一对幼芽。',kin:'split',story:'壳里孵出的最后一群幼芽，第一次转身背向了浮核。'},
+  {boss:'gale',sign:'从来没有过风的地方，落下一枚翅片。',echo:'钟声突然中断，头顶有一群东西掠过。',kin:'wing',story:'空中最后一道振翅声散去，花舱重新展开。'}
+]
+function trialInfo(seed) { return sample(seeded(seed ^ 0x1247AC), judgeTypes) }
+function runInfo(mode, index) {
+  const perDay = mode === 'journey' ? 4 : 1
+  const day = 1 + Math.floor(index/perDay)
+  const beat = index%perDay + 1
+  const short = perDay === 1
+  const chapter = short ? [0,5,8,14,18,22,27][index] : index
+  const [name,seconds,style] = chapters[chapter]
+  return {name,day,beat,perDay,chapter,style,short,seconds:short?[18,23,26,31,35,39,49][index]:seconds,
+    night:beat===perDay,final:index+1===perDay*7,total:perDay*7}
+}
+
+// A chapter defines the rhythm. A seeded stream changes routes and escorts,
+// independent of combat, frame rate, or the number of pieces drawn on screen.
+function schedule(seed, mode, index) {
+  const {day,style,chapter,short,seconds,night,final} = runInfo(mode,index)
+  const rand = seeded(seed ^ Math.imul(287017,chapter+1) ^ (short ? 99 : 0))
+  const trial = trialInfo(seed)
+  const wave = []
+  const lane = () => sample(rand,[-3.55,0,3.55])
+  const side = () => rand()>.5 ? 3.55 : -3.55
+  const add = (at,k,x,n=1) => {
+    wave.push({at:Math.max(0,Math.round(at*10)/10), k,x,n})
+  }
+  const styleList = {
+    train:['bud'], wings:['bud','bud','drum'], iron:['drum','drum','bud'],
+    eggs:['split','split','bud'], flood:['bud','bud','bud','split'],
+    haste:['dart','dart','bud'], elite:['drum','bud','split','dart'],
+    air:['wing','wing','dart','bud'], ward:['ward','drum','split','bud'],
+    ram:['ram','ram','drum','dart'], omen:[trial.kin,trial.kin,'bud','drum'],
+    trial:[trial.kin,trial.kin,'ward','drum','bud']
+  }
+  const interval = day===1 ? 4.7 : day<4 ? 4.2 : day<6 ? 3.8 : 3.5
+  const beats = Math.max(4,Math.round(seconds/interval))
+  const mirror = side()
+  const regular = (at,k,x,extra=0) => {
+    const count = {bud:5+Math.floor(day*.72),split:2+Math.floor(day/3),
+      dart:3+Math.floor(day/2.3),wing:3+Math.floor(day/2),drum:1,ward:1,ram:day>=7?2:day===6&&Math.floor(at)%3!==0?2:1}
+    add(at,k,x,count[k]+(k==='bud'?extra:0))
+    if(k==='ward') add(at,'bud',x,4+Math.floor(day*.65))
+  }
+  for(let i=0;i<=beats;i++){
+    const at = i===0?0:i===beats?seconds:seconds*i/beats+(rand()-.5)*.72
+    if(chapter===0 && i===0){
+      add(0,'drum',0);add(0,'bud',0,6)
+      add(2.9,'bud',-3.45,4)
+      continue
+    }
+    if(final && i===beats){
+      add(at,trial.boss,0)
+      add(at,trial.kin,mirror,trial.kin==='ram'?1:3)
+      add(at,'bud',-mirror,6)
+      continue
+    }
+    if((style==='elite' || short && (day===3 || day===6)) && (i===beats || !short && day>=4 && i===Math.floor(beats*.45))){
+      add(at,'crown',i===beats ? 0 : mirror)
+      if(day>=4)add(at,'bud',i===beats?mirror:-mirror,6)
+      continue
+    }
+    if(style==='train'){
+      if(i===beats){ add(at,'drum',mirror); add(at,'bud',0,6) }
+      else if(i===2){ add(at,'drum',0);add(at,'bud',0,4) }
+      else add(at,'bud',i===1?mirror:lane(),5+i%3)
+      continue
+    }
+    const forced = i===0 || i===beats || i%4===2
+    let key = forced ? styleList[style][0] : sample(rand,styleList[style])
+    let x = i%2===0 ? mirror : -mirror
+    if(style!=='wings' && style!=='haste')x = i%3===0?0:lane()
+    if(style==='iron')x = [0,mirror,-mirror][i%3]
+    regular(at,key,x,i===beats?2:0)
+    const flank = x===0 ? side() : -x
+    const double = (i===0 && day>1) || i===beats || (day===1 ? i%4===3 : i%3===1)
+      || (day>=4 && i%2===0) || (day>=6 && rand()<.63)
+    if(double){
+      const troop = day===1?'bud':day<3?sample(rand,['bud','split','dart']):
+        sample(rand,['bud','bud','split','drum',day>=4?'ram':'wing','dart'])
+      regular(at, troop, flank)
+    }
+    if(day>=5 && i>0 && (i%5===3 || (night && i===beats-1))) {
+      const third = x===0?-flank:0
+      regular(at,style==='omen'?trial.kin:sample(rand,['bud','wing','drum']), third)
+    }
+  }
+  // A visible pincer between the regular packs. Its early warning uses the same coordinates.
+  if(chapter>0&&day<=5){
+    const r=seeded(seed^Math.imul(1977,chapter+39))
+    const times=day===1?1:(short||night)?2:1
+    for(let i=0;i<times;i++){
+      const at=Math.round(seconds*(i+1)/(times+1))+1
+      const x=r()>.5?3.82:-3.82
+      const insert=(delay,k,n,side,y)=>wave.push({at:at+delay,k,n,x:side,y,flank:true})
+      const k=day===1?'bud':day===2?'dart':day===3?'wing':day===4?'ram':i===1?'ward':'split'
+      const crown=day===5||day>=3&&i>0
+      insert(0,crown?'crown':'drum',1,-x,9.72)
+      insert(.88,k,(short?[0,8,7,7,2,4]:[0,6,3,4,1,2])[day],x,short?7.75:8.65)
+      if(day>=4)insert(1.38,'bud',6,x,10.5)
+    }
+  }
+  // Separate stream for side events. The player's actions never reroll the next wave.
+  if(day>1 && (short?[2,4,5,6,7].includes(day):[5,7,9,12,15,16,18,21,23,25,27].includes(chapter))){
+    const events=seeded(seed^Math.imul(59171,chapter+127))
+    const sign=events()<.5?-1:1
+    const n=day>=4&&!short?2:1
+    for(let i=0;i<n;i++){
+      const at=Math.round(seconds*((i+1)/(n+1)+.11*(events()-.5)))
+      wave.push({k:'husk',at,n:1,x:(i? -sign:sign)*(3.84+.35*events()),y:4.58+1.28*events()})
+    }
+  }
+  return wave.sort((a,b)=>a.at-b.at)
+}
+function moneyFor(mode, index, arena=false) {
+  const r=runInfo(mode,index)
+  if(arena)return r.short ? 21 : r.night ? 7 : 4
+  return r.short ? 14 : r.night ? 6 : 3
+}
+function enemyScale(s,level,beat) {
+  const r=level?{day:level,beat}:runInfo(s.mode,s.index)
+  const growth=s.arena?.24:.31
+  return (1 + (r.day-1)*growth+(r.day-1)**2*(s.arena?.019:.023) + (r.beat-1)*.045) * (s.danger ? 1.22 : 1)
+}
+
+// Choices are rules that can interact with other towers. Cards are never sold for money.
+const gifts = {
+  grind: {name:'碎刃',k:'saw',desc:'锯片切破敌人时，飞出三片能击穿附近目标的碎刃。'},
+  reel: {name:'牵引',k:'saw',desc:'回程的锯片会拖慢敌人。被接锯手引导的锯片还能击退它们。'},
+  echo: {name:'钟摆',k:'bell',desc:'震钟命中三个敌人时，让最近的飞锯或双弩提前出手。'},
+  frost: {name:'脆壳',k:'bell',desc:'被减速的敌人承受的伤害提高 32%。'},
+  hedge: {name:'倒刺',k:'wall',desc:'墙前的敌人被钉住，受到双弩和锯片的伤害提高 40%。'},
+  seedbed: {name:'生根',k:'pod',desc:'敌人靠近浮核时，每座花舱在其脚下长出一道临时矮墙。每波两次。'},
+  bloom: {name:'伴生',k:'pod',desc:'每座花舱多放出一个花瓣兵。击碎裂壳时，花瓣兵立即补射。'},
+  quiver: {name:'回音箭',k:'rail',desc:'穿过重甲的弩箭会从命中点再飞向另一名敌人。'},
+  magnet: {name:'磁轨',k:'rail',desc:'弩箭穿过己方折墙后变粗，额外造成 55% 伤害。'},
+  thorns: {name:'残响',k:'wall',desc:'折墙被撞碎或射出后，留下短暂的减速阵。'},
+  bank: {name:'复利',k:'well',desc:'每波结束，手中每存 8 个零件就多得 1 个，最多 2 个。'},
+  forge: {name:'再铸',k:'well',desc:'回收井集满时，修复附近的折墙。射出井内碎片后可再次触发。'},
+  jump: {name:'跃迁',k:'pilot',desc:'接锯手移动更快，抵达指定位置时震伤并减速周围敌人。冷却 5 秒。'},
+  tide: {name:'潮汐',k:'core',desc:'每波首次有敌人接近浮核时触发冲击波，震退并伤害敌人。'},
+  repair: {name:'再生',k:'core',desc:'每波结束恢复 1 点耐久。现在立刻恢复 3 点。'},
+  overdrive: {name:'热机',k:'core',desc:'每支新队伍入场后，所有攻击塔在 1.5 秒内加速 30%。'},
+  shell: {name:'钝甲',k:'core',desc:'每波抵挡前两次漏敌造成的各 2 点伤害。无法抵挡审判者。'},
+  relay: {name:'交接',k:'pilot',desc:'接锯手接到锯片后向最近的三个目标发射飞针。'}
+}
+function offer(seed,day,owned) {
+  const pool=Object.keys(gifts).filter(k=>!owned.includes(k))
+  const random=seeded(seed ^ Math.imul(day+2,71245671))
+  const list=shuffle(random,pool)
+  const one=list.find(k=>['core','pilot'].includes(gifts[k].k)) || list[0]
+  const two=list.find(k=>gifts[k].k!==gifts[one].k)
+  const three=list.find(k=>k!==one&&k!==two&&gifts[k].k!==gifts[two].k)
+  return shuffle(random,[one,two,three])
+}
+const giftUnits={
+  grind:'碎刃击破',reel:'回程减速',echo:'提前出手',frost:'增伤命中',hedge:'增伤命中',seedbed:'临时生根',
+  bloom:'增援花瓣兵',quiver:'追加弩箭',magnet:'穿墙弩箭',thorns:'留下减速阵',bank:'额外零件',
+  forge:'修复墙体耐久',jump:'落地震击',tide:'浮核震退',repair:'恢复浮核耐久',overdrive:'热机启动',
+  shell:'抵挡伤害',relay:'接锯联动'
+}
+
+const journalPages=[
+  ['缺口','弥把锯片递给刚出舱的小家伙。它伸出一根手指，勾住了中间的孔。弥低头看着手上的绷带。这个动作，她昨天练了五十六遍。'],
+  ['背面','折墙背面刻着一排身高线。最矮的那条才到我膝盖。岑说，昨天这面墙刚从他手里铸出来。'],
+  ['旧课本','“二十一世纪是生物的世纪。”扉页上有人补了一行小字。2025 年，我们还在教机器学习。五十四年后，第一只幼体生来就记得母亲的手艺。'],
+  ['认亲','初跑出去，抱回一枚紫壳。她把耳朵贴上去，敲了两下，又敲一下。茧里也响了两下，又一下。这是我们换岗的暗号。'],
+  ['门牌','挖开浮核底下的灰，找到一块旧门牌。上面有十三个名字。最后三个，弥、岑、初。前十个在我们的敌情簿上。'],
+  ['第六封信','“给下一班值夜的人。我们守了六天。天快亮的时候，门外有人叫了我的小名。你要是听到我喊你，千万别开门。”'],
+  ['安息日','第七日，造物者休息了。整座工房静下来。门外那东西走得很慢，每过一面墙，它都要停下来量一次身高。']
+]
+const afterwords={
+  king:'岑卸下铁冕最厚的一块甲，翻过来，钉在墙背面。最矮的那条身高线，终于有了名字。',
+  nest:'清早，孵化室里多了十三枚卵。初在每只壳上敲了三下。最远的那只没按暗号回敲，它自己编了一段。',
+  gale:'弥从风里捡回一片旧翼。她伸出食指去勾中间的孔，停了一下。这是她第一回见到这种东西。'
+}
+
+'use strict'
+
+// Skins own the model ramps, world marks and optional paint pass. None of
+// these properties enter the simulation, snapshots or replay tape.
+const skins={
+  minimal:{
+    name:'极简',floor:'afadae',shadow:'0824b6',ink:'242633',soft:'636577',seam:'414455',
+    marks:{alert:'#6a2c90',text:'#36384c',outline:'#afadaed9',shield:'#9caeff',aim:'#102db4',
+      positive:'#c4ef4f',tether:'#243cff9e',zone:'#f6f8ff62',danger:'#692792',blind:'#554d6bc4',
+      caption:'#202539',stroke:'#fff',valid:'#102db4',invalid:'#793395',line:'#162dcf'},
+    tones:{
+      white:['fdfbfb','ebe9ec','b9bbc4','828799','585f75'],
+      metal:['f6f6fc','cbced9','939aad','606778','343848'],
+      dark:['888ca2','59627b','3c455e','272c3e','15182a'],
+      light:['ffffff','ffffff','ffffff','ffffff','f8f9ff'],
+      blue:['aabeea','5273fa','2746dd','1129ad','112267'],
+      lilac:['f7eaff','e7bdff','d7a1ff','bf8dee','9959d7'],
+      violet:['ebc6ff','cd8aff','ad59ee','8742c2','622a9a'],
+      grape:['cb89ff','a05ae7','8334c3','541f9e','37146d'],
+      lime:['edffa9','c4ef4f','a3d436','79aa24','487720'],
+      hair:['ffffff','f8f7ff','d8dce7','a4acc4','7b839c'],
+      porcelain:['fffcfa','f7f3f3','e7e3e8','c9c9d2','abaebc'],
+      onyx:['4c5061','323848','252939','181d2d','111528'],
+      glass:['dce6ff','b3caff','6d91f6','4565db','243f9d'],
+      glow:['efffc5','deff67','c1ff2f','94f637','85de19']
+    }
+  },
+  violet:{
+    name:'紫夜',floor:'100b24',shadow:'0a061e',ink:'191033',soft:'533e88',seam:'39255d',
+    marks:{alert:'#ff94db',text:'#dfd4ff',outline:'#100b24ee',shield:'#fda1e6',aim:'#5433ad',
+      positive:'#8efbff',tether:'#9ef7ffad',zone:'#9882ef40',danger:'#ff79c7',blind:'#ef9dda',
+      caption:'#fff6ff',stroke:'#21103f',valid:'#8efbff',invalid:'#ff79c7',line:'#83fafa'},
+    tones:{
+      white:['fff8ff','e6d8ff','b6a2ef','8272cd','4c3885'],
+      metal:['f5edff','c7c1fa','998aca','6157a7','463277'],
+      dark:['9384ca','6952ab','493878','2d2254','1b1034'],
+      light:['ffffff','fafeff','f6faff','ede8ff','d1c2ff'],
+      blue:['ceffff','77faff','45d6f4','2b8be3','4941a7'],
+      lilac:['fff2ff','ffd9fb','f9aaf4','d96be9','9751b6'],
+      violet:['ffd3fa','ff92d7','f856ae','cf358d','892c79'],
+      grape:['ff92df','ec59cc','b735b9','79249c','511a6d'],
+      lime:['ffebfb','ffb0e7','ff75bc','f43c9c','982375'],
+      hair:['ffffff','f4eeff','dfd5ff','ac98f1','7363b5'],
+      porcelain:['fff6ff','fff0ff','f9ddfc','d2b5f5','ab8cd4'],
+      onyx:['6b579f','493879','32255a','251745','130d2a'],
+      glass:['edfcff','a1ecff','65c7ff','359fef','4262d9'],
+      glow:['fffcff','fff1fa','ffd8fe','ffa4ed','fe88db']
+    },
+    cloud:true,paint:(s,time,opt)=>paintViolet(s,time,opt)
+  }
+}
+const defaultSkin='violet'
+function savedSkin(key){return Object.hasOwn(skins,key)?key:'minimal'}
+function skinChoice(key){
+  return '<span class="skinSample" data-look="'+key+'" aria-hidden="true"></span>'+skins[key].name
+}
+function skinShortcut(){
+  const ids=Object.keys(skins),id=ids[(ids.indexOf(settings().skin)+1)%ids.length]
+  return btn('skin',skinChoice(id),'skinShortcut',id,false,'切换到'+skins[id].name+'皮肤')
+}
+function applySkin(key){
+  const skin=skins[key]
+  if(!skin||document.documentElement.dataset.skin===key)return
+  useMaterials(skin)
+  document.documentElement.dataset.skin=key
+  document.querySelector('meta[name="theme-color"]').content='#'+skin.floor
+  for(const id of ['sky','splats'])$(id).hidden=!skin.paint
+  portraits.clear()
+  exhibitSurface=null
+  resize()
+}
+
+'use strict'
+// All meshes share a world-space Z axis. Orthographic camera, one hard planar shadow pass,
+// flat face colours and a separate depth-tested ink pass for creases and silhouettes.
+const $=id=>document.getElementById(id),canvas=$('world'), overlay=$('marks'),ctx=overlay.getContext('2d')
+const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
+const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4),16)/255]
+let ground,shadow,ink,palette,softEdge,seam,markColors,materials
+function useMaterials(skin){
+ materials=skin
+ ground=rgb(skin.floor);shadow=rgb(skin.shadow);ink=rgb(skin.ink)
+ softEdge=rgb(skin.soft);seam=rgb(skin.seam);markColors=skin.marks
+ palette=Object.fromEntries(Object.entries(skin.tones).map(([k,v])=>[k,v.map(rgb)]))
+}
+useMaterials(skins.minimal)
+let W,H,D,S,A,B,scale0,cx,cy
+const view={zoom:1,x:0,y:0,low:false}
+let C,V
+function camera(arena=view.arena){
+ view.arena=!!arena
+ if(arena){
+  // Diagonal approaches leave the top and bottom centre clear for the HUD.
+  A=cos(.76);B=sin(.76)
+  C=mix(.79,.63,clamp((W/H-.55)/1.13));V=Math.sqrt(1-C*C)
+  const margins=H<480?76:134
+  scale0=Math.min((W-24)/clamp(W/H*19,24.8,32),(H-margins)/(C*26.6+1.25))
+  S=scale0*view.zoom
+  cx=W*.5+view.x
+  cy=H*.5+view.y+S*.48
+  return
+ }
+ const ratio=W/H,theta=clamp(.14+(ratio-.58)*.79,.105,1.13)
+ A=cos(theta);B=sin(theta)
+ C=mix(.795,.695,clamp((ratio-.56)*1.45));V=Math.sqrt(1-C*C)
+ const top=H<480?55:82,foot=H<480?43:72
+ const spanX=(ratio<.68?11.95:11.5)*A+(ratio<.68?11.85:14.2)*B,spanY=(10.5*B+13.1*A)*C
+ scale0=Math.min((W-16)/spanX,(H-top-foot)/(spanY+.22))
+ S=scale0*view.zoom
+ cx=W*.5+view.x-S*B*5.88
+ cy=(H+top-foot)*.5+view.y+S*(C*A*5.88+.44)
+}
+function project(x,y,z=0){return [cx+S*(A*x+B*y),cy+S*(C*(B*x-A*y)-V*z)]}
+function unproject(x,y){
+ const u=(x-cx)/S,v=(y-cy)/S/C
+ return [A*u+B*v,B*u-A*v]
+}
+function resize(){
+ W=innerWidth;H=innerHeight;D=Math.min(2,Math.max(1,devicePixelRatio))
+ // At 1×, a crease can be thinner than one screen pixel. Resolve the world at
+ // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
+ const native=Math.min(2,devicePixelRatio)
+ const target=native<1.6?Math.max(1,2*native):native
+ const renderScale=materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ canvas.width=Math.max(1,Math.round(W*renderScale))
+ canvas.height=Math.max(1,Math.round(H*renderScale))
+ overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
+ ctx.setTransform(D,0,0,D,0,0);camera()
+}
+const flat=gl?null:canvas.getContext('2d')
+let program,buffer,dim,vertexColor
+if(gl){
+ const shader=(type,source)=>{
+  const o=gl.createShader(type);gl.shaderSource(o,source);gl.compileShader(o)
+  if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o))
+  return o
+ }
+ program=gl.createProgram()
+ gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec3 p,col; uniform vec2 wh; varying lowp vec3 c; void main(){gl_Position=vec4(p.xy/wh*vec2(2.,-2.)+vec2(-1.,1.),-p.z/64.,1.);c=col;}'))
+ gl.attachShader(program,shader(gl.FRAGMENT_SHADER,'precision mediump float; varying lowp vec3 c; void main(){gl_FragColor=vec4(c,1.);}'))
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+ dim=gl.getUniformLocation(program,'wh')
+ for(const [attr,off] of [['p',0],['col',12]]){
+  const a=gl.getAttribLocation(program,attr)
+  if(attr==='col')vertexColor=a
+  gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,off)
+ }
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+}
+class Triangles{
+ constructor(){this.data=new Float32Array(70000);this.n=0}
+ tri(a,b,c,tone){
+  if(this.n+18>this.data.length){
+   const bigger=new Float32Array(this.data.length*2);bigger.set(this.data);this.data=bigger
+  }
+  this.vertex(a,tone);this.vertex(b,tone);this.vertex(c,tone)
+ }
+ vertex(p,c){
+  const f=this.data;let n=this.n
+  f[n++]=p[0];f[n++]=p[1];f[n++]=p[2];f[n++]=c[0];f[n++]=c[1];f[n++]=c[2];this.n=n
+ }
+ draw(pilotBegin=this.n){
+  if(!this.n)return
+  gl.bufferData(gl.ARRAY_BUFFER,this.data.subarray(0,this.n),gl.DYNAMIC_DRAW)
+  gl.drawArrays(gl.TRIANGLES,0,pilotBegin/6)
+  if(pilotBegin<this.n){
+   // Paint a pale silhouette only where the scene hides the pilot. Test against
+   // the scene depth without writing to it, then draw the visible facets normally.
+   const first=pilotBegin/6,count=(this.n-pilotBegin)/6
+   gl.depthMask(false)
+   gl.depthFunc(gl.GREATER)
+   gl.disableVertexAttribArray(vertexColor)
+   gl.vertexAttrib3f(vertexColor,.67,.76,1)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+   gl.enableVertexAttribArray(vertexColor)
+   gl.depthFunc(gl.LEQUAL)
+   gl.depthMask(true)
+   gl.drawArrays(gl.TRIANGLES,first,count)
+  }
+  this.n=0
+ }
+}
+const shadows=new Triangles(),faces=new Triangles(),lines=new Triangles()
+function flush(pilotBegin=faces.n,pilotLines=lines.n){
+ if(materials.cloud)return drawMist()
+ if(gl){
+  gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(dim,W,H)
+  if(materials.paint)gl.clearColor(0,0,0,0);else gl.clearColor(...ground,1)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  shadows.draw();faces.draw(pilotBegin);lines.draw()
+ }else{
+  flushSoftware(pilotBegin)
+ }
+}
+// Canvas fallback. Interpolate depth over each scanline; sorting whole triangles
+// by their centres can put a character's far sleeve in front of the torso.
+let raster=null
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1
+function pixel(r,g,b){
+ const x=Math.round(255*r),y=Math.round(255*g),z=Math.round(255*b)
+ return littleEndian?0xff000000|z<<16|y<<8|x:x<<24|y<<16|z<<8|255
+}
+function flushSoftware(pilotBegin,target=flat,width=W,height=H,surface=null){
+ const w=target.canvas.width,h=target.canvas.height
+ if(target===flat)surface=raster
+ if(!surface||surface.image.width!==w||surface.image.height!==h){
+  const image=target.createImageData(w,h)
+  surface={image,rgba:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)}
+  if(target===flat)raster=surface
+ }
+ const {image,rgba,depth}=surface
+ rgba.fill(materials.paint&&target===flat?0:pixel(...ground))
+ depth.fill(-64)
+ const xScale=w/width,yScale=h/height
+ const ghost=pixel(.67,.76,1)
+ function paint(layer,first,end,mode){
+  const data=layer.data
+  for(let index=first;index<end;index+=18){
+   let a=index,b=a+6,c=a+12,tmp
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   if(data[b+1]>data[c+1]){tmp=b;b=c;c=tmp}
+   if(data[a+1]>data[b+1]){tmp=b;b=a;a=tmp}
+   const xa=data[a]*xScale-.5,xb=data[b]*xScale-.5,xc=data[c]*xScale-.5
+   const ya=data[a+1]*yScale-.5,yb=data[b+1]*yScale-.5,yc=data[c+1]*yScale-.5
+   const start=Math.max(0,Math.ceil(ya)),stop=Math.min(h,Math.ceil(yc))
+   if(stop<=start||Math.max(xa,xb,xc)<0||Math.min(xa,xb,xc)>=w)continue
+   const za=data[a+2],zb=data[b+2],zc=data[c+2]
+   const area=(xb-xa)*(yc-ya)-(xc-xa)*(yb-ya)
+   if(Math.abs(area)<1e-6)continue
+   const dzdx=((zb-za)*(yc-ya)-(zc-za)*(yb-ya))/area
+   const dzdy=((zc-za)*(xb-xa)-(zb-za)*(xc-xa))/area
+   const ac=(xc-xa)/(yc-ya),ab=yb>ya?(xb-xa)/(yb-ya):0,bc=yc>yb?(xc-xb)/(yc-yb):0
+   const color=pixel(data[a+3],data[a+4],data[a+5])
+   for(let row=start;row<stop;row++){
+    const x1=xa+(row-ya)*ac,x2=row<yb?xa+(row-ya)*ab:xb+(row-yb)*bc
+    const x=Math.max(0,Math.ceil(Math.min(x1,x2))),right=Math.min(w,Math.ceil(Math.max(x1,x2)))
+    if(right<=x)continue
+    const from=w*row+x,to=w*row+right
+    if(mode===0){rgba.fill(color,from,to);continue}
+    let z=za+dzdx*(x-xa)+dzdy*(row-ya)
+    for(let k=from;k<to;k++,z+=dzdx){
+     if(mode===2){if(z<depth[k])rgba[k]=ghost}
+     else if(z>=depth[k]-1e-6){depth[k]=z;rgba[k]=color}
+    }
+   }
+  }
+ }
+ paint(shadows,0,shadows.n,0)
+ paint(faces,0,pilotBegin,1)
+ paint(faces,pilotBegin,faces.n,2)
+ paint(faces,pilotBegin,faces.n,1)
+ paint(lines,0,lines.n,1)
+ shadows.n=faces.n=lines.n=0
+ target.putImageData(image,0,0)
+ return surface
+}
+function edge(a,b,w,tone){
+ const x=a[0]-b[0],y=a[1]-b[1],len=Math.hypot(x,y)
+ if(len<.25)return
+ // Bias by a fraction of a screen pixel. A large depth offset exposes hidden
+ // strokes through the pod walls when a nearly end-on edge turns toward us.
+ const dx=y*w*.5/len,dy=-x*w*.5/len,d=.36/S
+ const v=[a[0]+dx,a[1]+dy,a[2]+d],u=[b[0]-dx,b[1]-dy,b[2]+d]
+ lines.tri(v,u,[a[0]-dx,a[1]-dy,a[2]+d],tone)
+ lines.tri(v,u,[b[0]+dx,b[1]+dy,b[2]+d],tone)
+}
+const origin=[0,0,0,1,0,0,0,1,0,0,0,1]
+function turn(m,x,y,z){
+ return [m[3]*x+m[6]*y+m[9]*z,m[4]*x+m[7]*y+m[10]*z,m[5]*x+m[8]*y+m[11]*z]
+}
+function joint(m,x,y,z,a=0,pitch=0,roll=0){
+ const u=turn(m,x,y,z),a0=cos(a),a1=sin(a),c=cos(pitch),s=sin(pitch),r=cos(roll),q=sin(roll)
+ return [u[0]+m[0],u[1]+m[1],u[2]+m[2],
+  ...turn(m,a0*r+a1*s*q,-a1*r+a0*s*q,-c*q),
+  ...turn(m,a1*c,a0*c,s),...turn(m,a0*q-a1*s*r,-a1*q-a0*s*r,c*r)]
+}
+const at=(...args)=>joint(origin,...args)
+const cache=new Map()
+function solid(poly,top=1,offset=0,cap=true){
+ const n=poly.length,pts=[],sides=[],edges=new Map()
+ for(let z=0;z<=1;z++)for(const [x,y] of poly)pts.push([x*(z?top:1),y*(z?top:1)+z*offset,z-.5])
+ for(let i=0;i<n;i++){const j=(i+1)%n;sides.push([i,j,j+n,i+n])}
+ if(cap){
+  const a=poly.map((_,i)=>i);sides.push(a.map(i=>i+n),a.reverse())
+ }else{
+  pts.push([0,0,-.5],[0,0,.5])
+  for(let i=0;i<n;i++){const j=(i+1)%n;sides.push([2*n,j,i],[2*n+1,n+i,n+j])}
+ }
+ sides.forEach((f,i)=>{
+  for(let j=0;j<f.length;j++){
+   const a=f[j],b=f[(j+1)%f.length]
+   if(a>=2*n||b>=2*n)continue
+   const k=Math.min(a,b)*1000+Math.max(a,b)
+   if(edges.has(k))edges.get(k).push(i)
+   else edges.set(k,[a,b,i])
+  }
+ })
+ return {pts,sides,edges:[...edges.values()],cap,top,offset,corners:n}
+}
+function mesh(n=4,top=1,offset=0){
+ const key=[n,top,offset].join('/')
+ if(!cache.has(key)){
+  const poly=n===4?[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]:Array.from({length:n},(_,i)=>[cos(i*TAU/n)*.5,sin(i*TAU/n)*.5])
+  cache.set(key,solid(poly,top,offset))
+ }
+ return cache.get(key)
+}
+function scaled(m,x,y=x,z=x){
+ return m.slice(0,3).concat(m.slice(3,6).map(v=>v*x),m.slice(6,9).map(v=>v*y),m.slice(9,12).map(v=>v*z))
+}
+function shape(m,g,w,d,h,color='white',pen=1,shade=true){
+ if(materials.cloud)return mistModels.part(m,g,w,d,h,color,shade)
+ const pts=[],drops=[],front=[],col=palette[color]
+ for(const [x,y,z] of g.pts){
+  const p=turn(m,x*w,y*d,z*h),X=p[0]+m[0],Y=p[1]+m[1],Z=p[2]+m[2]
+  const a=X*A+Y*B,b=X*B-Y*A
+  const u=cx+S*a,v=cy+S*(C*b-V*Z)
+  pts.push([u,v,b*V+C*Z])
+  if(shade)drops.push([u+S*Z*.85,v+S*Z*(V-.43),-40])
+ }
+ for(const f of g.sides){
+  const a=pts[f[0]],b=pts[f[1]],c=pts[f[2]]
+  const x=(b[0]-a[0])/S,y=(b[1]-a[1])/S,z=b[2]-a[2]
+  const l=(c[0]-a[0])/S,r=(c[1]-a[1])/S,t=c[2]-a[2]
+  const nx=z*r-y*t,ny=x*t-z*l,nz=y*l-x*r
+  front.push(nz>0)
+  if(nz<=0){
+   if(shade)for(let j=2;j<f.length;j++)shadows.tri(drops[f[0]],drops[f[j-1]],drops[f[j]],shadow)
+   continue
+  }
+  const light=(-.85*nx+(.43*C-V)*ny+(.43*V+C)*nz)/(Math.hypot(nx,ny,nz)||1)
+  const tint=col[light>1.15?0:light>.74?1:light>.19?2:light>-.65?3:4]
+  for(let j=2;j<f.length;j++){
+   faces.tri(a,pts[f[j-1]],pts[f[j]],tint)
+   if(shade)shadows.tri(drops[f[0]],drops[f[j-1]],drops[f[j]],shadow)
+  }
+ }
+ if(pen>0){
+  const width=clamp(S*.018,.94,1.55)*pen
+  for(const [a,b,c,d] of g.edges){
+   if(front[c]!==front[d])edge(pts[a],pts[b],width,ink)
+   else if(front[c]&&pen>=.68)edge(pts[a],pts[b],width*.67,pen<.92?softEdge:seam)
+  }
+ }
+}
+const box=(m,w,d,h,col='white',top=1,pen=1,offset=0)=>shape(m,mesh(4,top,offset),w,d,h,col,pen)
+const disc=(m,w,d,h,col='white',n=12,top=1,pen=.8)=>shape(m,mesh(n,top),w,d,h,col,pen)
+
+'use strict'
+
+// Violet models are articulated clouds of 3D Gaussians. Sample in local
+// rest space so spots stay attached to their parts as joints rotate.
+const mistModels=(()=>{
+  const templates=new WeakMap()
+  function profileFor(g){
+    if(g.rings)return [[g.rings[0][0],0],...g.rings,[g.rings.at(-1)[0],0]]
+    const top=g.top
+    if(!g.cap)return [[-.42,0],[-.32,.29],[0,.49],[.32,.29],[.42,0]]
+    return [[-.5,0],[-.5,.38],[-.44,.5],[.41,top*.5],[.5,top*.38],[.5,0]]
+  }
+  function template(g,around,across){
+    let store=templates.get(g)
+    if(!store){store=new Map();templates.set(g,store)}
+    const key=around*1024+across
+    if(store.has(key))return store.get(key)
+    // Corner cutting rounds the profile itself, including the rims of the
+    // tower bases. No triangle centres or face normals enter this pass.
+    let curve=profileFor(g)
+    for(let k=0;k<2;k++){
+      const next=[curve[0]]
+      for(let i=1;i<curve.length;i++)for(const t of [.25,.75]){
+        const a=curve[i-1],b=curve[i]
+        next.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])
+      }
+      curve=[...next,curve.at(-1)]
+    }
+    const lengths=[0]
+    for(let i=1;i<curve.length;i++){
+      const [z,r]=curve[i],[pz,pr]=curve[i-1]
+      lengths.push(lengths[i-1]+Math.hypot((z-pz)*across,(r-pr)*around/Math.PI))
+    }
+    const rows=Math.max(3,Math.ceil(lengths.at(-1)))
+    const step=lengths.at(-1)/rows,profile=t=>{
+      let i=1
+      while(i<lengths.length-1&&lengths[i]<t)i++
+      const f=(t-lengths[i-1])/(lengths[i]-lengths[i-1]||1)
+      return [mix(curve[i-1][0],curve[i][0],f),mix(curve[i-1][1],curve[i][1],f)]
+    }
+    const points=[],rand=seeded(32912+key)
+    for(let i=0;i<rows;i++){
+      const mid=(i+.5)*step
+      const [z,r]=profile(mid),[za,ra]=profile(mid-step*.5),[zb,rb]=profile(mid+step*.5)
+      const n=Math.max(1,Math.round(around*r*2))
+      for(let j=0;j<n;j++){
+        const theta=TAU*(j+i*.381+(rand()-.5)*.34)/n
+        const jitter=(rand()-.5)*.39
+        const c=cos(theta),s=sin(theta),square=g.corners===4?.34:0
+        const gear=g.cap?1:.90+.11*cos(12*theta)
+        const x=c*(1+square*s*s)*gear,y=s*(1+square*c*c)*gear
+        const radius=r+(rb-ra)*jitter,height=z+(zb-za)*jitter
+        const dx=-s*(1+square*(s*s-2*c*c))*gear
+        const dy=c*(1+square*(c*c-2*s*s))*gear
+        const tilt=g.offset||0
+        const arc=Math.min(TAU/n,2.3)*r
+        // Two independent tangents span each anisotropic kernel.
+        points.push(x*radius,y*radius+tilt*(height+.5),height,
+          dx*arc,dy*arc,x*(rb-ra),y*(rb-ra)+tilt*(zb-za),zb-za,
+          rand(),rand())
+      }
+    }
+    const data=new Float32Array(points)
+    if(store.size>=32)store.delete(store.keys().next().value)
+    store.set(key,data)
+    return data
+  }
+
+  // Project the covariance to two screen axes, then draw in depth order.
+  // The orthographic camera makes the Jacobian constant for one joint.
+  const stride=9,levels=16384,head=new Int32Array(levels)
+  let slots=8192,links=new Int32Array(slots),raw=new Float32Array(slots*stride),ordered=new Float32Array(slots*stride)
+  let count=0,foreground=false,catalogue=false
+  function emit(x,y,z,u,v,w,r,g,b,opacity){
+    if(count===slots){
+      slots*=2
+      const data=new Float32Array(slots*stride),next=new Int32Array(slots)
+      data.set(raw);next.set(links);links=next;raw=data;ordered=new Float32Array(data.length)
+    }
+    const layer=clamp(8192+Math.floor(z*240),0,levels-1)
+    links[count]=head[layer];head[layer]=count+1
+    let k=count++*stride
+    raw[k++]=x;raw[k++]=y;raw[k++]=u;raw[k++]=v;raw[k++]=w
+    raw[k++]=r;raw[k++]=g;raw[k++]=b;raw[k]=opacity
+  }
+  function order(){
+    let j=0
+    for(let i=0;i<levels;i++){
+      for(let p=head[i]-1;p>=0;p=links[p]-1){
+        const from=p*stride
+        for(let k=from;k<from+stride;k++)ordered[j++]=raw[k]
+      }
+      head[i]=0
+    }
+    count=0;foreground=catalogue=false
+    return ordered.subarray(0,j)
+  }
+  function part(m,g,w,d,h,color,shade){
+    const X=cx+S*(A*m[0]+B*m[1]),side=B*m[0]-A*m[1]
+    const Y=cy+S*(C*side-V*m[2])
+    const Z=side*V+C*m[2]+(foreground?24:0)
+    const scale=S*Math.hypot(m[3],m[4],m[5])
+    const wide=w*scale,deep=d*scale,high=h*scale
+    const span=Math.max(wide,deep,high)
+    if(span<.05||!catalogue&&(X<-span||Y<-span||X>W+span||Y>H+span))return
+    const xx=S*w*(A*m[3]+B*m[4]),yx=S*d*(A*m[6]+B*m[7]),zx=S*h*(A*m[9]+B*m[10])
+    const bx=B*m[3]-A*m[4],by=B*m[6]-A*m[7],bz=B*m[9]-A*m[10]
+    const xy=S*w*(C*bx-V*m[5]),yy=S*d*(C*by-V*m[8]),zy=S*h*(C*bz-V*m[11])
+    const xz=S*w*(V*bx+C*m[5]),yz=S*d*(V*by+C*m[8]),zz=S*h*(V*bz+C*m[11])
+    const col=palette[color]
+    const feature=foreground||scale>120&&span<scale*.61
+    const spacing=catalogue?3.3:view.low&&!feature?5.8:feature?clamp(scale*.019,1.65,4.2):
+      clamp(2.05+scale*.038,2.33,7.2)
+    if(!catalogue&&shade&&wide+deep>scale*.95&&high>scale*.15&&span>9){
+      const footprint=(wide+deep)*.21
+      emit(X+S*.15*m[2],Y+V*S*m[2],-31,footprint,0,footprint*C,.035,.014,.11,.33)
+    }
+    const floor=catalogue?.15:Math.max(.29,W/canvas.width*.4)
+    if(span<spacing*1.13){
+      const a=.085*(xx*xx+yx*yx+zx*zx)+floor*floor
+      const b=.085*(xx*xy+yx*yy+zx*zy)
+      const c=.085*(xy*xy+yy*yy+zy*zy)+floor*floor
+      const u=Math.sqrt(a),v=b/u
+      emit(X,Y,Z,u,v,Math.sqrt(Math.max(.01,c-v*v)),...col[1],.98)
+      return
+    }
+    const around=clamp(2*Math.ceil(Math.PI*Math.max(wide,deep)/spacing*.5),5,140)
+    const across=clamp(Math.ceil(high/spacing),1,52)
+    const data=template(g,around,across)
+    for(let i=0;i<data.length;i+=10){
+      const ax=xx*data[i+3]+yx*data[i+4],ay=xy*data[i+3]+yy*data[i+4]
+      const ux=xx*data[i+5]+yx*data[i+6]+zx*data[i+7]
+      const uy=xy*data[i+5]+yy*data[i+6]+zy*data[i+7]
+      const nz=ay*ux-ax*uy
+      if(nz<=0)continue
+      const az=xz*data[i+3]+yz*data[i+4],uz=xz*data[i+5]+yz*data[i+6]+zz*data[i+7]
+      const nx=az*uy-ay*uz,ny=ax*uz-az*ux
+      const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-12)
+      const edge=1-nz*inv
+      const px=xx*data[i]+yx*data[i+1]+zx*data[i+2]+X
+      const py=xy*data[i]+yy*data[i+1]+zy*data[i+2]+Y
+      const pz=(xz*data[i]+yz*data[i+1]+zz*data[i+2])/S+Z
+      const seed=data[i+8],noise=data[i+9]
+      const light=(-.51*nx-.72*ny+.46*nz)*inv
+      const value=clamp(2.98-3.18*light+.53*(noise-.5),0,3.999)
+      const lo=Math.floor(value),f=value-lo,c0=col[lo],c1=col[lo+1]
+      const rim=edge*edge*.49
+      const r=mix(c0[0],c1[0],f)+rim*.31
+      const green=mix(c0[1],c1[1],f)+rim*.33
+      const blue=mix(c0[2],c1[2],f)+rim*.64
+      // Cov = T diag(sigma^2) T^t + a pixel footprint. The Cholesky
+      // factor keeps both foreshortening and rotation without eigensolves.
+      const variance=.285+.18*seed
+      const thickness=floor*floor+(.028+.025*edge)*Math.min(spacing*spacing,ax*ax+ay*ay+ux*ux+uy*uy)
+      const u=Math.sqrt((ax*ax+ux*ux)*variance+thickness)
+      const v=(ax*ay+ux*uy)*variance/u
+      const radius=Math.sqrt(Math.max(.01,(ay*ay+uy*uy)*variance+thickness-v*v))
+      emit(px,py,pz,u,v,radius,r,green,blue,.9+.1*noise)
+      if(!view.low&&span>20&&seed<.13&&edge>.39&&color!=='onyx'){
+        const off=(.95+noise*2.9)*Math.min(spacing,span*.13)
+        const size=clamp(spacing*.151,.54,1.23)
+        emit(px+off*nx*inv,py+off*ny*inv,pz+.005,size,0,size,r+.18,green+.22,blue+.21,.38+.48*noise)
+      }
+    }
+  }
+  return {part,order,hero(){foreground=true},gallery(){catalogue=true}}
+})()
+
+function initMistGPU(){
+  const inst=gl.getExtension('ANGLE_instanced_arrays')
+  const prog=gl.createProgram()
+  function shader(type,code){
+    const s=gl.createShader(type)
+    gl.shaderSource(s,code);gl.compileShader(s)
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+    gl.attachShader(prog,s);gl.deleteShader(s)
+  }
+  shader(gl.VERTEX_SHADER,`
+    attribute vec2 corner, center;
+    attribute vec3 axes;
+    attribute vec4 pigment;
+    uniform vec2 extent;
+    varying mediump vec2 delta;
+    varying lowp vec4 tone;
+    void main(){
+      delta=corner;
+      tone=pigment;
+      vec2 p=center+corner.x*axes.xy+vec2(0.,corner.y*axes.z);
+      gl_Position=vec4(p/extent*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+    }`)
+  shader(gl.FRAGMENT_SHADER,`
+    precision mediump float;
+    varying mediump vec2 delta;
+    varying lowp vec4 tone;
+    void main(){
+      float a=tone.a*exp(-.5*dot(delta,delta));
+      gl_FragColor=vec4(tone.rgb*a,a);
+    }`)
+  gl.linkProgram(prog)
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+  const extent=gl.getUniformLocation(prog,'extent')
+  const corners=gl.createBuffer(),splats=gl.createBuffer()
+  const attrs=['corner','center','axes','pigment'].map(k=>gl.getAttribLocation(prog,k))
+  const meshAttrs=[gl.getAttribLocation(program,'p'),vertexColor]
+  const quad=new Float32Array([-3,-3,3,-3,-3,3,3,3])
+  gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,quad,gl.STATIC_DRAW)
+  let expanded=new Float32Array(0)
+  return data=>{
+    gl.useProgram(prog)
+    gl.uniform2f(extent,W,H)
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+    for(const loc of attrs)gl.enableVertexAttribArray(loc)
+    if(inst){
+      gl.bindBuffer(gl.ARRAY_BUFFER,corners)
+      gl.vertexAttribPointer(attrs[0],2,gl.FLOAT,false,0,0)
+      gl.bindBuffer(gl.ARRAY_BUFFER,splats)
+      gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW)
+      for(let i=1;i<4;i++){
+        gl.vertexAttribPointer(attrs[i],i+1,gl.FLOAT,false,36,[0,0,8,20][i])
+        inst.vertexAttribDivisorANGLE(attrs[i],1)
+      }
+      inst.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP,0,4,data.length/9)
+      for(let i=1;i<4;i++)inst.vertexAttribDivisorANGLE(attrs[i],0)
+    }else{
+      // WebGL 1 without instancing uses the same kernel and sorted samples.
+      const len=data.length/9*66
+      if(expanded.length<len)expanded=new Float32Array(len*2)
+      let dest=0
+      const sequence=[0,2,4,4,2,6]
+      for(let i=0;i<data.length;i+=9)for(const v of sequence){
+        expanded[dest++]=quad[v];expanded[dest++]=quad[v+1]
+        for(let j=i;j<i+9;j++)expanded[dest++]=data[j]
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,splats)
+      gl.bufferData(gl.ARRAY_BUFFER,expanded.subarray(0,len),gl.STREAM_DRAW)
+      for(let i=0;i<4;i++)gl.vertexAttribPointer(attrs[i],[2,2,3,4][i],gl.FLOAT,false,44,[0,8,16,28][i])
+      gl.drawArrays(gl.TRIANGLES,0,len/11)
+    }
+    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
+    for(const loc of attrs)gl.disableVertexAttribArray(loc)
+    gl.useProgram(program)
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+    for(let i=0;i<meshAttrs.length;i++){
+      const loc=meshAttrs[i]
+      gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,i*12)
+    }
+  }
+}
+let mistGPU,mistFrame
+const falloff=Float32Array.from({length:2305},(_,i)=>Math.exp(-i/512))
+// A CPU compositor for the catalogue and devices without WebGL. Pixels are
+// accumulated with premultiplied alpha and unpremultiplied for ImageData.
+function rasterMist(data,target,width,height,surface,fit=false){
+  const w=target.canvas.width,h=target.canvas.height
+  if(!surface||surface.width!==w||surface.height!==h)surface=target.createImageData(w,h)
+  const pixels=surface.data
+  pixels.fill(0)
+  let sx=w/width,sy=h/height,ox=0,oy=0
+  if(fit){
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+    for(let i=0;i<data.length;i+=9){
+      const r=data[i+2]*2,t=Math.hypot(data[i+3],data[i+4])*2
+      left=Math.min(left,data[i]-r);right=Math.max(right,data[i]+r)
+      top=Math.min(top,data[i+1]-t);bottom=Math.max(bottom,data[i+1]+t)
+    }
+    sx=sy=.89*Math.min(w/(right-left),h/(bottom-top))
+    ox=w*.5-(left+right)*sx*.5;oy=h*.5-(top+bottom)*sy*.5
+  }
+  for(let i=0;i<data.length;i+=9){
+    const x=ox+data[i]*sx-.5,y=oy+data[i+1]*sy-.5
+    const a=data[i+2]*sx,b=data[i+3]*sy,c=data[i+4]*sy
+    const radius=Math.sqrt(b*b+c*c)
+    const y0=Math.max(0,Math.ceil(y-3*radius)),y1=Math.min(h,Math.ceil(y+3*radius))
+    const red=data[i+5]*255,green=data[i+6]*255,blue=data[i+7]*255
+    const shear=a*b/(radius*radius),sigma=a*c/radius
+    for(let j=y0;j<y1;j++){
+      const dx=x+shear*(j-y),dv=(j-y)/radius
+      const extent=sigma*Math.sqrt(Math.max(0,9-dv*dv))
+      const start=Math.max(0,Math.ceil(dx-extent)),end=Math.min(w,Math.ceil(dx+extent))
+      for(let k=start;k<end;k++){
+        const du=(k-dx)/sigma
+        const alpha=data[i+8]*falloff[Math.floor(256*(du*du+dv*dv))]
+        const index=4*(j*w+k),keep=1-alpha
+        pixels[index]=red*alpha+pixels[index]*keep
+        pixels[index+1]=green*alpha+pixels[index+1]*keep
+        pixels[index+2]=blue*alpha+pixels[index+2]*keep
+        pixels[index+3]=255*alpha+pixels[index+3]*keep
+      }
+    }
+  }
+  for(let i=0;i<pixels.length;i+=4){
+    const a=pixels[i+3]
+    if(!a||a===255)continue
+    pixels[i]*=255/a;pixels[i+1]*=255/a;pixels[i+2]*=255/a
+  }
+  target.putImageData(surface,0,0)
+  return surface
+}
+function drawMist(){
+  const data=mistModels.order()
+  if(gl){
+    if(!mistGPU)mistGPU=initMistGPU()
+    mistGPU(data)
+  }else mistFrame=rasterMist(data,flat,W,H,mistFrame)
+}
+
+'use strict'
+
+// A revolved low-poly profile with a continuous silhouette and no strokes across smooth bands.
+const profileCache=new Map()
+function profileMesh(rings,n){
+  const key=n+';'+rings.join(',')
+  if(profileCache.has(key))return profileCache.get(key)
+  const pts=[],sides=[],pairs=new Map()
+  rings.forEach(([z,r],i)=>{
+    for(let j=0;j<n;j++){
+      const a=TAU*(j+.5)/n
+      pts.push([sin(a)*r,-cos(a)*r,z])
+      if(i){
+        const b=(i-1)*n+j,d=(i-1)*n+(j+1)%n
+        sides.push([b,d,d+n,b+n])
+      }
+    }
+  })
+  const list=Array.from({length:n},(_,i)=>i)
+  sides.push(list.map(j=>j+(rings.length-1)*n),list.reverse())
+  sides.forEach((poly,k)=>{
+    for(let j=0;j<poly.length;j++){
+      const a=poly[j],b=poly[(j+1)%poly.length],id=Math.min(a,b)*n*rings.length+Math.max(a,b)
+      if(pairs.has(id))pairs.get(id).push(k)
+      else pairs.set(id,[a,b,k])
+    }
+  })
+  const g={pts,sides,rings,cap:true,edges:[...pairs.values()]}
+  profileCache.set(key,g)
+  return g
+}
+function profile(m,w,d,h,col,rings,n=10,pen=.64) {
+  shape(m,profileMesh(rings,n),w,d,h,col,pen)
+}
+function oval(m,w,d,h,col,n=8,pen=.52){
+  profile(m,w,d,h,col,[[-.48,.16],[-.33,.38],[0,.5],[.34,.38],[.48,.16]],n,pen)
+}
+// Flat inset on the front of the face. Local -Y points toward the front.
+function inset(m,x,y,z,w,h,color,rotation=0,depth=.012){
+  disc(joint(m,x,y,z,0,Math.PI*.5,rotation),w,h,depth,color,12,1,0)
+}
+function arcModel(m,r,thick,col,segments,skip=0,spin=0){
+  for(let j=0;j<segments-skip;j++){
+    const a=TAU*(j+.5+skip/2)/segments+spin
+    const u=joint(m,r*sin(a),r*cos(a),0,a)
+    box(u,2*r*Math.tan(Math.PI/segments)+.006,thick,thick*.78,col,1,.44)
+  }
+}
+function pilotEyes(m,accent,time,detail){
+  const blink=Math.pow(Math.max(0,cos(time*1.84+.45)),120)
+  for(const j of [-1,1]){
+    const eye=joint(m,j*.173,-.395,-.032,-j*.38)
+    const v=1-.95*blink
+    inset(eye,0,-.014,.0,.118,.18*v,'onyx')
+    if(detail&&v>.3){
+      inset(eye,0,-.023,-.012,.09,.137*v,accent)
+      inset(eye,0,-.033,.005,.062,.105*v,'onyx')
+      inset(eye,-.019,materials.cloud?-.064:-.042,.043,materials.cloud?.051:.042,.04,'light')
+      inset(eye,.019,-.042,-.04,.016,.017,'light')
+      box(joint(eye,.015*j,-.038,.071,0,0,-j*.12),.134,.012,.023,'onyx',1,0)
+      box(joint(eye,.08*j,-.035,.095,0,0,-j*.59),.052,.012,.014,'onyx',1,0)
+      for(let k=0;k<2;k++)box(joint(eye,j*(.04+.03*k),-.023,-.104,0,0,.5),.012,.012,.031,'glass',1,0)
+    }else if(v<.3)box(joint(eye,0,-.032,0),.12,.015,.019,'onyx',1,0)
+    else inset(eye,0,-.028,.026,.047,.049,'light')
+  }
+  if(detail)for(const j of [-1,1])box(joint(m,j*.016,-.383,-.161,0,0,-j*.21),.036,.015,.012,'onyx',1,0)
+}
+function pilotHead(m,origin,accent,time,detail){
+  const hair=origin==='forge'?'onyx':origin==='swarm'?'metal':'hair'
+  const trim=origin==='forge'?'violet':accent
+  profile(joint(m,0,-.06,-.032),.93,.697,.825,'porcelain',
+    [[-.46,.12],[-.36,.31],[-.23,.43],[.04,.5],[.285,.45],[.418,.26]],12,.61)
+  pilotEyes(m,trim,time,detail)
+  // Back cap, pointed locks and two ear terminals keep each pilot readable at play scale.
+  profile(joint(m,0,.071,.105),1.097,.886,.911,hair,
+    [[-.52,.25],[-.39,.415],[-.07,.5],[.18,.484],[.381,.34],[.48,.13]],12)
+  for(const j of [-1,1]){
+    for(let n=0;n<3;n++){
+      const lock=joint(m,j*(.419-n*.096),.049+n*.145,-.162,j*.27,-.13-n*.075,-j*(.21+n*.076))
+      disc(joint(lock,0,0,0,0,Math.PI),.33,.312,.51+n*.058,hair,5,.054,.55)
+    }
+    const cheek=joint(m,j*.406,-.214,-.035,j*.087,Math.PI-.163,-j*.07)
+    disc(cheek,.27,.29,.654,hair,5,.14,.65)
+    const ear=joint(m,j*.512,.038,-.003,0,0,Math.PI/2)
+    disc(ear,.318,.318,.13,'onyx',8,1,.63)
+    disc(joint(ear,0,0,j*.074),.242,.242,.044,trim,8,1,.58)
+    disc(joint(ear,0,0,j*.102),.107,.107,.039,'white',6)
+    if(origin==='forge'){
+      box(joint(m,j*.395,.098,.452,0,-.26,j*.36),.178,.224,.55,'onyx',.49,.74)
+      box(joint(m,j*.454,.153,.556,0,-.26,j*.36),.135,.19,.085,trim)
+    }else if(origin==='swarm'){
+      for(let k=-1;k<=1;k++)disc(joint(m,j*.451,.04,.323,k*.5,.68*k,j*(.9+.1*k)),.175,.163,.497,k===0?trim:'white',5,.18)
+    }
+  }
+  // The front locks slope inward above the brow.
+  for(let j=-2;j<=2;j++){
+    const x=j*.175
+    const length=[.4,.31,.438,.323,.41][j+2]
+    const z=.319+.022*cos(time*2.8)-.033*Math.abs(j)
+    const fringe=joint(m,x,-.373+.025*j*j,z,-j*.26,Math.PI-.38,j*.18-.2)
+    disc(fringe,.323,.24,length,hair,5,.06,.6)
+  }
+  const band=joint(m,-.33,-.35,.272,.77,.05,-.36)
+  for(let i=0;i<2;i++)box(joint(band,.009,-.015,i*.074),.197,.067,.046,trim,1,.62)
+  if(origin==='arc'){
+    const sprout=joint(m,.058,.015,.517,0,-.23,.48+.085*sin(time*3.1))
+    disc(joint(sprout,0,0,.085),.103,.13,.26,'hair',5,.61,.56)
+    disc(joint(sprout,.105,0,.187,0,0,1.62),.105,.105,.222,'hair',5,.05,.57)
+  }
+}
+function pilot(s,time,detail=false,scale=1,decor=0) {
+  const h=s.hero,accent=formations[s.origin].color
+  const step=h.walk||0, move=h.move||0
+  const breath=sin(time*2.63)
+  const up=h.wave/.34
+  const front=-Math.atan2(B,A)+(detail?.28:.16)
+  const yaw=front+Math.atan2(sin(h.aim+Math.PI-front),cos(h.aim+Math.PI-front))*move
+  const m=scaled(at(h.x,h.y,.015,yaw),scale)
+  const yShift=move*.033
+  for(let j of [-1,1]){
+    const leg=joint(m,j*.138,-yShift,.384,0,j*move*.73*sin(step))
+    box(joint(leg,0,0,-.126),.152,.156,.282,'onyx',.85,.62)
+    const foot=joint(leg,0,-.036,-.265)
+    box(foot,.221,.305,.198,'white',.83,.78)
+    box(joint(foot,0,-.02,-.067),.221,.332,.09,'onyx',1,.73)
+    box(joint(foot,0,-.013,.072),.207,.287,.046,accent,1,.48)
+  }
+  const body=joint(m,0,-yShift,.605+breath*.014+move*.032*Math.abs(cos(step)),0,.075*move)
+  disc(body,.452,.357,.49,'onyx',8,.83,.73)
+  disc(joint(body,0,0,-.133),.683,.542,.328,'white',8,.59)
+  disc(joint(body,0,0,-.272),.701,.559,.064,accent,8,.92)
+  box(joint(body,0,-.188,.021),.13,.08,.224,'dark',1,.46)
+  diamond(joint(body,0,-.248,.043),.126,.143,accent)
+  for(const j of [-1,1]){
+    const greeting=h.cheer&&j<0?1.42+.29*sin(time*3.3):0
+    const arm=joint(body,j*.237,0,.103,0,-j*move*.58*sin(step)-up*.84-greeting*.35,-j*(.32+.056*breath+up*.84+greeting))
+    disc(joint(arm,0,0,-.118),.219,.231,.292,'white',6,.69,.66)
+    disc(joint(arm,0,0,-.23),.23,.244,.068,'onyx',6,1,.62)
+    oval(joint(arm,0,-.006,-.308),.167,.213,.197,'metal',7)
+  }
+  // Two independently hinged scarf tails rather than a billboard.
+  const neck=joint(body,0,0,.205)
+  disc(neck,.551,.479,.162,accent,9,.94,.75)
+  for(const j of [-1,1]){
+    const knot=joint(neck,-.172,.147,0,-.39,0,.41*j)
+    let tip=knot
+    for(let n=0;n<3;n++){
+      const wind=.14*sin(time*4-n*.69+j)+move*.34
+      tip=joint(tip,-.019,0,0,n?.024:-.23,n?wind*.35:-.66+wind)
+      box(joint(tip,0,.123,0),.133,.25,.034,n===2&&j===1?'white':accent,1,.58)
+      tip=joint(tip,0,.24,0)
+    }
+  }
+  const head=joint(body,0,0,.645,detail?.08*sin(time*.89):.06*sin(time*1.3),-.165-.075*breath,.03*sin(time*1.6)+(h.cheer?.095:0))
+  pilotHead(head,s.origin,accent,time,detail)
+  const halo=joint(body,0,.395-.23*up,.7+.047*breath+.64*up,0,1.16-.99*up)
+  arcModel(halo,.718,.079,'metal',detail?26:14,3,time*.37)
+  arcModel(halo,.721,.098,accent,detail?26:14,detail?22:11,time*.37-.8)
+  if(decor===2)arcModel(halo,.819,.045,'white',18,4,-time*.65)
+  if(decor===1){
+    for(let j=-1;j<=1;j++)diamond(joint(head,.21*j,-.048,.703-.076*Math.abs(j)),.128,.164,'white')
+  }
+}
+
+'use strict'
+// Same footprint, chamber, revolving blade sockets and attack silhouette.
+const studies=[
+  ['葬钟','骨瓷尖拱 · 猩红圣印','f2d6ae','7b2824','ff331e',
+   'fff5df e9d6b4 9d8167 564031 241a19','ebc694 b4926a 77513c 402820 190f11','ffead6 ff9280 ff3022 cd1011 620012'],
+  ['饥瞳','活体肌腱 · 脉动复眼','ffaaa0','90222a','ff2632',
+   'f8b5a1 d66a5e 8e2b31 410c17 17060c','ffeacf f6cbaa ce8c75 774336 351928','fffddb ffac72 ff492a f11c15 941025'],
+  ['灰炉','焦黑铸铁 · 余烬炉心','ffc586','984616','ff711c',
+   'c9c2b9 887a6f 453c37 2b2524 0a0909','ffd29d d1854f 964420 512710 22150f','fffde4 ffffbd ffc75b ff6a10 dc2604'],
+  ['溺月','风化黑岩 · 幽蓝魂火','b6edee','225669','47e9ff',
+   '9fcdda 6494a9 324659 162230 0c101a','d5f7fa 96def2 408797 285062 0e202a','ffffff e6ffff 9dfaff 29e1ff 007292']
+].map(([name,caption,tint,haze,light,ivory,trim,fire],i)=>{
+  const tones={bone:ivory.split(' '),edge:trim.split(' '),ember:fire.split(' '),
+    pitch:(i===1?'ca7075 78343c 41151c 210e13 11080e':i===3?'668ca6 344658 0e202b 091019 050810':i===2?'675b54 362e2b 191819 110f0d 070609':'998879 4f413b 2d2622 151312 090708').split(' '),
+    jet:['383332','171316','100c0c','090607','060405'],shine:fire.split(' ').slice(0,2).concat(Array(3).fill(fire.split(' ')[1])),
+    tip:i===3?['e3fcff','ade9f8','92b1c8','344c63','1c2d43']:['fffbea','ffe8c6','d4b08b','88614b','322228']}
+  return {name,caption,tint,haze,light,cloud:true,tones,marks:{},ink:'090909',soft:'080808',floor:'111111',seam:'080808',shadow:'090909'}
+})
+const P=Math.PI,Q=P/2
+function post(m,z,r,h,c,top=1,n=12){disc(joint(m,0,0,z),r*2,r*2,h,c,n,top)}
+function beam(m,a,b,r,c,tip=1,n=8){
+  const [x,y,z]=b.map((v,i)=>v-a[i]),l=Math.hypot(x,y,z)
+  if(!l)return
+  disc(joint(m,a[0]+x*.5,a[1]+y*.5,a[2]+z*.5,Math.atan2(-x,-y),Math.acos(clamp(z/l,-1,1))),r,r,l,c,n,tip)
+}
+function crown(m,r,h,c,n=28){
+  for(let j=0;j<n;j++){
+    const q=joint(m,0,0,0,TAU*j/n)
+    disc(joint(q,0,r,0,0,0,Q),h,h,2.02*r*Math.tan(P/n),c,7)
+  }
+}
+function gem(m,w,h,c){
+  profile(m,w,w,h,c,[[-.56,0],[-.05,.48],[.06,.5],[.56,0]],6)
+}
+function blade(root,i,u,t,idx){
+  const a=TAU*i/3+u
+  const h=.66+.113*sin(t*2.26+i*3.7)
+  const arm=joint(root,0,0,h,a)
+  const wheel=joint(arm,0,1.54,0,-.28,-1.17+.2*sin(a+t),.23)
+  const m=joint(wheel,0,0,0,-t*2.03)
+  post(m,0,.317,.09,idx===1?'pitch':'bone')
+  for(let j=0;j<11;j++){
+    const b=joint(m,0,0,0,j*TAU/11)
+    beam(b,[0,.248,0],[.11,.416,0],.126,idx===1?'edge':'bone',.05,5)
+  }
+  for(const j of [1,-1]){
+    post(m,.059*j,.224,.034,'pitch')
+    post(m,.08*j,.126,.032,'edge')
+    post(m,.1*j,.072,.03,'ember')
+  }
+}
+function foot(m,i){
+  post(m,.08,.93,.16,'pitch',.94,8)
+  post(m,.185,.834,.068,'edge',1,8)
+  post(m,.293,.803,.159,'bone',.87,8)
+  post(m,.44,.691,.22,'pitch',.99,8)
+  post(m,.44,.711,.039,'ember',1,8)
+  for(let j=0;j<8;j++){
+    const a=joint(m,0,0,0,j*P/4)
+    if(i!==1)box(joint(a,0,-.755,.215),.175,.245,.396,'pitch',.61)
+    oval(joint(a,0,-.864,.19),.065,.071,.072,'edge')
+  }
+}
+function shrine(m,t){
+  post(m,1.29,.62,1.57,'pitch',.66)
+  post(m,2,.472,.26,'bone',1.19)
+  post(m,2.115,.592,.059,'edge')
+  post(m,2.2,.521,.12,'pitch',.86)
+  for(let j=0;j<8;j++){
+    const q=joint(m,0,0,0,j*P/4)
+    beam(q,[0,-.736,.31],[0,-.475,2.07],.205,'bone',.57)
+    beam(q,[0,-.818,.31],[0,-.521,1.92],.061,'edge',.4)
+    const r=joint(q,0,0,0,P/8)
+    beam(r,[0,-.574,.61],[0,-.434,1.79],.049,'ember')
+    for(const n of [-1,1]){
+      beam(r,[n*.168,-.479,1.45],[0,-.476,1.88],.087,'bone',.64)
+      beam(r,[n*.174,-.579,.48],[n*.168,-.479,1.45],.087,'bone')
+    }
+    const high=j%2?.39:.76
+    beam(q,[0,-.51,1.97],[0,-.55,2.35+high],.202,'bone',.023)
+    disc(joint(q,0,-.52,2.26),.216,.216,.09,'edge')
+    if(j%2===0)gem(joint(q,0,-.551,2.37+high),.092,.197,'edge')
+  }
+  // Red glass reliquary under a pierced spire.
+  post(m,2.57,.255,.75,'ember',.66)
+  for(let i=0;i<5;i++){
+    const q=joint(m,0,0,0,i*TAU/5)
+    beam(q,[0,-.342,2.13],[0,-.17,2.94],.087,'edge')
+    beam(q,[0,-.17,2.87],[0,0,3.54],.132,'bone',.01)
+  }
+  post(m,2.934,.245,.114,'pitch',.93)
+  post(m,3.002,.216,.046,'edge')
+  beam(m,[-.19,0,3.342],[.19,0,3.342],.048,'edge')
+  const dial=joint(m,0,-.675,1.56,0,Q-.11)
+  post(dial,0,.294,.115,'edge',.93)
+  post(dial,.068,.23,.044,'jet')
+  gem(joint(dial,0,0,.126,0,Q),.158,.389,'ember')
+  for(let j=0;j<12;j++){
+    const a=joint(dial,0,0,0,j*P/6)
+    box(joint(a,0,.246,.065),.02,.063,.034,'tip')
+  }
+  const halo=joint(m,0,.365,2.643,0,Q)
+  crown(halo,.88,.034,'edge',42)
+  for(let j=0;j<36;j++){
+    const b=joint(halo,0,0,0,j*TAU/36)
+    beam(b,[0,.815,0],[0,j%3?.948:1.128,0],j%3?.024:.045,'edge',.07)
+  }
+}
+function hunger(m,t){
+  const breathe=sin(t*2.1),pulse=.97+.026*breathe
+  profile(joint(m,0,0,1.35),1.18,1.18,2.1,'pitch',[[-.5,.62],[-.3,.45],[0,.43],[.32,.58],[.5,.11]])
+  for(let j=0;j<10;j++){
+    let r=joint(m,0,0,0,TAU*j/10),p=[.07,-1.08,.11]
+    for(let n=0;n<8;n++){
+      const v=n/7,x=[.17*sin(v*6+j),-(.54+.49*Math.exp(-v*7)+.09*sin(v*8+j)),.234+v*1.89]
+      beam(r,p,x,.158+.045*sin(n*1.8+t),j%2?'bone':'pitch',1.21)
+      p=x
+    }
+    for(let n=0;n<3;n++){
+      const z=.59+.273*n
+      beam(r,[0,-.53,z],[.14,-.67,z+.11],.136,'edge',.5)
+      beam(r,[.14,-.67,z+.11],[.25,-.64,z+.243],.074,'edge',.01)
+    }
+  }
+  const eye=joint(m,0,0,2.238+.04*breathe)
+  oval(eye,1.69*pulse,1.48,1.64*pulse,'pitch')
+  for(let i=0;i<4;i++){
+    const q=joint(eye,0,0,0,i*Q)
+    const b=joint(q,0,-.521,0)
+    const lid=.94-.77*Math.pow(Math.max(0,cos(t*1.75+2)),58)
+    oval(b,1.22,.6,1.05*lid,'edge')
+    oval(joint(b,0,-.232,0),.783,.258,.9*lid,'ember')
+    oval(joint(b,.069*sin(t),-.351,0),.195,.098,.697*lid,'jet')
+    oval(joint(b,-.118,-.378,.147*lid),.124,.034,.124*lid,'shine')
+    for(let n=0;n<24;n++){
+      const z=(n/24)*TAU
+      const u=joint(b,0,-.341,0,0,Q)
+      beam(u,[.266*cos(z),.309*sin(z)*lid,0],[.331*cos(z),.364*sin(z)*lid,-.045],.019,n%3?'bone':'edge')
+    }
+    for(const j of [-1,1])for(let n=0;n<6;n++){
+      const a=(n-2.5)*.196,h=.54-.87*a*a
+      beam(b,[a,-.038,j*(h+.121)], [a,-.187,j*(h-.063)],.161,'bone',.83)
+      beam(b,[a,-.211,j*h],[a*.9,-.303,j*(h-.177)],.106,'edge',.023)
+    }
+  }
+  for(let i=0;i<7;i++){
+    const q=joint(eye,0,0,0,i*TAU/7)
+    const a=[.11,-.74,.53],b=[.127,-.66,.875+.095*sin(i+t)]
+    beam(q,[0,-.672,.097],a,.284,'bone',.64)
+    beam(q,a,b,.18,'edge',.67)
+    beam(q,b,[.04,-.484,1.14+.121*sin(i+t)],.132,'edge',.01)
+  }
+}
+function furnace(m,t){
+  post(m,1.24,.623,1.65,'ember',.85)
+  for(let j=0;j<10;j++){
+    const q=joint(m,0,0,0,j*TAU/10)
+    box(joint(q,0,-.555,1.24,0,-.054),.323,.235,1.73,'pitch',.92)
+    box(joint(q,0,-.687,1.29),.219,.084,1.36,'bone',.88)
+    for(const z of [.73,1.81])oval(joint(q,0,-.742,z),.087,.09,.087,'edge')
+  }
+  for(const z of [.58,1.12,1.94,2.19]){
+    post(m,z,.777,.142,'pitch')
+    post(m,z+.073,.769,.029,'edge')
+  }
+  const axle=joint(m,0,.132,2.57,0,Q)
+  const rotor=joint(axle,0,0,0,t*.56)
+  post(rotor,0,.715,.23,'bone')
+  post(rotor,.13,.58,.056,'pitch')
+  post(rotor,.161,.5,.042,'edge')
+  post(rotor,.19,.46,.049,'jet')
+  post(rotor,.235,.216,.081,'edge')
+  post(rotor,.285,.175,.035,'ember')
+  post(rotor,.333,.112,.066,'pitch')
+  for(let i=0;i<16;i++){
+    const q=joint(rotor,0,0,0,i*P/8)
+    if(i%2===0)box(joint(q,0,.333,.22,.16),.071,.232,.026,'ember')
+    box(joint(q,0,.76,0,.267),.177,.24,.15,'bone',.73)
+    oval(joint(q,0,.636,.122),.061,.061,.072,'edge')
+  }
+  for(const j of [-1,1])for(let i=0;i<2;i++){
+    const q=joint(m,(.669+.21*i)*j,.18-.259*i,2,0,0,j*-.091)
+    const h=i?.777:1.13
+    post(q,.31,.159,h,'pitch')
+    for(const z of [.17,.31+h*.5])post(q,z,.181,.092,'bone')
+    post(q,.36+h*.5,.133,.018,'ember')
+    box(joint(m,.805*j,-.11,1.957),.366,.846,.46,'bone',.8)
+  }
+  const mouth=joint(m,0,-.66,1.713,0,Q)
+  post(mouth,0,.54,.26,'pitch',1,8)
+  post(mouth,.148,.496,.068,'edge',1,8)
+  post(mouth,.194,.436,.055,'ember',1,8)
+  for(let i=-2;i<=2;i++)box(joint(mouth,i*.155,0,.247),.071,.888-.071*i*i,.094,'pitch')
+  for(const j of [-1,1]){
+    const p=joint(m,j*.517,-.5,1.89)
+    for(let i=0;i<10;i++){
+      const f=i/9
+      const link=joint(p,.41*j*sin(f*P),.45*f,-f*1.42,0,i%2?1.61:0,i%2?Q*.87:0)
+      oval(link,.115,.107,.194,'edge')
+    }
+  }
+}
+function tide(m,t){
+  post(m,1.3,.521,1.59,'pitch',.769)
+  for(let i=0;i<9;i++){
+    const q=joint(m,0,0,0,i*TAU/9)
+    const lean=.132*sin(i*5)
+    beam(q,[0,-.625,.3],[lean,-.407,1.96],.27,'bone',.42,5)
+    beam(q,[-.083,-.625,.6],[lean-.086,-.46,1.84],.036,'ember',.75)
+    const u=joint(q,lean,-.555,1.822+.074*sin(i+t),0,.226,lean)
+    post(u,.039,.154,.798,'pitch',.17,5)
+    gem(joint(q,0,-.7,1.186+.18*sin(i*2+t),0,lean),.108,.393,'edge')
+  }
+  const orb=joint(m,0,0,2.58+.065*sin(t*1.38))
+  const flame=joint(orb,0,0,0,t*.708)
+  gem(flame,.49,.903,'ember')
+  for(let j=0;j<6;j++){
+    const q=joint(flame,0,0,0,j*P/3)
+    const size=.33+.153*sin(j*3.7+t)
+    beam(q,[0,-.087,-.24],[.084,-size,.27+.29*cos(j*4+t)],.149,'ember',.015)
+  }
+  for(let j=0;j<2;j++){
+    const moon=joint(orb,0,.112,0,0,Q+.21*j,j*1.55+t*.43)
+    const radius=j?.936:.76
+    for(let i=0;i<28;i++){
+      if(j&&i%6===2)continue
+      const a=i/27*P*1.628+P*.19
+      const q=joint(moon,0,0,0,a)
+      const w=j?.03:.026+Math.pow(sin(i*P/27),2)*.135
+      box(joint(q,0,radius,0),radius*.198,w,w*1.24,j?'edge':'bone')
+      if(!j||i%4===0)box(joint(q,0,radius-w*.54,0),radius*.201,.019,.025,'ember')
+    }
+  }
+  for(let j=0;j<13;j++){
+    const a=j*2.39+t*.207
+    const q=joint(orb,0,0,0,a)
+    gem(joint(q,0,-1.04-.199*cos(j*42.17),.72*sin(a*4),0,0,.47*sin(a)),.082+.047*sin(j),.152+.165*(j%2),'edge')
+  }
+}
+function towerStudy(i,t){
+  const m=at(0,0,0)
+  foot(m,i)
+  ;[shrine,hunger,furnace,tide][i](m,t)
+  for(let n=0;n<3;n++)blade(m,n,t*.64+.46,t,i)
+}
+
+'use strict'
+const grid=$('grid'),sky=$('ground'),bg=sky.getContext('2d'),switches=document.querySelector('.switch')
+const serial=document.querySelector('.serial')
+serial.textContent='A　—　D'
+const letters='ABCD'
+const icon=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
+const cards=studies.map((s,i)=>{
+  const el=document.createElement('button'),choice=document.createElement('button')
+  el.className='plate'
+  el.setAttribute('aria-label',letters[i]+' '+s.name+'，放大或返回')
+  el.innerHTML='<span class="letter">'+letters[i]+'</span><span class="open">'+icon('M5 10V5h5m4 14h5v-5M5 14v5h5m4-14h5v5')+'</span><div class="copy"><div class="title">'+s.name+'</div><div class="caption">'+s.caption+'</div></div>'
+  choice.innerHTML='<span class="idx">'+letters[i]+'</span>'
+  choice.setAttribute('aria-label',s.name)
+  for(const c of [el,choice]){
+    c.style.setProperty('--tint','#'+s.tint)
+    c.style.setProperty('--line','#'+s.haze+'a1')
+  }
+  grid.append(el);switches.append(choice)
+  choice.onclick=()=>select(i)
+  return el
+})
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let paused=reduced.matches,focusIndex=-1,t=0,rotation=.27,high=false,pan=null,last=0,rects=[]
+function cameraFor(i){
+  const r=rects[i],w=r.width,h=r.height,solo=focusIndex>=0
+  S=Math.min(w/(high?4.36:4.25),h*(solo&&w>h?.187:.161))*(high?.78:1)
+  C=high?.683:.307;V=Math.sqrt(1-C*C)
+  A=cos(rotation);B=sin(rotation)
+  cx=r.x+w/2
+  cy=r.y+h*(solo&&w>h?.484:.447)+S*V*(high?1.22:1.56)
+}
+function clip(g,r){
+  g.save();g.beginPath();g.rect(r.x,r.y,r.width,r.height);g.clip()
+}
+function mist(g,x,y,rx,ry,tone,alpha){
+  g.save();g.translate(x,y);g.scale(rx,ry)
+  const gradient=g.createRadialGradient(0,0,0,0,0,1)
+  gradient.addColorStop(0,'#'+tone);gradient.addColorStop(.45,'#'+tone+'5a');gradient.addColorStop(1,'#'+tone+'00')
+  g.globalAlpha=alpha;g.fillStyle=gradient;g.fillRect(-1,-1,2,2)
+  g.restore()
+}
+function loop(g,x,y,rx,ry,color,size,start=0,end=TAU){
+  g.beginPath();g.ellipse(x,y,rx,ry,0,start,end)
+  g.strokeStyle=color;g.lineWidth=size;g.stroke()
+}
+function stroke(g,x,y,u,v,color,width=1){
+  g.strokeStyle=color;g.lineWidth=width
+  g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
+}
+function stage(i){
+  const r=rects[i],s=studies[i],rand=seeded(7254+i),h=r.height,w=r.width
+  cameraFor(i)
+  const mid=cy-1.85*S*V
+  clip(bg,r)
+  bg.fillStyle=['#100f0f','#11090b','#100e0c','#071114'][i]
+  bg.fillRect(r.x,r.y,w,h)
+  const aura=['7a6257','8b2228','924617','336678'][i]
+  mist(bg,cx,mid,3.15*S,3.59*S,aura,.52)
+  mist(bg,cx,mid-1.02*S,1.69*S,1.76*S,s.haze,.61)
+  bg.globalCompositeOperation='screen'
+  const scatter=()=>rand()+rand()+rand()-1.5
+  for(let j=0;j<110;j++){
+    const x=cx+scatter()*2.5*S,y=mid+scatter()*2.25*S
+    bg.save();bg.translate(x,y);bg.rotate(-.4+scatter()*.5)
+    mist(bg,0,0,S*(.38+rand()*1.69),S*(.047+rand()*.32),aura,rand()*.096)
+    bg.restore()
+  }
+  bg.globalCompositeOperation='source-over'
+  if(i===0||i===3){
+    const aY=cy-2.52*S*V,R=S*(i===0?1.37:1.27)
+    for(const k of [1,1.05,1.49])loop(bg,cx,aY,R*k,R*k,'#'+s.tint+'37',D*.69)
+    for(let n=0;n<96;n++){
+      const a=TAU*n/96,f=n%8?1.057:1.146
+      stroke(bg,cx+R*cos(a),aY+R*sin(a),cx+f*R*cos(a),aY+f*R*sin(a),'#'+s.tint+'57',D*.62)
+    }
+  }
+  for(let j=0;j<68;j++){
+    const x=cx+scatter()*2.71*S,y=r.y+rand()*h*.56
+    stroke(bg,x,y,x+S*(i===3?-.2:0),y-S*rand()*2.76,'#'+s.tint+(j%9?'07':'17'),(.4+rand())*D)
+  }
+  mist(bg,cx,cy,S*2.77,S*.74,'040304',.92)
+  for(const k of [1.22,1.9,1.975]){
+    loop(bg,cx,cy,k*S,k*S*C,'#'+s.tint+'51',D*.66)
+  }
+  for(let j=0;j<72;j++){
+    const a=TAU*j/72,radius=(j%3?1.93:1.859)*S
+    stroke(bg,cx+radius*cos(a),cy+radius*C*sin(a),cx+S*1.975*cos(a),cy+S*1.975*C*sin(a),'#'+s.tint+'6c',.69*D)
+  }
+  for(let n=0;n<800;n++){
+    const x=(rand()-.5)*5,y=(rand()-.5)*3
+    const size=S*rand()**4*.058
+    bg.fillStyle=n%4?'#0006':'#'+s.tint+'38'
+    bg.fillRect(cx+x*S,cy+y*S*C,size,size*.47)
+  }
+  mist(bg,cx,cy,1.53*S,C*.99*S,'010101',.94)
+  const image=bg.getImageData(Math.floor(r.left),Math.floor(r.top),Math.ceil(w),Math.ceil(h))
+  const px=image.data
+  for(let q=0;q<px.length;q+=4){
+    const v=(rand()-.5)*10
+    px[q]+=v;px[q+1]+=v;px[q+2]+=v
+  }
+  bg.putImageData(image,Math.floor(r.left),Math.floor(r.top))
+  bg.restore()
+}
+function lights(i){
+  cameraFor(i)
+  const r=rects[i],s=studies[i],rand=seeded(1234+i)
+  clip(ctx,r)
+  ctx.globalCompositeOperation='lighter'
+  const glow=(x,y,z,rad,a,c=s.light)=>mist(ctx,...project(x,y,z),S*rad,S*rad,c,a)
+  const p=.78+.16*sin(t*2.63)
+  for(let j=0;j<3;j++){
+    const a=j*TAU/3+t*.64+.46
+    glow(sin(a)*1.54,cos(a)*1.54,.66+.113*sin(t*2.26+j*3.7),.413,.25)
+    const phi=a+rotation-Q
+    if(sin(phi-.35)>-.3)loop(ctx,cx,cy-.66*V*S,1.54*S,C*1.54*S,'#'+s.light+'96',.85*D,phi-.66,phi-.123)
+  }
+  if(!i){
+    glow(0,0,2.54,.688,.23*p);glow(0,-.706,1.56,.55,.37*p)
+  }else if(i===1){
+    glow(0,0,2.25,1.54,.21);glow(0,-.898,2.25,.56,.39*p)
+  }else if(i===2){
+    glow(0,-.837,1.715,.878,.55*p)
+    for(const j of [-1,1])glow(j*.658,.19,2.948,.48,.28*p)
+  }else{
+    glow(0,0,2.59,1.21,.67*p)
+    for(let j=0;j<3;j++){
+      const a=t*.68+TAU*j/3
+      glow(.24*cos(a),.28*sin(a),2.68+.37*sin(a*4),.47,.42*p)
+    }
+  }
+  for(let n=0;n<163;n++){
+    const f=(rand()+t*(.02+rand()*.088))%1
+    const x=cx+S*((rand()-.5)*4.47+.074*sin(t*.74+n))
+    const y=cy+S*(.45-4.78*f)
+    const b=rand(),radius=D*(.3+.97*b*b)
+    ctx.globalAlpha=sin(f*P)*(.28+rand()*.65)*(.79+.21*sin(t*3.33+n*2.1))
+    ctx.fillStyle='#'+(b>.51?s.tint:s.light)
+    if(n%9===0)mist(ctx,x,y,6*radius,6*radius,s.light,.21)
+    ctx.fillRect(x,y,radius,(i===2?2.8:1.29)*radius)
+  }
+  ctx.restore()
+}
+function render(){
+  ctx.clearRect(0,0,W,H)
+  mistModels.gallery()
+  for(let i=0;i<4;i++){
+    if(cards[i].hidden)continue
+    cameraFor(i);useMaterials(studies[i])
+    towerStudy(i,t);lights(i)
+  }
+  flush()
+}
+function arrange(){
+  D=Math.min(2,Math.max(1.3,devicePixelRatio),2340/innerWidth,2340/innerHeight)
+  W=Math.round(innerWidth*D);H=Math.round(innerHeight*D)
+  for(const c of [canvas,overlay,sky]){
+    if(c.width!==W)c.width=W
+    if(c.height!==H)c.height=H
+  }
+  rects=cards.map(c=>{
+    const {x,y,width,height}=c.getBoundingClientRect()
+    return {x:x*D,y:y*D,width:width*D,height:height*D,left:x*D,top:y*D}
+  })
+  bg.clearRect(0,0,W,H)
+  for(let i=0;i<4;i++)if(!cards[i].hidden)stage(i)
+  render()
+}
+function select(n){
+  focusIndex=n
+  const solo=n>=0
+  grid.classList.toggle('focus',solo)
+  cards.forEach((el,k)=>{
+    el.hidden=solo&&k!==n
+    switches.children[k].setAttribute('aria-pressed',String(n===k))
+  })
+  $('all').hidden=switches.hidden=!solo;serial.hidden=solo
+  $('hint').textContent=solo?'拖动旋转　·　点塔返回':'左右拖动同步旋转　·　点塔放大'
+  arrange()
+}
+function pauseSwitch(){
+  $('pause').innerHTML=icon(paused?'M7 5v14l12-7Z':'M8 5v14M16 5v14')
+  $('pause').setAttribute('aria-label',paused?'播放动画':'暂停动画')
+}
+$('pause').onclick=()=>{paused=!paused;pauseSwitch()}
+$('angle').onclick=()=>{
+  high=!high
+  $('angle').querySelector('span').textContent=high?'近景视角':'战场视角'
+  arrange()
+}
+$('all').onclick=()=>select(-1)
+cards.forEach((el,i)=>{
+  el.onpointerdown=e=>{
+    if(pan||e.button!==0)return
+    el.setPointerCapture(e.pointerId)
+    pan={id:e.pointerId,x:e.clientX,start:rotation,moved:false}
+  }
+  el.onpointermove=e=>{
+    if(pan?.id!==e.pointerId)return
+    const dx=e.clientX-pan.x
+    if(!pan.moved&&Math.abs(dx)<5)return
+    pan.moved=true
+    rotation=pan.start+dx*TAU/Math.max(300,el.offsetWidth)
+    render()
+  }
+  el.onpointercancel=el.onlostpointercapture=e=>{if(pan?.id===e.pointerId)pan=null}
+  el.onpointerup=e=>{
+    if(pan?.id!==e.pointerId)return
+    const click=!pan.moved
+    pan=null
+    if(click)select(focusIndex===i?-1:i)
+  }
+  el.onclick=e=>{if(!e.detail)select(focusIndex===i?-1:i)}
+})
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape')select(-1)
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    select((focusIndex<0?0:focusIndex+(e.key==='ArrowRight'?1:3))%4)
+  }else if(/^[a-d]$/i.test(e.key))select(letters.indexOf(e.key.toUpperCase()))
+})
+function frame(ms){
+  if(!paused&&!pan&&!document.hidden&&ms-last>32){
+    t+=Math.min(.08,(ms-last)*.001);last=ms;render()
+  }
+  requestAnimationFrame(frame)
+}
+window.addEventListener('resize',arrange)
+window.addEventListener('blur',()=>{pan=null})
+pauseSwitch()
+arrange()
+requestAnimationFrame(frame)
+</script>
+</html>

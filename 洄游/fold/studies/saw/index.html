@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>折阵 · 飞锯塔 / 暗色样稿</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#e6dfd3;--dim:#aba59e;--rule:#343232;--serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong","SimSun",serif}
+body{margin:0;background:#0b0b0c;color:var(--paper);font:14px/1.5 "Microsoft YaHei","PingFang SC",sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+body,button{touch-action:manipulation}
+button{font:inherit;color:inherit;border:none;cursor:pointer;background:none;padding:0}
+button:focus-visible{outline:1px solid currentColor;outline-offset:-3px}
+button:hover{color:white}
+svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#world{filter:contrast(1.19) brightness(.89) saturate(.91)}
+main{position:relative;height:100vh;height:100dvh;padding:clamp(13px,3.25vw,74px);padding-top:max(env(safe-area-inset-top),3vh);padding-bottom:max(1.7vh,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto;gap:2vh;max-width:2100px;margin:auto}
+header,footer,.brand,.action,.tools,.switch{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding-bottom:1.6vh}
+.brand{gap:19px}
+.brand svg{width:50px;height:50px;color:#d2b591;stroke-width:1.1}
+h1{margin:0;font:normal clamp(25px,2.3vw,40px)/1.2 var(--serif);letter-spacing:.12em}
+.eyebrow{color:#bba990;font-size:11px;letter-spacing:.2em;margin-bottom:5px}
+.serial{font:italic 17px Georgia,serif;color:#afa294;letter-spacing:.06em}
+.tools{gap:10px}
+.action,.switch button{height:41px;min-width:41px;justify-content:center;gap:9px;border:1px solid var(--rule);padding:0 15px;color:#c6c1bb;font-size:13px}
+.action:hover,.switch button:hover{background:#ffffff0a;border-color:#80776c;color:#fff}
+#pause{padding:0}
+#grid{min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.02vw,22px)}
+#grid.focus{grid-template-columns:1fr;grid-template-rows:1fr}
+.plate{position:relative;isolation:isolate;min-height:0;touch-action:none;cursor:grab;text-align:left;overflow:hidden;--pad:clamp(18px,1.7vw,40px);box-shadow:inset 0 0 0 1px #ffffff1a}
+.plate:active{cursor:grabbing}
+.plate:hover{box-shadow:inset 0 0 0 1px var(--line);color:var(--paper)}
+.letter{position:absolute;left:var(--pad);top:var(--pad);font:italic 25px/1 Georgia,serif;color:var(--tint)}
+.open{position:absolute;right:var(--pad);top:var(--pad);color:#f9eeee88}
+.copy{position:absolute;left:0;right:0;bottom:6.5%;text-align:center}
+.title{display:inline-flex;gap:15px;align-items:center;font:normal clamp(24px,2.1vw,46px)/1.15 var(--serif);color:var(--tint);letter-spacing:.22em;text-indent:.22em}
+.title::before,.title::after{content:"";background:linear-gradient(to right,transparent,var(--line));width:clamp(23px,3.2vw,76px);height:1px}
+.title::after{transform:rotate(180deg)}
+.caption{margin-top:1.4vh;font-size:13px;letter-spacing:.18em;color:#d5cdbe}
+.focus .copy{text-align:left;left:4%;bottom:6%}
+.focus .title::before,.focus .title::after{display:none}
+.focus .title{text-indent:0}
+footer{min-height:44px;color:var(--dim)}
+.hint{font-size:13px;letter-spacing:.08em}
+.switch{gap:8px}
+.switch button{padding:0}
+.switch button[aria-pressed=true]{border-color:var(--tint);color:var(--tint);background:var(--line)}
+.switch .idx{font:italic 17px Georgia,serif}
+@media(max-aspect-ratio:11/10){
+ #grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ .focus .copy{bottom:6%;left:0;text-align:center}
+ .copy{bottom:4.7%}
+ .caption{margin-top:5px}
+}
+@media(max-width:760px),(max-height:520px){
+ .brand svg{display:none}
+ main{padding-inline:12px;gap:9px;padding-top:max(13px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .eyebrow{font-size:10px;letter-spacing:.09em;margin-bottom:3px}
+ h1{font-size:22px}
+ header{padding-bottom:3px}
+ .tools{gap:6px}
+ .action{padding-inline:9px;font-size:12px;gap:5px}
+ .letter{font-size:18px}
+ .title{font-size:21px;gap:7px}
+ .caption{font-size:11px;letter-spacing:.05em;margin-top:4px}
+ .plate{--pad:12px}
+ .open svg{width:15px;height:15px}
+ .hint{font-size:11px;letter-spacing:.04em}
+ .serial{font-size:14px}
+ .switch{gap:5px}
+ footer{min-height:34px}
+}
+@media(max-width:370px),(max-height:480px){
+ .caption,.serial{display:none}
+ .action{min-width:36px;height:37px}
+ #all{font-size:0;gap:0}
+ .title{font-size:18px}
+ .hint{letter-spacing:0}
+ .switch button{height:35px;min-width:35px}
+}
+</style>
+<canvas id="ground"></canvas><canvas id="world"></canvas><canvas id="marks"></canvas>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="-25 -25 50 50" aria-hidden="true"><path d="M0-23L5-12 16-16 12-5 23 0 12 5 16 16 5 12 0 23-5 12-16 16-12 5-23 0-12-5-16-16-5-12Z"/><circle r="9"/><path d="M0-6L3 0 0 6-3 0Z" fill="currentColor"/></svg>
+<div><div class="eyebrow">折阵　/　第七日</div><h1>飞锯塔</h1></div>
+</div>
+<div class="tools">
+<button id="all" class="action" hidden aria-label="全部对比"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>全部对比</button>
+<button id="angle" class="action"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6-10 6zM2 14l10 6 10-6"/></svg><span>战场视角</span></button>
+<button id="pause" class="action" aria-label="暂停动画"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+</header>
+<section id="grid" aria-label="飞锯塔四款样稿"></section>
+<footer><div class="hint" id="hint">左右拖动同步旋转　·　点塔放大</div><div class="serial">A　—　D</div><nav class="switch" hidden aria-label="选择样稿"></nav></footer>
+</main>
+<script>
+/* script */
+</script>
+</html>
