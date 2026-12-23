@@ -1,9 +1,9 @@
 'use strict'
-// The bridge has two independent fronts. Only opening the span or taking
-// the valley ramp changes an enemy's layer. Simulation advances at 60 Hz.
+// The two fronts interact through a gap, a ramp or the suspended depot.
+// Combat, including crate travel and impact, advances at 60 Hz.
 const Bridge=(()=>{
  const Z=3,Y=9,gap=1.86,half=1.32,exit=9.45
- const maps={mine:'高架矿场',valley:'回收谷'}
+ const maps={mine:'高架矿场',valley:'回收谷',cargo:'悬仓'}
  const names=['上下夹击','越桥浮翼','冠轮压境']
  const waves=[
   [[0,'drum',1],[1.85,'bud',8],[7,'bud',5],[11,'drum',1],[13,'bud',8],[21,'drum',1],[21.5,'bud',7]],
@@ -16,7 +16,50 @@ const Bridge=(()=>{
   [[0,'wing',4],[2,'drum',2],[3,'bud',7],[8,'ram',1],[11,'wing',3],[13,'bud',10],[16,'drum',2],[22,'ram',1],[24,'dart',6]],
   [[0,'drum',2],[.6,'bud',12],[6,'wing',4],[7,'ram',2],[11,'bud',8],[15,'wing',4],[18,'crown',1],[19,'ram',3],[21,'dart',6],[25,'drum',2],[27,'bud',9]]
  ]
- function scheduleFor(s){return (s.map==='valley'?valleyWaves:waves)[s.wave]}
+ const cargoWaves=[
+  waves[0],
+  [[0,'wing',3],[2,'ram',1],[3,'bud',10],[7,'drum',2],[13,'dart',5],[16,'wing',4],[21,'drum',1],[22,'bud',11]],
+  [[0,'drum',2],[1,'bud',10],[6,'ram',2],[10,'crown',1],[13,'bud',11],[17,'drum',2],[20,'dart',6],[24,'ram',2]],
+  [[0,'wing',5],[2,'ram',3],[4,'bud',10],[6,'drum',2],[10,'dart',7],[14,'wing',5],[15,'drum',2],[20,'ram',3],[24,'bud',11],[25,'wing',4]],
+  [[0,'crown',1],[.6,'ram',2],[3,'bud',12],[6,'wing',5],[8,'drum',3],[13,'dart',10],[14,'ram',3],[19,'crown',2],[21,'wing',5],[25,'bud',15],[27,'ram',3]]
+ ]
+ const schedules={mine:waves,valley:valleyWaves,cargo:cargoWaves}
+ const cargoNames=['第一箱货','掠翼先行','重甲货道','两线抢运','双冕压境']
+ const waveCount=s=>schedules[s.map].length
+ const waveName=s=>(s.map==='cargo'?cargoNames:names)[s.wave]
+ const scheduleFor=s=>schedules[s.map][s.wave]
+ const boxTime=.94,boxY=6.65,hookX=exit-.72
+ // The winch shares its path with raiders after a shipment goes missing.
+ function cable(f){
+  const x=hookX*(1-f),y=mix(Y-half,boxY,f)
+  return {x,y,z:Z*(1-f)-.38*sin(Math.PI*f)}
+ }
+ const stocked=s=>s.map==='cargo'&&!s.scrapped
+ function dismantle(s){
+  if(s.phase!=='plan'||!stocked(s))return false
+  remember(s)
+  s.scrapped=true;s.open=true;s.bridgeAge=1;s.cargo='gone';s.money+=3
+  return true
+ }
+ function releaseCargo(s){
+  if(s.phase!=='fight'||s.cargo!=='loaded'||!stocked(s))return false
+  s.cargo='moving';s.boxAge=0
+  sound(s,'launch')
+  return true
+ }
+ function unload(s){
+  if(s.cargo!=='moving')return
+  s.boxAge+=dt
+  if(s.boxAge<boxTime)return
+  s.cargo='landed'
+  s.crate={x:0,y:boxY,z:0,hp:92,max:92}
+  fx(s,s.crate,'pulse',.51,1.87);sound(s,'thump')
+  for(const e of s.enemies){
+   if(e.air||e.falling||e.z||e.side||Math.abs(e.y-boxY)>1.18)continue
+   e.stun=Math.max(e.stun,.6)
+   e.y=Math.max(e.y,boxY+e.r+.38)
+  }
+ }
  function pads(map){
   const pts=[
    ['west',-5.2,11.42,Z],['east',4.05,11.42,Z],['high',6.72,6.58,Z],
@@ -25,6 +68,11 @@ const Bridge=(()=>{
    ['south',.33,2.66,0],['bend',2.92,4.75,0],['nest',-2.86,1.91,0],
    ['back',0,4.84,0,1],['lip',0,7.05,0,1],['front',0,15.07,0,1]
   ]
+  if(map==='cargo'){
+   // Leave the drop zone clear and put the eastern guard above the crane.
+   pts.splice(pts.findIndex(p=>p[0]==='lip'),1)
+   pts.find(p=>p[0]==='high')[2]=11.42
+  }
   if(map==='valley')pts.push(['well',-3.75,8.45,0],['spur',6.5,1.26,0],['turn',4.3,2.85,0,1])
   return pts.map(([id,x,y,z,wall])=>({id,x,y,z,wall:!!wall,face:z||id==='turn'?'left':'front'}))
  }
@@ -37,13 +85,14 @@ const Bridge=(()=>{
   for(const p of slots)if(p.id==='nest'||p.id==='well')towers.push(prep({...p,k:p.id==='nest'?'pod':'well',l:1,fixed:true}))
   const h={k:'hero',l:1,damage:0,kills:0,x:2.46,y:.76,z:0,aim:Math.PI,walk:0,move:0,wave:0,cd:0}
   const s={map,slots,phase:'plan',wave:0,hp:12,mine:6,money:7,towers,hero:h,origin:'arc',policy:0,
+   scrapped:false,cargo:map==='cargo'?'loaded':null,boxAge:0,crate:null,
    history:[],log:[],enemies:[],queue:[],sounds:[],fx:[],t:0,id:0,open:false,stats:{},pain:0,bridgeAge:0}
   return s
  }
  const pad=(s,id)=>s.slots.find(p=>p.id===id)
  const on=(s,id)=>s.towers.find(t=>t.id===id)
  const allowed=p=>p.wall?['wall']:['rail','bell']
- const snapshot=s=>structuredClone({money:s.money,hp:s.hp,mine:s.mine,hero:s.hero,towers:s.towers,policy:s.policy})
+ const snapshot=s=>structuredClone({money:s.money,hp:s.hp,mine:s.mine,hero:s.hero,towers:s.towers,policy:s.policy,scrapped:s.scrapped,cargo:s.cargo,open:s.open,bridgeAge:s.bridgeAge})
  function remember(s){
   s.history.push(snapshot(s))
   if(s.history.length>30)s.history.shift()
@@ -93,7 +142,8 @@ const Bridge=(()=>{
   return true
  }
  function resetWave(s){
-  Object.assign(s,{enemies:[],t:0,id:0,fx:[],sounds:[],queue:[],open:false,bridgeAge:0,pain:0,flash:0,stats:{killed:0,crushed:0,falls:0,scrap:0,bonus:0,leaks:0}})
+  Object.assign(s,{enemies:[],t:0,id:0,fx:[],sounds:[],queue:[],open:s.scrapped,bridgeAge:s.scrapped?1:0,
+   cargo:s.map==='cargo'?(s.scrapped?'gone':'loaded'):null,boxAge:0,crate:null,pain:0,flash:0,stats:{killed:0,crushed:0,falls:0,scrap:0,bonus:0,leaks:0}})
   for(const t of s.towers)prep(t)
   Object.assign(s.hero,{cd:0,kills:0,damage:0,wave:0,barrel:0})
  }
@@ -132,7 +182,10 @@ const Bridge=(()=>{
  const sound=(s,key)=>{if(!s.sounds.includes(key))s.sounds.push(key)}
  function spawn(s,k,upper){
   const spec=foe[k],id=++s.id
-  const hp=Math.round(spec.hp*[1,1.11,1.29][s.wave]*(k==='drum'?.87:k==='wing'?.79:1))
+  // Cargo raiders get a second pass on the ground once the cable is empty.
+  const factor=s.map==='cargo'?[1,1.1,1.23,1.43,1.64][s.wave]:[1,1.11,1.29][s.wave]
+  const armor=s.map==='cargo'?{drum:.75,wing:.63,crown:.88}:{drum:.87,wing:.79}
+  const hp=Math.round(spec.hp*factor*(armor[k]||1))
   const e={k,id,upper,x:upper?-11.6:(id%3-1)*.68,y:upper?Y:19,z:upper?Z:0,
    hp,max:hp,roll:0,entry:.26,heading:upper?-Math.PI/2:0,flash:0,slow:0,stun:0,air:!!spec.air,
    speed:spec.speed*(upper?1.32:1.1),heavy:!!spec.heavy,r:spec.r,hit:spec.hit}
@@ -148,6 +201,7 @@ const Bridge=(()=>{
  }
  function cut(s){
   if(s.phase!=='fight'||s.open)return false
+  releaseCargo(s)
   s.open=true;s.bridgeAge=0;s.flash=.45
   for(const e of s.enemies)if(aboard(e))drop(e)
   sound(s,'collapse')
@@ -187,6 +241,7 @@ const Bridge=(()=>{
    if(!q.hp)crushed++
   }
   for(const w of s.towers)if(w.hp&&!w.z&&w.k==='wall'&&dist(e,w)<r)damageWall(s,w,77)
+  if(s.crate?.hp&&dist(e,s.crate)<r)damageWall(s,s.crate,77)
   hurt(s,e,42)
   s.stats.crushed+=crushed
   fx(s,e,'smash',.66,r)
@@ -217,12 +272,23 @@ const Bridge=(()=>{
    return
   }
   if(e.stun>0)return
+  if(e.riding){
+   e.travel=clamp(e.travel+dt*(e.air?.43:.32))
+   const f=clamp((e.travel-.12)/.88)
+   Object.assign(e,cable(f))
+   if(e.travel<.12)e.y=mix(Y,Y-half,e.travel/.12)
+   if(!e.air&&s.crate?.hp)e.y+=(e.r+.36)*clamp((f-.78)/.22)
+   e.roll+=dt*4
+   if(e.travel===1){e.riding=false;e.z=0;e.heading=0}
+   return
+  }
   let step=e.speed*dt*(e.slow>0?.45:1)
   if(e.upper&&!e.air&&s.open&&over(e)){drop(e);return}
   const ramp=e.ramp,side=e.side
   const axis=e.upper||side?'x':'y',sign=e.upper?1:-1
   let block=null
-  if(!e.air&&!ramp)for(const t of s.towers){
+  if(!e.air&&!ramp&&!e.upper&&!side&&s.crate?.hp&&e.y>=boxY&&e.y-boxY<e.r+.38)block=s.crate
+  if(!e.air&&!ramp&&!block)for(const t of s.towers){
    if(t.k!=='wall'||!t.hp||t.z!==e.z||!!side!==(t.id==='turn'))continue
    const d=(t[axis]-e[axis])*sign
    if(d>=0&&d<e.r+.38){block=t;break}
@@ -236,7 +302,7 @@ const Bridge=(()=>{
   // advance side by side, and the other floor never blocks this one.
   if(!e.air){
    for(const ahead of s.enemies){
-    if(!ahead.hp||ahead.air||ahead.falling||e.upper!==ahead.upper||ramp!==ahead.ramp||side!==ahead.side)continue
+    if(!ahead.hp||ahead.air||ahead.falling||ahead.riding||e.upper!==ahead.upper||ramp!==ahead.ramp||side!==ahead.side)continue
     const separation=(ahead[axis]-e[axis])*sign
     if(separation<=0||separation>2.45)continue
     const lateral=axis==='x'?Math.abs(ahead.y-e.y):Math.abs(ahead.x-e.x)
@@ -248,7 +314,16 @@ const Bridge=(()=>{
   if(e.upper){
    e.x+=step
    if(s.open&&!e.air&&over(e)){drop(e);return}
-   if(s.map==='mine'&&e.x>=exit-.72)leak(s,e,true)
+   if(s.scrapped&&e.air&&e.x>=0){
+    e.upper=false;e.diving=true;e.heading=0;e.x=0
+   }else if(s.map==='cargo'&&e.x>=hookX){
+    if(s.cargo==='loaded'){
+     s.cargo='stolen';sound(s,'alarm');e.hp=0
+     fx(s,{x:exit,y:Y,z:Z},'text',1.45,0,{text:'货物被抢',bad:true})
+    }else{
+     e.x=hookX;e.upper=false;e.riding=true;e.travel=0;e.heading=Math.PI/2
+    }
+   }else if(s.map==='mine'&&e.x>=exit-.72)leak(s,e,true)
    else if(s.map==='valley'&&e.x>=8.9){
     e.x=8.9;e.upper=false;e.ramp=true;e.heading=0
    }
@@ -261,6 +336,7 @@ const Bridge=(()=>{
    if(e.x<.85)leak(s,e,false)
   }else{
    e.y-=step
+   if(e.diving)e.z=Z*clamp((e.y-4)/(Y-4))
    if(Math.abs(e.x)>.71||e.y<2)e.x*=1-dt*1.4
    if(e.y<1.03)leak(s,e,false)
   }
@@ -328,17 +404,19 @@ const Bridge=(()=>{
   if(!s.open&&s.policy&&s.enemies.some(e=>aboard(e)&&e.x>=-.6)){
    if(s.policy===1||s.enemies.filter(below).length>=3)cut(s)
   }
+  unload(s)
   for(const e of s.enemies)if(e.hp>0)walk(s,e)
   for(const t of s.towers)if(t.k!=='well'&&t.k!=='wall')fireAt(s,t)
   fireAt(s,s.hero)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   if(s.hp===0){s.phase='lost';sound(s,'lost')}
   else if(!s.queue.length&&!s.enemies.length){
-   s.stats.bonus=s.map==='mine'?(s.mine>0?3:0):Math.min(4,Math.floor(s.stats.scrap/4))
-   s.phase=s.wave===waves.length-1?'won':'clear'
+   s.stats.cargo=s.cargo
+   s.stats.bonus=s.map==='mine'?(s.mine>0?3:0):s.map==='cargo'?Number(s.cargo==='loaded'&&!s.open):Math.min(4,Math.floor(s.stats.scrap/4))
+   s.phase=s.wave===waveCount(s)-1?'won':'clear'
    if(s.phase==='clear')s.money+=4+s.stats.bonus
    sound(s,s.phase==='won'?'won':'win')
   }
  }
- return {Z,Y,gap,half,exit,maps,names,waves,scheduleFor,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
+ return {Z,Y,gap,half,exit,maps,names,waves,scheduleFor,waveCount,waveName,dismantle,releaseCargo,cable,boxTime,boxY,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
 })()

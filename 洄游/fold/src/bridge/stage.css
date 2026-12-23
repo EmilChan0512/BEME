@@ -22,6 +22,9 @@
 #trigger.ready{box-shadow:4px 4px #f6f5f8}
 #trigger[disabled]{opacity:.72}
 #readout{top:calc(var(--top) + 50px);right:var(--x2);pointer-events:none;text-align:right;font-weight:700;font-size:14px;color:var(--blue)}
+#cargoAction{position:fixed;top:calc(var(--top) + 82px);right:var(--x2);z-index:2;border:1px solid var(--blue);color:var(--blue);min-height:36px;font-size:14px}
+#cargoAction.live{color:white;background:var(--blue)}
+#cargoAction.live:hover{background:#19245e}
 #guide{font-weight:600;text-align:center;font-size:14px;line-height:1.62}
 #see[aria-pressed=true]{color:white;background:var(--blue)}
 #options{width:290px;max-width:calc(100vw - 20px);background:var(--paper);box-shadow:4px 4px 0 var(--blue);padding:12px 14px;z-index:4}
@@ -73,6 +76,7 @@ button.primary:hover:enabled{background-color:white}
  #hud #mapName{font-size:15px;gap:1px}
  #hud #mute{position:fixed;bottom:var(--end);left:calc(var(--x1) + 136px)}
  #phaseBar{top:calc(var(--top) + 50px)}
+ #cargoAction{font-size:13px;min-height:37px;top:calc(var(--top) + 75px)}
  #forecast{display:block;margin:6px 0 0}
  #readout{max-width:52%;top:calc(var(--top) + 49px)}
  #remaining{margin-top:6px}

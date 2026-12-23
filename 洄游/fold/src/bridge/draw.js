@@ -116,6 +116,44 @@ function mineModel(s,time){
   diamond(gem,.547,1.36-.22*Math.abs(j),'lime')
  }
 }
+// The rail descends to the ground lane. Its path is shared by the box and raiders.
+function cargoModel(s){
+ const hook=Bridge.cable(0)
+ if(s.scrapped){
+  for(const d of [-1,1])roadPiece(at(hook.x+d,hook.y+.25,deck+.16),.34,.54,.32,'metal')
+  return
+ }
+ for(const d of [-1,1]){
+  const x=hook.x+d*1.02,y=hook.y+.21
+  roadPiece(at(x,y,deck+1.15),.17,.22,2.3,'white')
+  roadPiece(at(x,y,deck+.23),.35,.47,.46,'metal')
+  roadPiece(at(x,y,deck+1.78),.2,.24,.27,'blue')
+ }
+ roadPiece(at(hook.x,hook.y+.21,deck+2.28),2.46,.48,.21,'dark')
+ roadPiece(at(hook.x,hook.y+.21,deck+2.4),2.22,.41,.08)
+ roadPiece(at(hook.x,hook.y,deck+1.95),.12,.12,.67,'dark')
+ for(let i=0;i<8;i++){
+  const a=Bridge.cable(i/8),b=Bridge.cable((i+1)/8)
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
+  const along=at((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2+1.57,Math.atan2(dx,dy),Math.atan2(dz,Math.hypot(dx,dy)))
+  roadPiece(along,.052,Math.hypot(dx,dy,dz)+.01,.052,'dark',0)
+ }
+ // A short crosspiece marks the stop just clear of the bridge supports.
+ for(const d of [-1,1])roadPiece(at(1.18*d,Bridge.boxY,.78),.093,.14,1.56,'metal')
+ roadPiece(at(0,Bridge.boxY,1.57),2.48,.13,.11,'blue')
+ if(s.cargo==='stolen'||s.crate?.hp===0)return
+ const p=Bridge.cable(clamp(s.boxAge/Bridge.boxTime))
+ const m=at(p.x,p.y,p.z)
+ roadPiece(joint(m,0,0,1.52),.46,.35,.19,'metal')
+ roadPiece(joint(m,0,0,1.35),.11,.11,.32,'dark')
+ roadPiece(joint(m,0,0,.68),1.67,1.21,1.18,'blue')
+ for(const j of [-1,1]){
+  roadPiece(joint(m,j*.57,0,.68),.19,1.29,1.25,'white')
+  roadPiece(joint(m,0,0,.68+j*.54),1.74,1.25,.12,'white')
+ }
+ roadPiece(joint(m,0,-.623,.7),.52,.056,.23,'white',0)
+ roadPiece(joint(m,0,-.627,.7),.22,.058,.54,'white',0)
+}
 // Reuse the game's articulated models without projecting upper shadows on the lane below.
 function raised(z,draw){
  if(z===0){draw();return}
@@ -194,6 +232,7 @@ function bridgeScene(s,time,opt){
  const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
  causeway(s,glass)
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
+ if(s.map==='cargo')cargoModel(s)
  // Small contact shadows are placed on the platform rather than the ground.
  for(const a of [...s.towers,...s.enemies,s.hero]){
   if(a.z!==deck||a.wall||a.air)continue
@@ -279,9 +318,23 @@ function bridgeScene(s,time,opt){
   const p=offset(project(9.45,bridgeY,deck+2.61),small?1:7,-9)
   label2d(p,s.mine?'矿站 '+s.mine+' / 6':'矿站失守',s.mine?dark:violet)
   if(plan&&s.mine)label2d(offset(p,0,small?-16:-19),'每波 +3',cobalt)
- }else{
+ }else if(s.map==='valley'){
   const well=Bridge.on(s,'well')
   label2d(offset(screenPt(well,1),-S*.8,0),plan?'回收井':'回收 +'+Math.min(4,Math.floor(s.stats.scrap/4)),cobalt,'right')
+ }
+ if(s.map==='cargo'&&!s.scrapped){
+  const hook=Bridge.cable(0),empty=s.cargo!=='loaded'
+  if(opt.peek||s.cargo==='moving'){
+   const crate=s.cargo==='moving',color=empty&&!crate?violet:cobalt
+   const a=Bridge.cable(.19),b=Bridge.cable(.85)
+   markLine({...a,z:a.z+1.65},{...b,z:b.z+1.65},color)
+   ellipse2d(screenPt(Bridge.cable(1)),S*1.4,S*1.4*C,color+'bc',color+'18',1.5,true)
+  }
+  if(s.crate?.hp)conditionBar(screenPt(s.crate,1.96),s.crate.hp/s.crate.max,cobalt)
+  if(plan||opt.peek||empty){
+   const p=offset(screenPt(hook),-S*.07,S*.85+11)
+   label2d(p,empty?'空索':s.wave===Bridge.waveCount(s)-1?'悬仓':'守货 +1',empty?violet:cobalt,'right')
+  }
  }
  if(plan)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
  if(s.pain>0)conditionBar(screenPt(core,3),s.hp/12,violet)

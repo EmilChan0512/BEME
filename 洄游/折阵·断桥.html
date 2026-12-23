@@ -541,6 +541,9 @@ button.close .icon{width:20px;height:20px}
 #trigger.ready{box-shadow:4px 4px #f6f5f8}
 #trigger[disabled]{opacity:.72}
 #readout{top:calc(var(--top) + 50px);right:var(--x2);pointer-events:none;text-align:right;font-weight:700;font-size:14px;color:var(--blue)}
+#cargoAction{position:fixed;top:calc(var(--top) + 82px);right:var(--x2);z-index:2;border:1px solid var(--blue);color:var(--blue);min-height:36px;font-size:14px}
+#cargoAction.live{color:white;background:var(--blue)}
+#cargoAction.live:hover{background:#19245e}
 #guide{font-weight:600;text-align:center;font-size:14px;line-height:1.62}
 #see[aria-pressed=true]{color:white;background:var(--blue)}
 #options{width:290px;max-width:calc(100vw - 20px);background:var(--paper);box-shadow:4px 4px 0 var(--blue);padding:12px 14px;z-index:4}
@@ -592,6 +595,7 @@ button.primary:hover:enabled{background-color:white}
  #hud #mapName{font-size:15px;gap:1px}
  #hud #mute{position:fixed;bottom:var(--end);left:calc(var(--x1) + 136px)}
  #phaseBar{top:calc(var(--top) + 50px)}
+ #cargoAction{font-size:13px;min-height:37px;top:calc(var(--top) + 75px)}
  #forecast{display:block;margin:6px 0 0}
  #readout{max-width:52%;top:calc(var(--top) + 49px)}
  #remaining{margin-top:6px}
@@ -638,6 +642,7 @@ button.primary:hover:enabled{background-color:white}
  <div id="remaining" hidden><i></i></div>
 </section>
 <div id="readout" role="status"></div>
+<button data-act="cargo" id="cargoAction" hidden></button>
 <footer id="bottomBar">
  <div class="tools">
   <button data-act="undo" id="reverse" aria-label="撤销"></button>
@@ -3429,11 +3434,11 @@ const item=(title,desc='',control='')=>'<div class="item bar"><div><h3>'+title+'
 
 // bridge/rules.js
 'use strict'
-// The bridge has two independent fronts. Only opening the span or taking
-// the valley ramp changes an enemy's layer. Simulation advances at 60 Hz.
+// The two fronts interact through a gap, a ramp or the suspended depot.
+// Combat, including crate travel and impact, advances at 60 Hz.
 const Bridge=(()=>{
  const Z=3,Y=9,gap=1.86,half=1.32,exit=9.45
- const maps={mine:'高架矿场',valley:'回收谷'}
+ const maps={mine:'高架矿场',valley:'回收谷',cargo:'悬仓'}
  const names=['上下夹击','越桥浮翼','冠轮压境']
  const waves=[
   [[0,'drum',1],[1.85,'bud',8],[7,'bud',5],[11,'drum',1],[13,'bud',8],[21,'drum',1],[21.5,'bud',7]],
@@ -3446,7 +3451,50 @@ const Bridge=(()=>{
   [[0,'wing',4],[2,'drum',2],[3,'bud',7],[8,'ram',1],[11,'wing',3],[13,'bud',10],[16,'drum',2],[22,'ram',1],[24,'dart',6]],
   [[0,'drum',2],[.6,'bud',12],[6,'wing',4],[7,'ram',2],[11,'bud',8],[15,'wing',4],[18,'crown',1],[19,'ram',3],[21,'dart',6],[25,'drum',2],[27,'bud',9]]
  ]
- function scheduleFor(s){return (s.map==='valley'?valleyWaves:waves)[s.wave]}
+ const cargoWaves=[
+  waves[0],
+  [[0,'wing',3],[2,'ram',1],[3,'bud',10],[7,'drum',2],[13,'dart',5],[16,'wing',4],[21,'drum',1],[22,'bud',11]],
+  [[0,'drum',2],[1,'bud',10],[6,'ram',2],[10,'crown',1],[13,'bud',11],[17,'drum',2],[20,'dart',6],[24,'ram',2]],
+  [[0,'wing',5],[2,'ram',3],[4,'bud',10],[6,'drum',2],[10,'dart',7],[14,'wing',5],[15,'drum',2],[20,'ram',3],[24,'bud',11],[25,'wing',4]],
+  [[0,'crown',1],[.6,'ram',2],[3,'bud',12],[6,'wing',5],[8,'drum',3],[13,'dart',10],[14,'ram',3],[19,'crown',2],[21,'wing',5],[25,'bud',15],[27,'ram',3]]
+ ]
+ const schedules={mine:waves,valley:valleyWaves,cargo:cargoWaves}
+ const cargoNames=['第一箱货','掠翼先行','重甲货道','两线抢运','双冕压境']
+ const waveCount=s=>schedules[s.map].length
+ const waveName=s=>(s.map==='cargo'?cargoNames:names)[s.wave]
+ const scheduleFor=s=>schedules[s.map][s.wave]
+ const boxTime=.94,boxY=6.65,hookX=exit-.72
+ // The winch shares its path with raiders after a shipment goes missing.
+ function cable(f){
+  const x=hookX*(1-f),y=mix(Y-half,boxY,f)
+  return {x,y,z:Z*(1-f)-.38*sin(Math.PI*f)}
+ }
+ const stocked=s=>s.map==='cargo'&&!s.scrapped
+ function dismantle(s){
+  if(s.phase!=='plan'||!stocked(s))return false
+  remember(s)
+  s.scrapped=true;s.open=true;s.bridgeAge=1;s.cargo='gone';s.money+=3
+  return true
+ }
+ function releaseCargo(s){
+  if(s.phase!=='fight'||s.cargo!=='loaded'||!stocked(s))return false
+  s.cargo='moving';s.boxAge=0
+  sound(s,'launch')
+  return true
+ }
+ function unload(s){
+  if(s.cargo!=='moving')return
+  s.boxAge+=dt
+  if(s.boxAge<boxTime)return
+  s.cargo='landed'
+  s.crate={x:0,y:boxY,z:0,hp:92,max:92}
+  fx(s,s.crate,'pulse',.51,1.87);sound(s,'thump')
+  for(const e of s.enemies){
+   if(e.air||e.falling||e.z||e.side||Math.abs(e.y-boxY)>1.18)continue
+   e.stun=Math.max(e.stun,.6)
+   e.y=Math.max(e.y,boxY+e.r+.38)
+  }
+ }
  function pads(map){
   const pts=[
    ['west',-5.2,11.42,Z],['east',4.05,11.42,Z],['high',6.72,6.58,Z],
@@ -3455,6 +3503,11 @@ const Bridge=(()=>{
    ['south',.33,2.66,0],['bend',2.92,4.75,0],['nest',-2.86,1.91,0],
    ['back',0,4.84,0,1],['lip',0,7.05,0,1],['front',0,15.07,0,1]
   ]
+  if(map==='cargo'){
+   // Leave the drop zone clear and put the eastern guard above the crane.
+   pts.splice(pts.findIndex(p=>p[0]==='lip'),1)
+   pts.find(p=>p[0]==='high')[2]=11.42
+  }
   if(map==='valley')pts.push(['well',-3.75,8.45,0],['spur',6.5,1.26,0],['turn',4.3,2.85,0,1])
   return pts.map(([id,x,y,z,wall])=>({id,x,y,z,wall:!!wall,face:z||id==='turn'?'left':'front'}))
  }
@@ -3467,13 +3520,14 @@ const Bridge=(()=>{
   for(const p of slots)if(p.id==='nest'||p.id==='well')towers.push(prep({...p,k:p.id==='nest'?'pod':'well',l:1,fixed:true}))
   const h={k:'hero',l:1,damage:0,kills:0,x:2.46,y:.76,z:0,aim:Math.PI,walk:0,move:0,wave:0,cd:0}
   const s={map,slots,phase:'plan',wave:0,hp:12,mine:6,money:7,towers,hero:h,origin:'arc',policy:0,
+   scrapped:false,cargo:map==='cargo'?'loaded':null,boxAge:0,crate:null,
    history:[],log:[],enemies:[],queue:[],sounds:[],fx:[],t:0,id:0,open:false,stats:{},pain:0,bridgeAge:0}
   return s
  }
  const pad=(s,id)=>s.slots.find(p=>p.id===id)
  const on=(s,id)=>s.towers.find(t=>t.id===id)
  const allowed=p=>p.wall?['wall']:['rail','bell']
- const snapshot=s=>structuredClone({money:s.money,hp:s.hp,mine:s.mine,hero:s.hero,towers:s.towers,policy:s.policy})
+ const snapshot=s=>structuredClone({money:s.money,hp:s.hp,mine:s.mine,hero:s.hero,towers:s.towers,policy:s.policy,scrapped:s.scrapped,cargo:s.cargo,open:s.open,bridgeAge:s.bridgeAge})
  function remember(s){
   s.history.push(snapshot(s))
   if(s.history.length>30)s.history.shift()
@@ -3523,7 +3577,8 @@ const Bridge=(()=>{
   return true
  }
  function resetWave(s){
-  Object.assign(s,{enemies:[],t:0,id:0,fx:[],sounds:[],queue:[],open:false,bridgeAge:0,pain:0,flash:0,stats:{killed:0,crushed:0,falls:0,scrap:0,bonus:0,leaks:0}})
+  Object.assign(s,{enemies:[],t:0,id:0,fx:[],sounds:[],queue:[],open:s.scrapped,bridgeAge:s.scrapped?1:0,
+   cargo:s.map==='cargo'?(s.scrapped?'gone':'loaded'):null,boxAge:0,crate:null,pain:0,flash:0,stats:{killed:0,crushed:0,falls:0,scrap:0,bonus:0,leaks:0}})
   for(const t of s.towers)prep(t)
   Object.assign(s.hero,{cd:0,kills:0,damage:0,wave:0,barrel:0})
  }
@@ -3562,7 +3617,10 @@ const Bridge=(()=>{
  const sound=(s,key)=>{if(!s.sounds.includes(key))s.sounds.push(key)}
  function spawn(s,k,upper){
   const spec=foe[k],id=++s.id
-  const hp=Math.round(spec.hp*[1,1.11,1.29][s.wave]*(k==='drum'?.87:k==='wing'?.79:1))
+  // Cargo raiders get a second pass on the ground once the cable is empty.
+  const factor=s.map==='cargo'?[1,1.1,1.23,1.43,1.64][s.wave]:[1,1.11,1.29][s.wave]
+  const armor=s.map==='cargo'?{drum:.75,wing:.63,crown:.88}:{drum:.87,wing:.79}
+  const hp=Math.round(spec.hp*factor*(armor[k]||1))
   const e={k,id,upper,x:upper?-11.6:(id%3-1)*.68,y:upper?Y:19,z:upper?Z:0,
    hp,max:hp,roll:0,entry:.26,heading:upper?-Math.PI/2:0,flash:0,slow:0,stun:0,air:!!spec.air,
    speed:spec.speed*(upper?1.32:1.1),heavy:!!spec.heavy,r:spec.r,hit:spec.hit}
@@ -3578,6 +3636,7 @@ const Bridge=(()=>{
  }
  function cut(s){
   if(s.phase!=='fight'||s.open)return false
+  releaseCargo(s)
   s.open=true;s.bridgeAge=0;s.flash=.45
   for(const e of s.enemies)if(aboard(e))drop(e)
   sound(s,'collapse')
@@ -3617,6 +3676,7 @@ const Bridge=(()=>{
    if(!q.hp)crushed++
   }
   for(const w of s.towers)if(w.hp&&!w.z&&w.k==='wall'&&dist(e,w)<r)damageWall(s,w,77)
+  if(s.crate?.hp&&dist(e,s.crate)<r)damageWall(s,s.crate,77)
   hurt(s,e,42)
   s.stats.crushed+=crushed
   fx(s,e,'smash',.66,r)
@@ -3647,12 +3707,23 @@ const Bridge=(()=>{
    return
   }
   if(e.stun>0)return
+  if(e.riding){
+   e.travel=clamp(e.travel+dt*(e.air?.43:.32))
+   const f=clamp((e.travel-.12)/.88)
+   Object.assign(e,cable(f))
+   if(e.travel<.12)e.y=mix(Y,Y-half,e.travel/.12)
+   if(!e.air&&s.crate?.hp)e.y+=(e.r+.36)*clamp((f-.78)/.22)
+   e.roll+=dt*4
+   if(e.travel===1){e.riding=false;e.z=0;e.heading=0}
+   return
+  }
   let step=e.speed*dt*(e.slow>0?.45:1)
   if(e.upper&&!e.air&&s.open&&over(e)){drop(e);return}
   const ramp=e.ramp,side=e.side
   const axis=e.upper||side?'x':'y',sign=e.upper?1:-1
   let block=null
-  if(!e.air&&!ramp)for(const t of s.towers){
+  if(!e.air&&!ramp&&!e.upper&&!side&&s.crate?.hp&&e.y>=boxY&&e.y-boxY<e.r+.38)block=s.crate
+  if(!e.air&&!ramp&&!block)for(const t of s.towers){
    if(t.k!=='wall'||!t.hp||t.z!==e.z||!!side!==(t.id==='turn'))continue
    const d=(t[axis]-e[axis])*sign
    if(d>=0&&d<e.r+.38){block=t;break}
@@ -3666,7 +3737,7 @@ const Bridge=(()=>{
   // advance side by side, and the other floor never blocks this one.
   if(!e.air){
    for(const ahead of s.enemies){
-    if(!ahead.hp||ahead.air||ahead.falling||e.upper!==ahead.upper||ramp!==ahead.ramp||side!==ahead.side)continue
+    if(!ahead.hp||ahead.air||ahead.falling||ahead.riding||e.upper!==ahead.upper||ramp!==ahead.ramp||side!==ahead.side)continue
     const separation=(ahead[axis]-e[axis])*sign
     if(separation<=0||separation>2.45)continue
     const lateral=axis==='x'?Math.abs(ahead.y-e.y):Math.abs(ahead.x-e.x)
@@ -3678,7 +3749,16 @@ const Bridge=(()=>{
   if(e.upper){
    e.x+=step
    if(s.open&&!e.air&&over(e)){drop(e);return}
-   if(s.map==='mine'&&e.x>=exit-.72)leak(s,e,true)
+   if(s.scrapped&&e.air&&e.x>=0){
+    e.upper=false;e.diving=true;e.heading=0;e.x=0
+   }else if(s.map==='cargo'&&e.x>=hookX){
+    if(s.cargo==='loaded'){
+     s.cargo='stolen';sound(s,'alarm');e.hp=0
+     fx(s,{x:exit,y:Y,z:Z},'text',1.45,0,{text:'货物被抢',bad:true})
+    }else{
+     e.x=hookX;e.upper=false;e.riding=true;e.travel=0;e.heading=Math.PI/2
+    }
+   }else if(s.map==='mine'&&e.x>=exit-.72)leak(s,e,true)
    else if(s.map==='valley'&&e.x>=8.9){
     e.x=8.9;e.upper=false;e.ramp=true;e.heading=0
    }
@@ -3691,6 +3771,7 @@ const Bridge=(()=>{
    if(e.x<.85)leak(s,e,false)
   }else{
    e.y-=step
+   if(e.diving)e.z=Z*clamp((e.y-4)/(Y-4))
    if(Math.abs(e.x)>.71||e.y<2)e.x*=1-dt*1.4
    if(e.y<1.03)leak(s,e,false)
   }
@@ -3758,19 +3839,21 @@ const Bridge=(()=>{
   if(!s.open&&s.policy&&s.enemies.some(e=>aboard(e)&&e.x>=-.6)){
    if(s.policy===1||s.enemies.filter(below).length>=3)cut(s)
   }
+  unload(s)
   for(const e of s.enemies)if(e.hp>0)walk(s,e)
   for(const t of s.towers)if(t.k!=='well'&&t.k!=='wall')fireAt(s,t)
   fireAt(s,s.hero)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   if(s.hp===0){s.phase='lost';sound(s,'lost')}
   else if(!s.queue.length&&!s.enemies.length){
-   s.stats.bonus=s.map==='mine'?(s.mine>0?3:0):Math.min(4,Math.floor(s.stats.scrap/4))
-   s.phase=s.wave===waves.length-1?'won':'clear'
+   s.stats.cargo=s.cargo
+   s.stats.bonus=s.map==='mine'?(s.mine>0?3:0):s.map==='cargo'?Number(s.cargo==='loaded'&&!s.open):Math.min(4,Math.floor(s.stats.scrap/4))
+   s.phase=s.wave===waveCount(s)-1?'won':'clear'
    if(s.phase==='clear')s.money+=4+s.stats.bonus
    sound(s,s.phase==='won'?'won':'win')
   }
  }
- return {Z,Y,gap,half,exit,maps,names,waves,scheduleFor,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
+ return {Z,Y,gap,half,exit,maps,names,waves,scheduleFor,waveCount,waveName,dismantle,releaseCargo,cable,boxTime,boxY,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
 })()
 
 // bridge/draw.js
@@ -3892,6 +3975,44 @@ function mineModel(s,time){
   diamond(gem,.547,1.36-.22*Math.abs(j),'lime')
  }
 }
+// The rail descends to the ground lane. Its path is shared by the box and raiders.
+function cargoModel(s){
+ const hook=Bridge.cable(0)
+ if(s.scrapped){
+  for(const d of [-1,1])roadPiece(at(hook.x+d,hook.y+.25,deck+.16),.34,.54,.32,'metal')
+  return
+ }
+ for(const d of [-1,1]){
+  const x=hook.x+d*1.02,y=hook.y+.21
+  roadPiece(at(x,y,deck+1.15),.17,.22,2.3,'white')
+  roadPiece(at(x,y,deck+.23),.35,.47,.46,'metal')
+  roadPiece(at(x,y,deck+1.78),.2,.24,.27,'blue')
+ }
+ roadPiece(at(hook.x,hook.y+.21,deck+2.28),2.46,.48,.21,'dark')
+ roadPiece(at(hook.x,hook.y+.21,deck+2.4),2.22,.41,.08)
+ roadPiece(at(hook.x,hook.y,deck+1.95),.12,.12,.67,'dark')
+ for(let i=0;i<8;i++){
+  const a=Bridge.cable(i/8),b=Bridge.cable((i+1)/8)
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
+  const along=at((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2+1.57,Math.atan2(dx,dy),Math.atan2(dz,Math.hypot(dx,dy)))
+  roadPiece(along,.052,Math.hypot(dx,dy,dz)+.01,.052,'dark',0)
+ }
+ // A short crosspiece marks the stop just clear of the bridge supports.
+ for(const d of [-1,1])roadPiece(at(1.18*d,Bridge.boxY,.78),.093,.14,1.56,'metal')
+ roadPiece(at(0,Bridge.boxY,1.57),2.48,.13,.11,'blue')
+ if(s.cargo==='stolen'||s.crate?.hp===0)return
+ const p=Bridge.cable(clamp(s.boxAge/Bridge.boxTime))
+ const m=at(p.x,p.y,p.z)
+ roadPiece(joint(m,0,0,1.52),.46,.35,.19,'metal')
+ roadPiece(joint(m,0,0,1.35),.11,.11,.32,'dark')
+ roadPiece(joint(m,0,0,.68),1.67,1.21,1.18,'blue')
+ for(const j of [-1,1]){
+  roadPiece(joint(m,j*.57,0,.68),.19,1.29,1.25,'white')
+  roadPiece(joint(m,0,0,.68+j*.54),1.74,1.25,.12,'white')
+ }
+ roadPiece(joint(m,0,-.623,.7),.52,.056,.23,'white',0)
+ roadPiece(joint(m,0,-.627,.7),.22,.058,.54,'white',0)
+}
 // Reuse the game's articulated models without projecting upper shadows on the lane below.
 function raised(z,draw){
  if(z===0){draw();return}
@@ -3970,6 +4091,7 @@ function bridgeScene(s,time,opt){
  const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
  causeway(s,glass)
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
+ if(s.map==='cargo')cargoModel(s)
  // Small contact shadows are placed on the platform rather than the ground.
  for(const a of [...s.towers,...s.enemies,s.hero]){
   if(a.z!==deck||a.wall||a.air)continue
@@ -4055,9 +4177,23 @@ function bridgeScene(s,time,opt){
   const p=offset(project(9.45,bridgeY,deck+2.61),small?1:7,-9)
   label2d(p,s.mine?'矿站 '+s.mine+' / 6':'矿站失守',s.mine?dark:violet)
   if(plan&&s.mine)label2d(offset(p,0,small?-16:-19),'每波 +3',cobalt)
- }else{
+ }else if(s.map==='valley'){
   const well=Bridge.on(s,'well')
   label2d(offset(screenPt(well,1),-S*.8,0),plan?'回收井':'回收 +'+Math.min(4,Math.floor(s.stats.scrap/4)),cobalt,'right')
+ }
+ if(s.map==='cargo'&&!s.scrapped){
+  const hook=Bridge.cable(0),empty=s.cargo!=='loaded'
+  if(opt.peek||s.cargo==='moving'){
+   const crate=s.cargo==='moving',color=empty&&!crate?violet:cobalt
+   const a=Bridge.cable(.19),b=Bridge.cable(.85)
+   markLine({...a,z:a.z+1.65},{...b,z:b.z+1.65},color)
+   ellipse2d(screenPt(Bridge.cable(1)),S*1.4,S*1.4*C,color+'bc',color+'18',1.5,true)
+  }
+  if(s.crate?.hp)conditionBar(screenPt(s.crate,1.96),s.crate.hp/s.crate.max,cobalt)
+  if(plan||opt.peek||empty){
+   const p=offset(screenPt(hook),-S*.07,S*.85+11)
+   label2d(p,empty?'空索':s.wave===Bridge.waveCount(s)-1?'悬仓':'守货 +1',empty?violet:cobalt,'right')
+  }
  }
  if(plan)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
  if(s.pain>0)conditionBar(screenPt(core,3),s.hp/12,violet)
@@ -4074,6 +4210,22 @@ const active=()=>stage.phase==='fight'&&!arenaUI.paused&&!popup.open&&!document.
 const planMode=()=>stage.phase==='plan'
 const policies=['手动收桥','重甲到桥','桥下挤满']
 const paramKey='fold.bridge.checkpoint.v1'
+const mapKey=map=>paramKey+'.'+map
+function readSave(map){
+ try{
+  const data=JSON.parse(localStorage.getItem(mapKey(map))||localStorage.getItem(paramKey))
+  if(data?.map===map)return data
+ }catch{}
+}
+function initialMap(){
+ const hash=location.hash.slice(1)
+ if(Object.hasOwn(Bridge.maps,hash))return hash
+ try{
+  const map=localStorage.getItem(paramKey+'.last')||JSON.parse(localStorage.getItem(paramKey))?.map
+  if(Object.hasOwn(Bridge.maps,map))return map
+ }catch{}
+ return 'mine'
+}
 function saveStage(){
  try{
   if(!planMode()&&stage.phase!=='fight')return
@@ -4081,18 +4233,21 @@ function saveStage(){
   const p=planMode()?stage:stage.before
   const towers=p.towers.map(t=>[t.id,t.k,t.l])
   const {x,y,z}=p.hero
-  localStorage.setItem(paramKey,JSON.stringify({map:stage.map,wave:stage.wave,money:p.money,
+  localStorage.setItem(mapKey(stage.map),JSON.stringify({map:stage.map,wave:stage.wave,money:p.money,scrapped:p.scrapped,
     hp:p.hp,mine:p.mine,towers,hero:{x,y,z},policy:p.policy,log:stage.log}))
+  localStorage.setItem(paramKey+'.last',stage.map)
  }catch{}
 }
-function restoreStage(){
+function restoreStage(map){
+ stage=Bridge.create(map)
  try{
-  const data=JSON.parse(localStorage.getItem(paramKey))
+  const data=readSave(map)
   const valid=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max
-  if(!data||!Object.hasOwn(Bridge.maps,data.map)||!valid(data.wave,2)||!valid(data.policy,2)||
+  if(!data||!valid(data.wave,Bridge.waveCount(stage)-1)||!valid(data.policy,2)||
    !valid(data.money,32)||!valid(data.hp,12)||!data.hp||!valid(data.mine,6)||!Array.isArray(data.log)||data.log.length!==data.wave)return
   if(data.log.some(w=>!valid(w.killed,200)))return
   const s=Bridge.create(data.map)
+  if(data.scrapped&&!Bridge.dismantle(s))return
   s.money=90
   for(const [id,k,l] of data.towers){
    if(!valid(l,3)||!l)return
@@ -4114,6 +4269,24 @@ function fitStage(){
  Object.assign(view,{zoom:1,x:0,y:0})
  bridgeCamera()
 }
+function cargoMeters(s,plan,ready){
+ const last=s.wave===Bridge.waveCount(s)-1
+ const stock=last?'最后一波 · 可放货挡敌':'守住货箱，下波 +1 零件'
+ const status={loaded:stock,stolen:'货已被抢 · 敌军沿索下滑',moving:'货箱下滑中',gone:'仓已拆 · 桥面不再复位',
+  landed:s.crate?.hp?'货箱耐久 '+Math.ceil(s.crate.hp)+' / '+s.crate.max:'货箱已破'}
+ $('readout').textContent=(arenaUI.paused?'暂停 · ':'')+status[s.cargo]
+ $('guide').textContent=s.scrapped?'重甲从缺口落地，浮翼会俯冲向浮核。':
+  plan?['点 ＋ 建塔，横栏筑墙。收桥会把货箱放到桥下。','浮翼能越墙抢货。拖弥上桥，或在高台架弩。','冠轮会砸坏货箱。可以先放货，让弩多射几轮。','货箱一空，桥上来敌就会顺索滑向浮核。','最后一波，放货或拆仓都能补强地面防线。'][s.wave]:
+  ready?'桥上有重甲，桥下 '+s.enemies.filter(Bridge.below).length+' 只。收桥可砸伤落点附近的敌人。':
+  s.open?'重甲坠落 '+s.stats.falls+'　砸杀 '+s.stats.crushed+(last?'':'　下波桥面复位'):
+  s.cargo==='loaded'?'放货挡住地面敌人。收桥也会放货，重甲随即落下。':
+  s.cargo==='moving'?'货箱落地时会震退附近的地面敌人。':'守住浮核。空索上的敌人会滑到桥下。'
+}
+function previewFoes(s){
+ const incoming=new Set(Bridge.scheduleFor(s).map(a=>a[1]))
+ // Reserve room for elites even if they enter halfway through the wave.
+ return ['crown','wing','drum','ram','dart','bud'].filter(k=>incoming.has(k)).slice(0,3).map(k=>foe[k].name).join(' · ')
+}
 function syncStage(){
  const s=stage,plan=planMode(),fight=s.phase==='fight'
  $('mapName').innerHTML=icon('swap')+Bridge.maps[s.map]+icon('down')
@@ -4128,17 +4301,25 @@ function syncStage(){
  $('rate').textContent=arenaUI.rate+'×'
  $('mute').innerHTML=icon(slot.settings.muted?'mute':'sound')
  $('mute').setAttribute('aria-label',slot.settings.muted?'开启声音':'静音')
- $('waveName').textContent='第 '+(s.wave+1)+' / 3 波　'+Bridge.names[s.wave]
- $('forecast').textContent=plan?['滚筒 · 芽群','浮翼 · 滚筒 · 撞角','冠轮 · 浮翼 · 撞角'][s.wave]:s.stats.killed+' 击破'
+ $('waveName').textContent='第 '+(s.wave+1)+' / '+Bridge.waveCount(s)+' 波　'+Bridge.waveName(s)
+ $('forecast').textContent=plan?previewFoes(s):s.stats.killed+' 击破'
  $('remaining').hidden=plan
  if(!plan){
   const total=Bridge.scheduleFor(s).reduce((n,g)=>n+g[2],0)
   $('remaining').firstElementChild.style.width=(100*(1-(s.queue.length+s.enemies.length)/total))+'%'
  }
  const trigger=$('trigger'),ready=s.enemies.some(Bridge.aboard)
- trigger.innerHTML=plan?icon('settings')+policies[s.policy]+icon('down'):s.open?icon('check')+'已收桥':icon('down')+'收桥'+(W>800?'　B':'')
+ trigger.innerHTML=s.scrapped?icon('check')+'永久断桥':plan?icon('settings')+policies[s.policy]+icon('down'):s.open?icon('check')+'已收桥':icon('down')+'收桥'+(W>800?'　B':'')
  trigger.disabled=s.open||(!plan&&!fight)
  trigger.className=plan?'':s.open?'':'live'+(ready?' ready':'')
+ const cargo=$('cargoAction')
+ cargo.hidden=s.cargo!=='loaded'||(!plan&&!fight)
+ if(!cargo.hidden){
+  cargo.textContent=plan?'拆仓 +3':W>710?'放货　C':'放货'
+  cargo.className=plan?'':'live'
+  cargo.title=plan?'拆除悬仓，立即获得 3 零件':'沿索放下货箱，临时挡住地面来敌 (C)'
+ }
+ if(s.map==='cargo'){cargoMeters(s,plan,ready);return}
  const target=s.map==='mine'?s.mine?'保住矿站，每波 +3 零件':'矿站已毁，守住浮核':'井边每 4 份残片 +1 零件'
  $('readout').textContent=plan?target:arenaUI.paused?'已暂停':s.open?'坠落 '+s.stats.falls+'　砸杀 '+s.stats.crushed:ready?'桥上有重甲　桥下 '+s.enemies.filter(Bridge.below).length+' 只':policies[s.policy]
  $('guide').textContent=plan?s.wave===0?(s.history.length?'守住浮核。重甲走到蓝线时，收桥砸向桥下。':'点 ＋ 建塔，点横栏筑墙。拖动弥可换层。'):s.wave===1?'浮翼能飞过缺口。让弥上桥，或在高台架弩。':'冠轮会压垮薄墙。点已建的塔可以升级。':
@@ -4197,14 +4378,21 @@ function panel(title,body,closable=true){
  if(!popup.open)popup.showModal()
 }
 function mapsPanel(){
- panel('断桥 · 选择关卡','<p>两关各有 3 波。选择地图会从第一波重新开始，七日战局单独保存。</p>'+
-  btn('map','01　高架矿场'+icon('arrow'),'fill solid','mine')+sub('滚筒撞矿后离场。保住矿站，每波多 3 个零件。')+
-  btn('map','02　回收谷'+icon('arrow'),'fill line','valley')+sub('上层敌人会沿长坡折返。让它们在井边落地，击杀换零件。'))
+ const notes={mine:'守住矿站，每波多 3 个零件。',valley:'上层敌人沿坡折返。在井边击杀换零件。',cargo:'留货赚零件，放货挡敌，或拆仓让桥永久断开。'}
+ const entries=Object.keys(Bridge.maps).map((id,i)=>{
+  const current=id===stage.map,wave=current?stage.wave:readSave(id)?.wave
+  const prefix=current?'当前':Number.isInteger(wave)?'继续':''
+  const tag=prefix?prefix+' · 第 '+(wave+1)+' 波':Bridge.waveCount({map:id})+' 波'
+  return btn('map','0'+(i+1)+'　'+Bridge.maps[id]+'　'+tag+icon(current?'check':'arrow'),'fill '+(current?'solid':'line'),id)+sub(notes[id])
+ })
+ panel('断桥 · 选择关卡','<p>每张图单独保存。切回来时，从该波布防继续。</p>'+entries.join('')+
+  '<div class="row">'+btn('restart','重开「'+Bridge.maps[stage.map]+'」','line')+'</div>')
 }
 function helpPanel(){
- panel('守过三波','<p>浮核耐久归零就会失守。每波结算 4 个零件，剩余零件可留到下一波。点地图名切换关卡。</p>'+
+ panel(Bridge.maps[stage.map]+' · 守过 '+Bridge.waveCount(stage)+' 波','<p>浮核耐久归零就会失守。每波过后有 4 个零件，剩余零件可留到下一波。</p>'+
+ (stage.map==='cargo'?'<p><b>悬仓</b>　守住货箱，下波多 1 个零件。战中点箱子或按 C，放货到桥下挡敌。收桥会同时放货。首只抵达仓库的敌人会抢走货物，空仓之后的来敌会沿索滑下。</p><p><b>拆仓</b>　布防时换 3 个零件，余下各波桥面永久断开，浮翼从缺口俯冲，不再补货。</p>':'')+
  '<p><b>布防</b>　点 ＋ 选择双弩或震钟，横栏可筑墙。塔位的蓝线显示可攻击的路线。双弩平射贯穿，俯射只命中一个。点塔可升级或全价拆回。</p>'+
- '<p><b>收桥</b>　重甲经过蓝色接缝之间时收桥，可以砸伤下方的敌人和墙。之后的重甲也会落下。浮翼能飞过缺口。下一波桥面复位。</p>'+
+ '<p><b>收桥</b>　重甲经过蓝色接缝之间时收桥，可以砸伤下方的敌人和墙。之后的重甲也会落下。浮翼能飞过缺口。除非拆仓，下一波桥面复位。</p>'+
  '<p><b>弥</b>　拖动她到桥面或地面，自动攻击附近同层敌人。换层后有短暂冷却。缺口不能驻守。</p>'+
  sub('空格 开战或暂停　B 收桥　X 倍速　Z 撤销　F 复位。拖空地平移，滚轮或双指缩放。眼睛图标可看桥下。')+
  btn('close','继续','solid fill'))
@@ -4217,13 +4405,21 @@ function policyPanel(){
 function resultPanel(){
  const s=stage,w=s.phase==='won',lost=s.phase==='lost',m=s.map==='mine',st=s.stats
  const title=lost?'浮核失守':w?Bridge.maps[s.map]+' · 守住了':'第 '+(s.wave+1)+' 波守住了'
- let reason=lost?(st.falls?'收桥后，滚筒会转向浮核。试着在落点后架一面墙，再用地面双弩贯穿。':'可以在内圈增设双弩，或等芽群聚到桥下再收桥。'):
-  w?'三波共击破 '+[...s.log,st].reduce((sum,a)=>sum+a.killed,0)+' 只来敌，浮核剩余 '+s.hp+' / 12。':
-  '基础 +4　'+(m?(s.mine?'守矿 +3':'矿站失守 +0'):'回收 +'+st.bonus)+'　下波可用 '+s.money+' 零件'
+ const cargo=s.map==='cargo',all=[...s.log,st]
+ const label={loaded:'保住货箱',stolen:'货箱被抢',moving:'已放货',landed:'已放货',gone:'已拆仓'}[s.cargo]
+ const payout=m?(s.mine?'守矿 +3':'矿站失守 +0'):cargo?label+' +'+st.bonus:'回收 +'+st.bonus
+ const reason=lost?(s.scrapped?'浮翼从缺口俯冲。可以在左侧高台部署双弩，再用震钟减慢桥下的地面敌人。':
+  st.falls?'收桥后，滚筒会转向浮核。试着在落点后架一面墙，再用地面双弩贯穿。':
+  cargo?'试试在左侧高台建双弩，桥下用震钟拖住敌人。危急时可以放货堵路。':'可以在内圈增设双弩，或等芽群聚到桥下再收桥。'):
+  w?Bridge.waveCount(s)+' 波共击破 '+all.reduce((sum,a)=>sum+a.killed,0)+' 只来敌，浮核剩余 '+s.hp+' / 12。':
+  '基础 +4　'+payout+'　下波可用 '+s.money+' 零件'
+ const info=cargo?(w?'共守住 '+all.filter(a=>a.cargo==='loaded').length+' 箱，放下 '+all.filter(a=>['landed','moving'].includes(a.cargo)).length+' 箱，被抢 '+all.filter(a=>a.cargo==='stolen').length+' 箱。':
+  s.scrapped?'悬仓已拆，下一波仍是断桥。':'下波补货，桥面复位。'):m?(s.mine?'矿站耐久 '+s.mine+' / 6':'矿站已毁'):'收集 '+st.scrap+' 份残片'
+ const next=m?'valley':cargo?'mine':'cargo'
  panel(title,'<div class="score"><span>击破 '+st.killed+'</span><span>砸杀 '+st.crushed+'</span><span>漏伤 '+st.leaks+'</span></div><p>'+reason+'</p>'+
- (lost?'':sub('本波 '+(s.open?'收桥，'+st.falls+' 只重甲坠落':'留桥')+'。'+(m?(s.mine?'矿站耐久 '+s.mine+' / 6':'矿站已毁'):'收集 '+st.scrap+' 份残片')))+
+ (lost?'':sub((cargo&&w?'':'本波 '+(s.open?(s.scrapped?'断桥':'收桥')+'，'+st.falls+' 只重甲坠落':'留桥')+'。')+info))+
  '<div class="row">'+btn('maps','换地图','text')+btn('retry','重试本波',lost?'solid':'plain')+
- (lost?'':w?btn('map',m?'试试回收谷':'试试高架矿场','solid',m?'valley':'mine'):btn('next','下一波'+icon('arrow'),'solid'))+'</div>',false)
+ (lost?'':w?btn('map','前往'+Bridge.maps[next],'solid',next):btn('next','下一波'+icon('arrow'),'solid'))+'</div>',false)
 }
 function closePanels(){
  dismiss()
@@ -4235,9 +4431,26 @@ function action(act,arg){
  if(act==='close'){closePanels();return}
  if(act==='help'){helpPanel();return}
  if(act==='maps'){mapsPanel();return}
- if(act==='map'){
-  stage=Bridge.create(arg);arenaUI.paused=false;arenaUI.peek=false;fitStage()
+ if(act==='restart'){
+  panel('重开'+Bridge.maps[s.map],'<p>回到第一波，清除这张图的布防进度。其他地图不受影响。</p><div class="row">'+btn('close','取消','plain')+btn('fresh','重开本图','solid')+'</div>');return
+ }
+ if(act==='map'||act==='fresh'){
+  if(act==='map'&&arg===s.map){closePanels();return}
+  if(act==='fresh')stage=Bridge.create(s.map)
+  else restoreStage(arg)
+  try{history.replaceState(null,'','#'+stage.map)}catch{}
+  arenaUI.paused=false;arenaUI.peek=false;debt=0;clearStageInput();fitStage()
+ }else if(act==='cargo'){
+  if(s.cargo!=='loaded')return
+  if(planMode()){
+   panel('拆除悬仓','<p>立即获得 <b>3 个零件</b>。本关剩下的波次不再补货，桥面永久断开。重甲落到桥下，浮翼会从缺口俯冲。</p>'+sub('本次布防期间可按 Z 撤销。')+
+    '<div class="row">'+btn('close','保留','plain')+btn('dismantle','拆仓 +3','solid')+'</div>');return
+  }
+  if(!Bridge.releaseCargo(s))return
+ }else if(act==='dismantle'){
+  if(Bridge.dismantle(s))playSound('buy')
  }else if(act==='trigger'){
+  if(s.scrapped)return
   if(planMode()){policyPanel();return}
   if(!Bridge.cut(s))return
  }else if(act==='retry'&&!popup.open){
@@ -4262,6 +4475,11 @@ function action(act,arg){
  }
  closePanels();syncStage()
  if(!['mute','see','fit','rate'].includes(act))saveStage()
+}
+function cargoHit(x,y){
+ if(stage.cargo!=='loaded')return false
+ const [u,v]=screenPt(Bridge.cable(0),.75)
+ return Math.hypot(x-u,y-v)<Math.max(14,S*1.03)
 }
 function stageHit(x,y){
  let best=null,distance=Infinity
@@ -4323,9 +4541,9 @@ canvas.addEventListener('pointermove',e=>{
   pinch=a;return
  }
  if(!hold){
-  if(e.pointerType!=='touch'&&planMode()&&!arenaUI.pick){
-   arenaUI.hover=stageHit(x,y)
-   canvas.style.cursor=arenaUI.hover?'pointer':'grab'
+  if(e.pointerType!=='touch'&&!arenaUI.pick){
+   arenaUI.hover=planMode()?stageHit(x,y):null
+   canvas.style.cursor=(arenaUI.hover||cargoHit(x,y))?'pointer':'grab'
   }
   return
  }
@@ -4353,6 +4571,7 @@ function releaseStage(e){
    if(planMode())saveStage()
   }
  }else if(!down.moved){
+  if(cargoHit(down.x,down.y)){action('cargo');return}
   const id=stageHit(down.x,down.y)
   if(planMode()&&id)showOptions(id)
   else if(stage.phase==='fight'&&!stage.open){
@@ -4369,7 +4588,7 @@ canvas.addEventListener('wheel',e=>{
 popup.addEventListener('cancel',e=>{e.preventDefault();closePanels()})
 window.addEventListener('keydown',e=>{
  if(popup.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
- const k={Space:'go',KeyB:'trigger',KeyF:'fit',KeyX:'rate',KeyZ:'undo',Escape:'close'}[e.code]
+ const k={Space:'go',KeyC:'cargo',KeyB:'trigger',KeyF:'fit',KeyX:'rate',KeyZ:'undo',Escape:'close'}[e.code]
  if(!k)return
  e.preventDefault();wakeAudio();action(k)
 })
@@ -4414,7 +4633,11 @@ for(const [id,key,text] of [['reverse','undo','撤销 (Z)'],['fitView','fit','�
  $(id).innerHTML=icon(key);$(id).title=text
 }
 $('resetWave').hidden=true
-restoreStage();resizeStage()
+restoreStage(initialMap());resizeStage();saveStage()
+window.addEventListener('hashchange',()=>{
+ const map=location.hash.slice(1)
+ if(Object.hasOwn(Bridge.maps,map)&&map!==stage.map)action('map',map)
+})
 requestAnimationFrame(bridgeFrame)
 </script>
 </body>
