@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const source=['content','bridge/rules'].map(name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n')
+const source=['content','bridge/terrain','bridge/rules'].map(name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n')
 const game=Function(source+';return Bridge')()
 module.exports=game
 if(require.main===module){

@@ -2,7 +2,7 @@
 // Self-contained level, sharing the campaign's meshes, silhouettes, sound and controls.
 const fs=require('node:fs'),path=require('node:path')
 const read=file=>fs.readFileSync(path.resolve(__dirname,'src',file),'utf8').replace(/\r\n/g,'\n').trimEnd()
-const scripts=['content','monsters','campaign','combat','skins','geometry','models','pilot','sound','icons','bridge/rules','bridge/draw','bridge/play']
+const scripts=['content','monsters','campaign','combat','skins','geometry','models','pilot','sound','icons','bridge/terrain','bridge/rules','bridge/draw','bridge/field-draw','bridge/play']
 const js=scripts.map(n=>'// '+n+'.js\n'+read(n+'.js')).join('\n\n')
 Function(js)
 if(/<\/script/i.test(js))throw Error('Unexpected script end tag')

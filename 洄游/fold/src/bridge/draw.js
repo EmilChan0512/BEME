@@ -4,6 +4,7 @@ const cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'
 const screenPt=(p,extra=0)=>project(p.x,p.y,(p.z||0)+extra)
 const offset=(p,x,y)=>[p[0]+x,p[1]+y]
 function bridgeCamera(){
+ if(stage.field){fieldCamera(stage.field);return}
  const portrait=H>W*1.18,short=H<500
  const theta=portrait?.76:.42
  A=cos(theta);B=sin(theta)
@@ -103,8 +104,8 @@ function causeway(s,glass){
   }
  }
 }
-function mineModel(s,time){
- const m=at(Bridge.exit,bridgeY,0)
+function mineModel(s,time,p={x:Bridge.exit,y:bridgeY}){
+ const m=at(p.x,p.y,0)
  disc(joint(m,0,0,.147),2.07,2.07,.294,'dark',8)
  for(let i=0;i<4;i++){
   const p=joint(m,0,0,0,i*TAU/4)
@@ -162,12 +163,12 @@ function raised(z,draw){
  try{draw()}finally{origin[2]=base;shadows.n=n}
 }
 function paintPad(p,hot){
- const a=screenPt(p,.05),r=clamp(S*.47,10,25),col=hot?cobalt:dark
+ const a=screenPt(p,.05),r=clamp(S*.47,stage.field?6:10,25),col=hot?cobalt:dark
  if(p.wall){
-  const side=!!p.z||p.id==='turn'
+  const side=p.face==='left'
   const [x,y]=a
   const dx=side?B:A,dy=side?-C*A:C*B
-  const l=clamp(S*.96,12,55)
+  const l=clamp(S*.96,stage.field?7:12,55)
   for(const k of [-1,1])stroke2d([[x-dx*l,y-dy*l+k*3],[x+dx*l,y+dy*l+k*3]],col,1.8)
   for(const k of [-1,0,1]){
    const u=x+dx*l*k,v=y+dy*l*k
@@ -185,6 +186,7 @@ function targetLines(s,p,preview){
  const tower=Bridge.on(s,p.id)||{...p,k:preview||'rail'}
  const r=Bridge.reach(tower)*S
  ellipse2d(screenPt(p),r,r*C,cobalt+'b8','#e8f0ff19',1.3,true)
+ if(s.field){fieldReach(s,p,tower);return}
  // Sample the real firing check along both paths, including the blind patch.
  for(const upper of [true,false]){
   let chain=[]
@@ -230,14 +232,15 @@ function bridgeScene(s,time,opt){
  const plan=s.phase==='plan'
  const covered=s.enemies.some(e=>e.z<deck&&Math.abs(e.y-bridgeY)<1.8&&Math.abs(e.x)<2)
  const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
- causeway(s,glass)
+ if(s.field)fieldModel(s,time,opt)
+ else causeway(s,glass)
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
  if(s.map==='cargo')cargoModel(s)
  // Small contact shadows are placed on the platform rather than the ground.
  for(const a of [...s.towers,...s.enemies,s.hero]){
-  if(a.z!==deck||a.wall||a.air)continue
+  if(!a.z||a.falling||a.wall||a.air)continue
   const radius=a.k==='hero'?.69:a.upper?.98:1.63
-  shape(at(a.x+.09,a.y,deck+.036),mesh(10),radius,radius*.9,.017,'metal',0,false)
+  shape(at(a.x+.09,a.y,a.z+.036),mesh(10),radius,radius*.9,.017,'metal',0,false)
  }
  heart(s,time)
  for(const t of s.towers){
@@ -245,7 +248,8 @@ function bridgeScene(s,time,opt){
   if(t.k==='pod')for(let i=0;i<3;i++)blossom({...Bridge.petal(t,i,time),slot:i,open:t.kick>0?1:.65,aim:time*.6,flash:t.kick},time)
  }
  for(const e of s.enemies)raised(e.z,()=>foeModel(e,time,true))
- if(plan){
+ if(plan&&s.field)fieldPreview(s,time)
+ else if(plan){
   for(const p of [{x:-11.22,y:bridgeY,z:deck,k:Bridge.scheduleFor(s)[0][1]},
    ...[-1,0,1].map(i=>({x:i*.94,y:18.74-Math.abs(i)*.64,z:0,k:s.wave===2?'ram':'bud'}))])
    raised(p.z,()=>foeModel({...p,entry:0,heading:p.z?-Math.PI/2:0,id:3,roll:0,flash:0},time,false))
@@ -262,7 +266,8 @@ function bridgeScene(s,time,opt){
  const n=faces.n
  raised(s.hero.z,()=>pilot(s,time,S>34,1.09))
  flush(n)
- if(plan||opt.peek||s.open){
+ if(s.field)fieldMarks(s,plan,opt)
+ else if(plan||opt.peek||s.open){
   if(plan||opt.peek){
    markLine({x:-9.47,y:bridgeY,z:deck+.12},{x:-5.08,y:bridgeY,z:deck+.12},violet)
    markLine({x:0,y:17.26,z:0},{x:0,y:12.8,z:0},violet)
@@ -270,7 +275,7 @@ function bridgeScene(s,time,opt){
   if(plan&&s.map==='valley')markLine({x:8.9,y:7.59,z:deck},{x:8.9,y:2.85,z:0},violet)
   if(s.open)markLine({x:-3,y:bridgeY,z:deck},{x:-1.38,y:bridgeY,z:.12},violet)
  }
- if(glass&&!s.open){
+ if(!s.field&&glass&&!s.open){
   // Thin translucent deck over the ground lane. Both rims disappear when cut.
   ctx.beginPath()
   for(const [i,[x,y]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()){
@@ -285,7 +290,7 @@ function bridgeScene(s,time,opt){
   }
  }
  const danger=s.enemies.find(Bridge.aboard)
- if(danger||opt.peek||s.open&&s.bridgeAge<.75){
+ if(!s.field&&(danger||opt.peek||s.open&&s.bridgeAge<.75)){
   const p=project(0,bridgeY)
   const r=(danger?.k==='crown'?3:2.36)*S
   ellipse2d(p,r,r*C,violet+'bd','#8040c617',1.5,true)
@@ -295,10 +300,10 @@ function bridgeScene(s,time,opt){
   const p=Bridge.pad(s,opt.pick||opt.hover)
   if(p)targetLines(s,p,opt.preview)
   for(const q of s.slots)if(!Bridge.on(s,q.id))paintPad(q,q===p)
-  label2d(offset(project(-11.4,bridgeY,deck+2.35),H<500?35:0,-12),'上层',violet)
-  label2d(offset(project(0,19,1.2),3,-5),'地面',violet)
+  if(!s.field)label2d(offset(project(-11.4,bridgeY,deck+2.35),H<500?35:0,-12),'上层',violet)
+  if(!s.field)label2d(offset(project(0,19,1.2),3,-5),'地面',violet)
  }
- if(plan&&!opt.pick&&!opt.hover){
+ if(!s.field&&plan&&!opt.pick&&!opt.hover){
   markLine({x:0,y:9.51,z:0},{x:0,y:7.67,z:0},violet+'bb')
  }
  if(opt.ghost){
@@ -339,4 +344,5 @@ function bridgeScene(s,time,opt){
  if(plan)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
  if(s.pain>0)conditionBar(screenPt(core,3),s.hp/12,violet)
  bridgeFX(s)
+ if(s.field)overview(s)
 }

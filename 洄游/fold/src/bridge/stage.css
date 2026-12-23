@@ -101,3 +101,23 @@ button.primary:hover:enabled{background-color:white}
  #options{padding:7px 10px}
  #pane{padding:16px}
 }
+#dialog.atlas{width:min(695px,94vw)}
+.atlasGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.atlasGrid .entry{display:grid;grid-template-columns:auto 1fr auto;align-content:start;text-align:left;border:1px solid #90929b;white-space:normal;gap:5px;padding:12px}
+.mapSketch{grid-row:1/3;width:60px;height:54px;margin-right:5px;fill:currentColor;color:var(--blue)}
+.mapSketch polyline{stroke:currentColor;fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+.mapSketch .low{stroke-width:1.2;stroke-dasharray:3 2}
+.mapSketch circle{stroke:var(--paper);stroke-width:.6}
+.here .mapSketch,.entry:hover .mapSketch{color:white}
+.here .mapSketch circle,.entry:hover .mapSketch circle{stroke:var(--blue)}
+.atlasGrid strong{font-size:16px}
+.atlasGrid span{font-size:12px}
+#pane .entry small{grid-column:2/-1;color:inherit;font-weight:500}
+#pane .here{color:white;background:var(--blue);border-color:var(--blue)}
+@media(max-width:620px){
+ .atlasGrid{grid-template-columns:1fr;gap:6px}
+ .atlasGrid .entry{padding:7px 10px}
+ .atlasGrid strong{font-size:14px}
+ .mapSketch{width:44px;height:41px}
+ #pane .entry small{font-size:12px}
+}
