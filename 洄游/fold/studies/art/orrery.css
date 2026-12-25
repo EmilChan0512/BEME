@@ -1,0 +1,331 @@
+body[data-realm=orrery] { --sky:@asset(vespers); --portraits:@asset(medallions); background:#071827 }
+body[data-realm=orrery] #depths {
+  background:linear-gradient(180deg,#040e254f,#0c1a4273 56%,#041331a6),var(--sky) center top / cover no-repeat, #07223c;
+}
+@media(max-width:799px) and (min-height:481px) {
+  body[data-realm=orrery] #depths {
+    background-position: 50% 0%, 82% 0%;
+    background-size:auto,auto 66%;
+  }
+}
+/* The desk is an open ledger. Keep the war room, expedition and laboratory's other maps intact. */
+body.orrery{
+ --ivory:#f6edcf; --foil:#ffda91; --brass:#ad8751; --gilt:#dbaa61;
+ --pearl:#dbe7fa; --haze:#adbfda; --azure:#8adeec; --faint:#9bb9eb32;
+ --ever:#72eed8; --cell:#20345b73;--page:#101d36;
+ --book:"Noto Serif SC","Songti SC","STSong",SimSun,serif;
+ --crisp:0 1px 3px #03091496;
+ --rim:0 0 0 1px #071025,0 0 0 2px #ccab6d88, 0 9px 27px #000e2373;
+ --facet:linear-gradient(118deg,#183155de,#0c1b34e8 64%,#0e2142ea);
+ color-scheme:dark;
+}
+body.orrery #lab{color:var(--pearl);font-variant-numeric:tabular-nums}
+body.orrery :is(#lab,#labInspect) :is(button,input,select,summary):focus-visible{outline:2px solid var(--ever);outline-offset:-2px}
+body.orrery :is(#labDesk,.labToolbar,#heroStrip,#labReport,#labInspect) {
+ background:var(--facet);box-shadow:var(--rim);color:var(--pearl)
+}
+body.orrery #labDesk{
+ background:
+ radial-gradient(150% 50% at 10% 10%,#273c6155,transparent),
+ linear-gradient(90deg,#a8734229,transparent 3.5%,transparent 97%,#080c1e55),
+ linear-gradient(175deg,#0f223fee,#091429fb 82%,#0d1933);
+ box-shadow:var(--rim),inset 0 0 0 3px #0a1326,inset 0 0 0 4px #846c482b
+}
+body.orrery #lab .labScroll,body.orrery #labInspect{scrollbar-color:#94826367 #080e2059}
+body.orrery #lab button{color:var(--pearl);text-shadow:var(--crisp);font-weight:550}
+body.orrery #lab .icon{color:inherit}
+body.orrery #lab button:disabled{opacity:.37}
+body.orrery #lab .line{border:1px solid #7887a05e;color:var(--pearl)}
+body.orrery #lab header{
+ background:linear-gradient(105deg,#253d5b66,#17345c80 58%,#0a1932c4);margin:4px;
+ color:var(--foil);border-bottom:1px solid #be975752;position:relative
+}
+body.orrery #lab header>b{font:760 20px/1.35 var(--book);letter-spacing:.1em;color:var(--ivory);white-space:nowrap}
+body.orrery #lab header>svg{display:none}
+body.orrery #lab header::before{
+ content:'';display:block;width:38px;height:38px;flex-shrink:0;
+ background:var(--portraits) right bottom/400% 200%;
+ border-radius:50%;box-shadow:inset 0 0 5px #0c1539
+}
+body.orrery #lab header .labSwitch{font-size:12px;padding:4px;background:none;border:none;color:var(--haze)}
+body.orrery #lab header .heroOpen{color:var(--foil);padding-inline:5px;background:none}
+body.orrery #lab header [data-act=labExit]{padding:4px;min-width:25px;color:#9fb5cd}
+body.orrery #lab :is(select,input[type=number]){
+ color:var(--ivory);background-color:#0a1830bd;border:1px solid #93b4d643;border-radius:2px;
+ font-weight:500;padding-inline:6px
+}
+body.orrery #lab input[type=number]{color:var(--azure)}
+body.orrery #lab option{background:#132342;color:var(--ivory)}
+body.orrery #lab input{accent-color:var(--gilt)}
+body.orrery #lab :is(select:hover,input[type=number]:hover){border-color:#f2c577a6}
+body.orrery #lab .scenePicker select{color:var(--ivory);font:700 15px var(--book);text-align:center;letter-spacing:.075em;background:linear-gradient(90deg,#13254238,#244b704f,#0d19365e);border:1px solid #b9975a75}
+body.orrery #lab .scenePicker button{color:var(--foil);background:var(--cell);font-family:Georgia,serif}
+body.orrery #lab .labValue{border-color:var(--faint)}
+body.orrery #lab .labFiles{color:var(--haze);border-top:1px solid var(--faint)}
+body.orrery #lab .labFiles button{font-size:12px}
+body.orrery #lab .labScroll{padding-top:8px}
+body.orrery #lab :is(.labLevels,.pileStrip,.labBranches,.labChoice,.mounts,.mixSelect) button{
+ background:#203556a3; color:#aabedb;border:1px solid transparent;gap:3px
+}
+body.orrery #lab .pileStrip button i{background:var(--ever);box-shadow:0 0 7px #8fe4dc7a}
+body.orrery #lab .pileStrip [data-act=labSamples]{color:#82e1e5;border-color:#79d8d540;background:#12324b}
+body.orrery #lab .physical{background:var(--cell);border:1px solid var(--faint)}
+body.orrery #lab :is(.physical summary,.labChoice b,.branchTuning){color:var(--foil)}
+body.orrery #lab button[aria-pressed=true]{
+ background:linear-gradient(#214866,#172e4f);color:var(--foil);border-color:#ffd99180;
+ box-shadow:inset 0 -2px var(--brass)
+}
+body.orrery #lab nav{border-bottom:1px solid #c9ad7069}
+body.orrery #lab nav button{background:none;color:var(--haze)}
+body.orrery #lab nav button[aria-pressed=true]{background:linear-gradient(transparent,#f5bc4e21);color:var(--foil);box-shadow:inset 0 -2px var(--foil)}
+body.orrery #lab .heroSeek label{font-size:12px;color:var(--haze)}
+body.orrery #lab .heroSeek select{color:var(--pearl)}
+body.orrery #lab .heroWave{margin-top:9px}
+body.orrery #lab .heroWave select{padding-inline:6px}
+body.orrery #lab .labActions{gap:5px;border-top:1px solid #d1aa6738;background:linear-gradient(#122344,#0a1730);margin:3px;padding:10px}
+body.orrery #lab .labActions button{border-radius:2px;letter-spacing:.02em;font-weight:650}
+body.orrery #lab .labActions [data-act=labCue]{color:var(--foil);border:1px solid #cc995570;background:#d391350d}
+body.orrery #lab .labActions [data-act=labRun]{
+ font:bold 16px/1.2 var(--book);color:#201930;text-shadow:0 1px #fff6b575;
+ background:linear-gradient(#ffdf99,#ebbd72 72%,#d09857);border:1px solid #fce0a7;
+ box-shadow:inset 0 0 0 2px #91633b63,0 2px 12px #00031c75
+}
+body.orrery #lab .labActions [data-act=labRun] .icon{fill:#2d2340;width:16px}
+body.orrery #lab .labCast{color:#fff;background:#392954;box-shadow:0 0 0 1px var(--brass)}
+body.orrery #lab .labCast:disabled{background:#13213a;color:var(--haze);opacity:1}
+body.orrery #lab .spellChoice select{border-left:3px solid var(--foil)}
+/* Each face is a crop of one 4x2 sheet. Set its coordinate both locally and on the active hero. */
+body.orrery #lab[data-portrait="mage"],body.orrery #lab .heroList [data-arg="mage"]{--face:0% 0%}
+body.orrery #lab[data-portrait="guard"],body.orrery #lab .heroList [data-arg="guard"]{--face:33.333333333333336% 0%}
+body.orrery #lab[data-portrait="ranger"],body.orrery #lab .heroList [data-arg="ranger"]{--face:66.66666666666667% 0%}
+body.orrery #lab[data-portrait="frost"],body.orrery #lab .heroList [data-arg="frost"]{--face:100% 0%}
+body.orrery #lab[data-portrait="smith"],body.orrery #lab .heroList [data-arg="smith"]{--face:0% 100%}
+body.orrery #lab[data-portrait="shade"],body.orrery #lab .heroList [data-arg="shade"]{--face:33.333333333333336% 100%}
+body.orrery #lab[data-portrait="oath"],body.orrery #lab .heroList [data-arg="oath"]{--face:66.66666666666667% 100%}
+body.orrery #lab[data-portrait=""],body.orrery #lab .heroList [data-arg=""]{--face:100% 100%}
+body.orrery #lab .heroList{gap:6px;margin:11px 0}
+body.orrery #lab .heroList button{
+ position:relative;isolation:isolate;min-height:0;height:clamp(52px,8.8dvh,82px);
+ background:#091931;border:1px solid #425574;color:#e6edf9;
+ text-shadow:0 1px 2px #020a1c,0 1px 4px #020818;font:660 13px/1.28 var(--book);letter-spacing:.055em;
+ align-items:flex-end;padding:0 1px 3px;overflow:hidden
+}
+body.orrery #lab .heroList button::before{
+ content:'';position:absolute;inset:0;z-index:-2;
+ background-image:var(--portraits);background-position:var(--face);background-size:400% auto;
+ width:100%;height:auto;aspect-ratio:1;top:47%;transform:translateY(-43%);opacity:.8;
+ transition:opacity .14s
+}
+body.orrery #lab .heroList button::after{
+ content:'';position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(0deg,#040d21 0%,#091125c2 18%,transparent 51%);
+ box-shadow:inset 0 0 9px #080e2561
+}
+body.orrery #lab .heroList .icon{display:none}
+body.orrery #lab .heroList button[aria-pressed=true],body.orrery #lab .heroList button:enabled:hover{
+ color:var(--foil);border-color:#ffdd89;box-shadow:0 0 0 1px #bb8435,0 1px 12px #c7863933
+}
+body.orrery #lab .heroList button[aria-pressed=true]::before,body.orrery #lab .heroList button:hover::before{opacity:1}
+body.orrery #lab .heroList button[aria-pressed=true]::after{
+ background:linear-gradient(135deg,#ffd587 8%,transparent 8.7%),linear-gradient(0deg,#382523,#080b19cb 15%,transparent 44%);
+ box-shadow:inset 0 -2px #ffcc80
+}
+body.orrery #lab .heroBio{gap:7px;padding:2px 0 10px}
+body.orrery #lab .heroBio b{color:var(--foil);font:730 14px/1.35 var(--book)}
+body.orrery #lab :is(.heroBio span,.heroRule,.heroSkillRow summary span,.heroCompare summary span,.heroCompare thead,.heroCompare caption){color:var(--haze)}
+body.orrery #lab .heroLabels{color:var(--haze);background:#253c605e}
+body.orrery #lab .heroLabels b{color:var(--ivory)}
+body.orrery #lab .heroSkillRow{border-bottom:1px solid var(--faint)}
+body.orrery #lab .heroSkillRow summary{color:var(--pearl);font-weight:500}
+body.orrery #lab .heroSkillRow summary b::before{color:var(--brass)}
+body.orrery #lab .heroSkillRow summary em{color:var(--foil)}
+body.orrery #lab .heroPriority button{background:none;color:var(--foil);box-shadow:none}
+body.orrery #lab .heroPriority input{width:17px;height:17px;margin-inline:2px}
+body.orrery #lab :is(.heroBase,.heroLog,.heroCompare){background:#22395847}
+body.orrery #lab :is(.heroBase,.heroLog,.heroCompare) summary{color:var(--pearl);font-weight:550}
+body.orrery #lab :is(.heroBase,.heroLog,.heroCompare) summary::marker{color:#b59965}
+body.orrery #lab :is(.heroCompare tbody,.heroSkillRow details[open]){background:#0d1930}
+body.orrery #lab .heroCompare :is(td,th){border-color:var(--faint)}
+body.orrery #lab .heroCompare tr.active{background:#2e4262;color:var(--foil)}
+body.orrery #lab .heroOutcome{color:var(--azure);background:var(--cell)}
+body.orrery #heroHistory strong{color:var(--foil)}
+body.orrery #lab .labExtras button{color:var(--haze);font-size:12px}
+body.orrery #lab :is(.labExtras,.labFiles) button svg{width:15px;height:15px}
+body.orrery #lab details summary:hover{color:var(--foil)}
+/* Read-only status ribbon. The portrait opens the native inspector. */
+body.orrery #lab #heroStrip{
+ border:0;background:linear-gradient(115deg,#0d1931fa,#0a1f3fe6 70%,#112342ed);
+ border-radius:2px;padding:3px 6px 6px 65px;width:358px;min-height:70px
+}
+body.orrery #lab #heroStrip .heroName{padding:0 4px 0 0;color:var(--foil);font:700 16px/1.2 var(--book)}
+body.orrery #lab .heroName::before{
+ content:'';position:absolute;left:-1px;top:50%;transform:translateY(-50%);
+ width:60px;height:60px;background:var(--portraits) var(--face)/400% 200%;
+ border:1px solid #f6c474;border-radius:50%;box-shadow:0 0 0 3px #0d1931,0 0 0 4px #d3a56191
+}
+body.orrery #lab .heroName .icon{display:none}
+body.orrery #lab #heroStrip .heroMove{color:var(--ever);padding-inline:4px;min-height:32px}
+body.orrery #lab #heroStrip .heroMove[aria-pressed=true]{background:#ffd38e;color:#0d1c32;text-shadow:none}
+body.orrery #lab .heroHealth{margin-right:4px;font-size:12px;color:#e6f2f8}
+body.orrery #lab .heroHealth::before{content:'';position:absolute;inset:auto 0 0;background:#031023;height:3px}
+body.orrery #lab .heroHealth i{background:linear-gradient(90deg,#31baa6,#86ffdb);box-shadow:0 0 5px #599c9996}
+body.orrery #lab .heroTimers{gap:6px;margin-top:1px}
+body.orrery #lab .heroTimers>div{color:var(--pearl);background:transparent;padding-inline:3px;letter-spacing:0;white-space:nowrap}
+body.orrery #lab .heroTimers>div::after{position:absolute;inset:auto 0 0;content:'';height:2px;background:#d2ac682f}
+body.orrery #lab .heroTimers i{background:linear-gradient(90deg,#b2854e,#ffda90)}
+body.orrery #lab .heroTimers b{color:var(--foil);font-weight:600}
+body.orrery #lab .heroTimers .casting{background:linear-gradient(#5c4d6926,#d5a5574a);color:var(--ivory)}
+body.orrery #lab .labToolbar{padding:3px 5px;border-radius:2px;background:#0b1d39eb}
+body.orrery #lab .labToolbar button[aria-pressed=true]{color:#231b27;background:linear-gradient(#fae1aa,#d79754);text-shadow:none}
+body.orrery #lab .labToolbar button[data-act=labPause]:enabled{color:var(--foil)}
+body.orrery #labTime{font:600 14px/1.2 Georgia,serif;color:var(--ivory)}
+body.orrery #lab #labReport{border:0;background:linear-gradient(105deg,#081830f7,#122845f5,#0b1c36f5);border-top:1px solid #dbb570;}
+body.orrery #lab .labTitle{color:var(--ivory);font-weight:600}
+body.orrery #lab .labTitle .icon{color:var(--gilt)}
+body.orrery #lab .labTitle i{color:var(--foil)}
+body.orrery #lab .labTitle span{color:var(--ever)}
+body.orrery #lab .labTitle button{color:var(--ivory);background:#3e506d}
+body.orrery #lab .labFigures{color:var(--haze);margin-block:4px;gap:0}
+body.orrery #lab .labFigures>div{border-left:1px solid var(--faint);padding-left:13px}
+body.orrery #lab .labFigures>div:first-child{padding-left:0;border:0}
+body.orrery #lab .labFigures b{color:#ecf6ff;font-family:Georgia,"Segoe UI",sans-serif;font-size:19px;font-weight:500}
+body.orrery #lab .labFigures :first-child b{color:var(--foil)}
+body.orrery #lab .labFigures small{color:#93e2e4;background:#071629}
+body.orrery #lab .lastLab{color:var(--haze);border-color:var(--faint)}
+body.orrery #labInspect{--accent:var(--foil);background:linear-gradient(130deg,#122c50,#0b172deF);border:1px solid #0d1931}
+body.orrery #labInspect.inspectFoe{--accent:#ffab81}
+body.orrery #labInspect .inspectHead{background:linear-gradient(90deg,#e7ba6236,#101f3a);color:var(--accent)}
+body.orrery #labInspect .unitLife{background:#091426;color:var(--ivory)}
+body.orrery #labInspect .unitLife i{background:var(--ever);opacity:.32}
+body.orrery #labInspect.inspectFoe .unitLife i{background:#ff8574}
+body.orrery #labInspect .inspectStats{color:var(--haze)}
+body.orrery #labInspect .inspectStats b{color:#fff6da}
+body.orrery #labInspect .inspectActions{border-color:var(--faint)}
+body.orrery #labInspect .inspectActions button{color:var(--pearl);background:#203958}
+body.orrery #labInspect .inspectActions button[aria-pressed=true]{background:#d7b26a;color:#101123}
+body.orrery #lab button:enabled:hover:not([data-act=labHero]),body.orrery #labInspect button:enabled:hover{background:#385479;color:#fff1c9}
+body.orrery #lab .labActions button[data-act=labRun]:enabled:hover{background:#ffdd91;color:#0b1a35}
+@media(min-width:800px) and (max-width:1270px) {
+ body.orrery #lab header>b{font-size:17px}
+ body.orrery #lab header::before{width:30px;height:30px}
+}
+@media(min-width:800px) and (max-width:1130px) {
+ body.orrery #lab:not(.folded) #heroStrip{top:66px}
+}
+@media(max-width:799px) {
+ body.orrery #lab header{padding:1px 8px;margin:1px}
+ body.orrery #lab header>b{font-size:15px}
+ body.orrery #lab header::before{width:28px;height:28px}
+ body.orrery #lab .labActions{padding:4px 9px;margin:1px}
+ body.orrery #lab .heroList{margin:6px 0;gap:4px}
+ body.orrery #lab .heroList button{height:54px;font-size:12px;padding-bottom:2px}
+ body.orrery #lab .heroList button::after{background:linear-gradient(#08123900 38%,#040b20ef)}
+ body.orrery #lab .heroBio b{font-size:13px}
+ body.orrery #lab .labFigures b{font-size:14px}
+ body.orrery #lab .labFigures>div{padding-left:7px}
+ body.orrery #lab .labFigures{margin:1px 0}
+ body.orrery #lab .labTitle{font-size:12px}
+ body.orrery #lab #heroStrip{padding:0 4px 3px 47px;min-height:0;width:min(326px,100vw - 16px)}
+ body.orrery #lab .heroName::before{width:42px;height:42px}
+ body.orrery #lab #heroStrip .heroName{font-size:14px}
+ body.orrery #lab #heroStrip .heroMove{min-height:26px}
+ body.orrery #lab .heroTimers{margin:0;gap:4px}
+ body.orrery #lab .heroTimers>div{padding:2px 1px 4px;font-size:11px;gap:2px}
+}
+@media(max-width:799px) and (max-height:480px) {
+ body.orrery #lab:not(.folded) #heroStrip{width:calc(100vw - 310px)}
+ body.orrery #lab #heroStrip{padding:0 3px 0 5px}
+ body.orrery #lab .heroName::before{display:none}
+ body.orrery #lab .labFigures>div{padding-left:4px}
+ body.orrery #lab .labFigures b{font-size:12px}
+ body.orrery #lab.folded #heroStrip{width:clamp(165px,100vw - 402px,285px)}
+}
+@media(max-width:365px){
+ body.orrery #lab .labFigures>div{padding-left:4px}
+ body.orrery #lab .labFigures b{font-size:13px}
+ body.orrery #lab header::before{display:none}
+ body.orrery #labTime{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){body.orrery #lab button,body.orrery #lab button::before{transition:none}}
+@media(max-width:799px) and (min-height:481px) and (max-height:700px){
+ body.orrery #labDesk{height:min(269px,41.6dvh)}
+ body.orrery #lab:not(.folded) #labReport{bottom:min(269px,41.6dvh)}
+ body.orrery #lab #labReport{padding:2px 6px}
+ body.orrery #lab .lastLab{display:none}
+ body.orrery #lab .labFigures{line-height:1.21}
+ body.orrery #lab .labTitle{line-height:1.25;margin-bottom:2px}
+ body.orrery #lab .labToolbar{top:4px;padding:1px 4px}
+ body.orrery #lab .labToolbar button{min-height:30px}
+ body.orrery #lab #heroStrip{top:42px;left:8px}
+ body.orrery #lab #heroStrip button{min-height:24px}
+ body.orrery #lab #heroStrip .heroName::before{width:39px;height:39px}
+ body.orrery #lab header{padding-block:1px}
+ body.orrery #lab header button,body.orrery #lab .scenePicker button,body.orrery #lab nav button{min-height:28px;padding-block:2px}
+ body.orrery #lab .scenePicker select,body.orrery #lab .heroWave select{height:29px;min-height:28px}
+ body.orrery #lab .labScroll{padding:5px 9px}
+ body.orrery #lab.editingHero nav,body.orrery #lab .heroWave{margin-top:4px}
+ body.orrery #lab .heroList button{height:44px}
+ body.orrery #lab .heroList button::before{top:44%}
+ body.orrery #lab .heroList{margin-top:5px}
+}
+@media(min-width:800px) and (max-height:590px) {
+ body.orrery #lab:not(.folded) #labReport{bottom:6px;padding:4px 10px}
+ body.orrery #lab .labFigures b{font-size:15px}
+ body.orrery #lab .labTitle,body.orrery #lab .labFigures{margin-block:1px}
+ body.orrery #labDesk{inset-block:6px}
+}
+@media(max-height:480px) and (max-width:799px) {
+ body.orrery #lab.folded .labToolbar{padding:2px 4px}
+ body.orrery #lab.folded #heroStrip{left:5px;width:calc(100vw - 412px)}
+}
+@media(max-height:480px) and (max-width:546px) {
+ body.orrery #lab.folded #heroStrip{width:min(300px,100vw - 16px)}
+}
+@media(max-width:799px) and (min-height:481px){
+ body.orrery #lab.folded~#labInspect{background:#0c203ffe}
+ body.orrery:has(#lab.folded) #depths{background-size:auto,auto 100%}
+}
+body.orrery .heroSkillRow summary b{display:flex;align-items:center;white-space:nowrap}
+body.orrery .heroSkillRow .sigil{width:19px;height:19px;flex:none;color:var(--foil);margin-right:6px}
+body.orrery .heroSkillRow:has(.heroPriority input:not(:checked)) summary b{opacity:.69}
+@media(max-width:365px),(max-height:480px) and (max-width:799px){
+ body.orrery .heroSkillRow .sigil{width:16px;height:16px;margin-right:3px}
+ body.orrery #lab .heroSkillRow summary b::before{margin-right:3px}
+}
+@media(max-width:799px) and (min-height:481px) and (max-height:645px){
+ body.orrery #lab .heroList{grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+ body.orrery #lab .heroList button{height:44px;font:600 10.5px/1.19 var(--book);padding:0 0 2px;letter-spacing:0;white-space:nowrap}
+ body.orrery #lab .heroList button::before{top:0;transform:none}
+ body.orrery #lab .labScroll{padding-top:2px}
+ body.orrery #lab .heroList button::after{background:linear-gradient(transparent 52%,#090f2e 84%)}
+}
+@media(max-height:480px){
+ body.orrery #lab .labToolbar{top:2px;padding-block:1px}
+ body.orrery #lab .labToolbar button{min-height:30px}
+ body.orrery #lab #labReport{padding:3px 7px;bottom:0}
+ body.orrery #lab .labFigures{margin:0;line-height:1.22}
+ body.orrery #lab .labTitle{font-size:12px;margin-bottom:1px}
+ body.orrery #lab .labFigures b{font-size:13px}
+ body.orrery #lab .lastLab{font-size:11px;padding-top:1px}
+}
+@media(max-height:480px) and (min-width:800px){
+ body.orrery #lab #heroStrip{top:4px;min-height:0;padding:0 5px;width:322px}
+ body.orrery #lab .heroName::before{display:none}
+ body.orrery #lab #heroStrip button{min-height:29px}
+ body.orrery #lab .heroTimers{margin-top:0}
+ body.orrery #lab .heroTimers>div{padding:1px 5px 4px}
+ body.orrery #lab .labActions{padding:5px 8px}
+ body.orrery #lab .labScroll{padding-top:6px}
+ body.orrery #lab .heroList button{height:48px}
+}
+@media(max-height:480px) and (min-width:800px) and (max-width:1130px){
+ body.orrery #lab:not(.folded) #heroStrip{top:42px}
+ body.orrery #lab:not(.folded) .heroTimers{display:none}
+}
+@media(max-height:355px){
+ body.orrery #lab .heroList button{height:42px}
+ body.orrery #lab .heroList{margin-top:4px}
+ body.orrery #lab .labScroll{padding-top:4px}
+ body.orrery #lab .scenePicker select{height:29px}
+ body.orrery #lab.editingHero nav{margin-top:3px}
+}
