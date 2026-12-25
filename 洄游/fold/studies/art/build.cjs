@@ -31,6 +31,7 @@ const replacements = {
     ["hurt(s,e,baseDamage(t)*(q.fragment?.45:q.echo?.7:1),t)","hurt(s,e,baseDamage(t)*(q.fragment?.45:q.echo?.7:1),t,undefined,{origin:q})"]
   ],
   'bridge/heroes': [
+    ["h.history.unshift(h.event)","if(s.pile)h.event.place=here(loc)\n  h.history.unshift(h.event)"],
     ["if(type)paint(s,e,type,.32,.23,{start:here(origin)})","if(type)paint(s,e,type,.32,.23,{start:here(origin),victim:e.id,fromUnit:origin.r?origin.id:null})"],
     ["Bridge.hurt(s,e,damage,h)","Bridge.hurt(s,e,damage,h,undefined,{kind:type==='bleed'?type:event?.k||type,origin})"],
     ["for(const e of foes(s,center,p.blast))hit(s,e,p.power,null,z)","for(const e of foes(s,center,p.blast))hit(s,e,p.power,null,center,z.event)"],
@@ -40,7 +41,19 @@ const replacements = {
     ["Bridge.hurt(s,e,amount,t)","Bridge.hurt(s,e,amount,t,undefined,{kind:id})"],
     ["Bridge.hurt(s,next,t.spec.damage*(i?.45:.7),t)","Bridge.hurt(s,next,t.spec.damage*(i?.45:.7),t,undefined,{origin:prev})"]
   ],
+  // Keep both event kinds for sound and replay. Only a body making ground
+  // contact should hand off its visual to the paving pass.
+  'bridge/pile': [
+    ["fx(s,e,'smash',.32,r,{mod:true})","fx(s,e,'smash',.32,r,{mod:true,landing:{heavy:e.heavy,speed:Math.abs(e.vz)}})"]
+  ],
   'bridge/physics-art': [
+    [/^   if\(q\.kind==='quake'\)\{\n[\s\S]*?^   \}\n/m, ""],
+    [/^   if\(e\.flight\|\|e\.air\|\|e\.support\)continue\n   if\(e\.heavy&&e\.gait\)\{\n[\s\S]*?^   \}\n/m, ""],
+    // Collisions already move the wall and shed chips. Leave fractures
+    // only when it actually breaks, with no extra concentric flash.
+    ["else if(q.kind==='quake'||q.kind==='breach'){","else if(q.kind==='breach'&&q.broken){"],
+    [/^    circle\(a,r,q\.broken\?.*\n    circle\(a,r\*\.92,.*\n/m, ""],
+    ["   else if(t.wall&&t.rattle>s.t)circle(flat(t,.1),1.15,'#e36913','#f4aa3538')",""],
     ["function model(s){", "function model(s){\n  Impacts.shards(s)"],
     ["const frame=scaled(pivot,k*", "const frame=scaled(battle?Impacts.pose(s,e,pivot):pivot,k*"],
     ["try{foeModel(e,time,battle)}finally{", "try{Adversary.body(e,time,battle)}finally{"]
@@ -64,6 +77,8 @@ const replacements = {
     ["const color=tower?cobalt:violet", "const color=stage.pile?(tower?'#0f6b79':'#ae3c37'):tower?cobalt:violet"]
   ],
   'bridge/draw': [
+    ["function bridgeCamera(){","function bridgeCamera(){\n if(stage.pile)lastDraw=-1e3"],
+    ["const covered=s.enemies.some", "if(Studio.showing(s)){HeroArt.model(s,time);flush(0);return}\n const covered=s.enemies.some"],
     ["ctx.fillStyle='#f6f5f8';ctx.fillRect(u-w/2-1,v-1,w+2,5)",`if(stage.pile){
   ctx.fillStyle='#08122cf2';ctx.fillRect(u-w/2-1,v-1,w+2,5)
   ctx.fillStyle=hue===cobalt?'#74f0ff':hue===violet?'#ff826b':hue
@@ -75,15 +90,29 @@ const replacements = {
     ["conditionBar(screenPt(e,(e.k===","conditionBar(Impacts.screen(s,e,(e.k==="],
     ["flush(n)", "flush(n)\n if(s.pile)Orrery.light(s,time)"],
     ["if(t.l>1&&!t.silent&&(!t.wall||t.hp))label2d","if(s.pile&&t.l>1&&!t.silent&&(!t.wall||t.hp))Orrery.rank(t)\n  else if(t.l>1&&!t.silent&&(!t.wall||t.hp))label2d"],
-    ["if(q.kind==='burst'||q.kind==='smash'){", "if(q.kind==='burst'||q.kind==='smash'){\n  if(s.pile&&q.kind==='burst'&&Impacts.replaced(s,q))continue"],
+    ["if(q.kind==='pulse'||q.kind==='smash'){","if(q.kind==='pulse'||q.kind==='smash'&&!q.landing){"],
+    ["if(q.kind==='burst'||q.kind==='smash'){", "if(q.kind==='burst'||q.kind==='smash'&&!q.landing){\n  if(s.pile&&q.kind==='burst'&&Impacts.replaced(s,q))continue"],
     ["LabInspect.mark()", "if(s.pile)Impacts.marks(s)\n  LabInspect.mark()"],
     ["if(s.pile&&t.wall)PhysicsArt.wall(body)", "if(s.pile&&t.wall)Foundry.wall(body,s)\n  else if(s.pile)Foundry.tower(body,s,time)"]
   ],
   'bridge/hero-ui': [
-    ["<summary><b>'+name+'</b>","<summary><b>'+Sigils.skill(k)+name+'</b>"]
+    ["return {editor,strip,meter,cue,","return {signature,editor,strip,meter,cue,"],
+    ["<summary><b>'+name+'</b>",`<summary><b>'+Sigils.skill(k)+name+(k===signature[id]?'<small class="ultimate">大招</small>':'')+'</b>`]
   ],
   'bridge/lab-ui': [
+    ["if(ms-lastDraw>=(computing?", "if(stage.pile&&stage.phase==='fight'&&arenaUI.paused&&lastDraw>=0)return\n  if(ms-lastDraw>=(computing?"],
+    ["case 'labFit':fitStage();break","case 'labFit':Studio.dismissPortrait();fitStage();break"],
+    ["case 'heroGo':","case 'heroGo':\n    Studio.dismissPortrait()"],
+    ["case 'heroInfo':","case 'heroInfo':\n    Studio.dismissPortrait()"],
+    ["function run(instant){","function run(instant){\n  Studio.dismissPortrait()"],
     ['fold.bridge.lab.v1',prefix+'lab'],
+    ["'<div class=\"pileStrip\">'", "Studio.markup()+'<div class=\"pileStrip\">'"],
+    ["{step();debt-=dt}", "{step();Chimes.tick(stage);debt-=dt}"],
+    ["function frame(sec,ms){", "function frame(sec,ms){\n  Studio.frame(stage,sec)\n  Chimes.frame(stage,stage.phase==='fight'&&!arenaUI.paused&&!document.hidden&&!computing&&!seek)"],
+    ["active?15:stage.phase==='plan'?65:180","active?15:Studio.showing(stage)?32:stage.phase==='plan'||stage.pile&&Studio.ending(stage)?55:180"],
+    ["function reset(redraw=false){","function reset(redraw=false){\n  Chimes.hush()"],
+    ["function leave(){","function leave(){\n  Studio.dismissPortrait();Chimes.hush()"],
+    ["arenaUI.paused=!arenaUI.paused;meter();break","arenaUI.paused=!arenaUI.paused;if(arenaUI.paused)Chimes.hush();meter();break"],
     ["const active=Heroes.book[stage.hero.role]", `const active=Heroes.book[stage.hero.role]
   document.body.classList.toggle('orrery',!!stage.pile)
   root.dataset.portrait=stage.hero.role||''
@@ -100,10 +129,12 @@ const replacements = {
   }
   if(W>=800)return {left:folded?`],
     ["!folded&&W<=1040?131:87", "!folded&&W<=(stage.pile?1130:1040)?(stage.pile?145:131):stage.pile?96:87"],
-    ["(stage.pile?'物理实验室':'实验室')","(stage.pile?'群青星仪':'实验室')"]
+    ["(stage.pile?'物理实验室':'实验室')","(stage.pile?Realms.labels[Realms.id()]:'实验室')"]
   ],
   'bridge/voyage-ui': [['fold.bridge.voyage.v1',prefix+'voyage']],
   'bridge/play': [['fold.bridge.checkpoint.v1',prefix+'checkpoint'],
+    ["if(e.button!==0||popup.open)return","if(e.button!==0||popup.open||Studio.dismissPortrait())return"],
+    ["else if(act==='fit')fitStage()","else if(act==='fit'){Studio.dismissPortrait();fitStage()}"],
     ['restoreStage(initialMap());resizeStage()', `if(!location.hash){
   try{history.replaceState(null,'','#heroes/mage')}catch{location.hash='heroes/mage'}
 }
@@ -115,7 +146,7 @@ const sources = scripts.map(name=>{
 
   return '// '+name+'.js\n'+js
 })
-const study = ['orrery','order','foundry','enemies','sky','sigils','impacts']
+const study = ['orrery','footing','order','foundry','enemies','sky','sigils','impacts','chimes','pageant','realms','studio']
 sources.splice(scripts.indexOf('bridge/hero-art'),0,...study.map(name=>'// art/'+name+'\n'+art(name+'.js')))
 const js = sources.join('\n\n')
 Function(js)
@@ -123,7 +154,7 @@ if(/<\/script|fold\.bridge\.(?:lab|voyage|checkpoint)/i.test(js)) throw Error('C
 const plates = inline(path.join(root,'src/bridge/angels.webp'))
 const css = ['style','bridge/stage','bridge/lab','bridge/hero','bridge/research']
   .map(name=>original(name+'.css')).join('\n').replace('ANGEL_PLATES',plates)
-  +'\n'+art('orrery.css').replaceAll(/@asset\(([\w-]+)\)/g,(_,id)=>
+  +'\n'+art('studio.css')+'\n'+art('orrery.css').replaceAll(/@asset\(([\w-]+)\)/g,(_,id)=>
     'url("data:image/webp;base64,'+inline(path.join(__dirname,id+'.webp'))+'")')
 let html = once(original('bridge/index.html'),'<title>折阵 · 断桥</title>','<title>折阵 · 断桥　群青星仪</title>')
 html = html.replace('#afadae','#071428')

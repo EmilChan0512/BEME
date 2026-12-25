@@ -158,7 +158,8 @@ const Orrery=(()=>{
   rect(-.52,.025,1.04,.066,'#b49362')
   for(const j of [-1,1])ring(j*.54,.08,.081,'#130e21',.034,'#e9bc6f')
   const red=id===0
-  const silk=red?['#742842','#b8474c','#6d1d37','#99384a','#521734']:['#142e6d','#1e6287','#174169','#245f7c','#10234c']
+  const theme=Realms.theme()
+  const silk=theme?[theme[0],theme[3],theme[0],theme[3],theme[0]]:red?['#742842','#b8474c','#6d1d37','#99384a','#521734']:['#142e6d','#1e6287','#174169','#245f7c','#10234c']
   face([[-.39,.09],[.39,.09],[.39,1.88],[.36,1.78],[.33,2.23],[.23,2.36],[.04,2.9],[-.05,2.75],[-.12,2.89],[-.26,2.31],[-.31,2.39],[-.39,2.16]],fade(-.49,0,.49,0,...silk),'#111529',.046)
   line([[-.32,.13],[-.32,2.07],[0,2.64],[.31,2.06],[.31,.13]],'#d1a466',.032)
   line([[-.32,.84],[0,.5],[.31,.84]],'#d1a466')
@@ -195,6 +196,7 @@ const Orrery=(()=>{
  function paving(){
   plane()
   rect(-10.3,3.44,19.78,3.08,'#15243b')
+  Footing.reset()
   const rand=seeded(303),width=19.36/19
   for(let i=0;i<19;i++){
    const x=-10.14+i*width
@@ -203,7 +205,9 @@ const Orrery=(()=>{
     const cuts=[[.045,0],[w-.044,0],[w,.047],[w,h-.05],[w-.04,h],[.054,h],[0,h-.045],[0,.042]]
     const v=(i*19+k*5)%4
     const tile=['#6f8299','#8291a7','#798ca2','#6e87a1'][v]
-    face(cuts.map(([a,b])=>[dx+a,y+b]),fade(dx,y,dx+w*.45,y+h,tile,k===1?'#96a7ba':'#7688a5'))
+    const slab=cuts.map(([a,b])=>[dx+a,y+b])
+    Footing.add(dx+w/2,y+h/2,slab)
+    face(slab,fade(dx,y,dx+w*.45,y+h,tile,k===1?'#96a7ba':'#7688a5'))
     line([[dx,y+.05],[dx,y+.86],[dx+.05,y+.89],[dx+w-.04,y+.89]],'#bcd9df90',.026)
     for(let j=0;j<8;j++){
      const a=dx+.09+rand()*.81,b=y+.09+rand()*.71
@@ -316,6 +320,64 @@ const Orrery=(()=>{
   rect(-.3,-z-.36,.6,.09,brass)
   glow(0,-z,.93,fire,.37)
  }
+ function trim(){
+  const [deep,,light,stone]=Realms.theme()
+  g.save();plane()
+  rect(-10.3,3.44,19.78,3.08,fade(0,3.44,0,6.52,deep+'83',stone+'78',deep+'81'))
+  for(const y of [3.48,6.46]){
+   rect(-9.5,y,18.05,.044,light)
+   for(let x=-8;x<9;x++)star(x,y,.103,edge)
+  }
+  g.restore()
+ }
+ function undercroft(){
+  const id=Realms.id(),[deep,edge,light,stone]=Realms.theme()
+  // The new horizons have their own undersides, with clear space for front sockets.
+  facade(3.44)
+  for(const x of [-8.55,-2.85,2.85,8.55]){
+   g.save();g.translate(x,.36)
+   if(id==='nave'||id==='moon'){
+    const n=id==='moon'?1:5
+    for(let i=0;i<n;i++){
+     const d=i-(n-1)*.5,w=n===1?.66:.244,h=n===1?4.4:5.66-Math.abs(d)*1.15
+     const a=d*.51
+     face([[a-w,0],[a+w,0],[a+w,h*.62],[a,h],[a-w,h*.62]],fade(a-w,0,a+w,0,deep,stone,deep),edge,.036)
+     line([[a,.12],[a,h-.17]],light,.03);star(a,h*.68,.131,light)
+    }
+   }else if(id==='library'){
+    rect(-1.03,.23,2.06,4.94,deep)
+    for(let row=0;row<6;row++){
+     const y=.84+row*.69
+     for(let k=0;k<11;k++){
+      const h=.32+.18*cos(row+13*k)
+      rect(-.94+k*.174,y-h,.15,h,[stone,'#136861','#731e32'][k%3])
+      rect(-.94+k*.174,y-.08,.14,.025,light)
+     }
+     rect(-1.06,y,2.12,.046,edge)
+    }
+   }else if(id==='sea'){
+    for(let k=0;k<12;k++){
+     const a=k*.29
+     ring(-1.13,a,.184,deep,.068);ring(-1.13,a,.154,edge,.022)
+    }
+    rect(-1.21,3.49,.16,1.4,deep);rect(-1.65,3.86,1.04,.13,edge)
+    line([[-1.71,4.46],[-1.13,4.99],[-.55,4.46]],edge,.13)
+   }else if(id==='titan'){
+    for(const j of [-1,1]){
+     g.save();g.scale(j,1)
+     face([[.51,.1],[1.52,.1],[1.72,1.98],[1.33,3.24],[.43,4.86],[.94,3.19],[1.05,2.01]],fade(.4,0,1.72,0,deep,stone,edge),light,.026)
+     g.restore()
+    }
+   }else{
+    for(let k=0;k<4;k++){
+     rect(-1,k*1.29+.56,2,.19,edge)
+     for(let i=-2;i<=2;i++)rect(i*.39,k*1.29+.71,.14,.95,stone)
+    }
+   }
+   g.restore()
+  }
+  rect(-10.3,.22,19.78,.11,edge)
+ }
  function structure(s){
   if(field.width!==Math.round(W*D)||field.height!==Math.round(H*D)){
    field.width=Math.round(W*D);field.height=Math.round(H*D)
@@ -323,15 +385,18 @@ const Orrery=(()=>{
   g=field.getContext('2d');screen();g.clearRect(0,0,W,H)
   g.lineCap='round';g.lineJoin='round'
   masonry()
+  if(Realms.theme())undercroft()
   // Distance haze is clipped to the stonework only.
   facade(3.44)
   g.save()
   g.globalCompositeOperation='source-atop'
-  rect(-20,-2,44,19,fade(0,.7,0,6,'#2566ae00','#285e9748','#083971ba'))
+  const theme=Realms.theme()
+  rect(-20,-2,44,19,theme?fade(0,0,0,6,theme[0]+'55',theme[0]+'cc'):fade(0,.7,0,6,'#2566ae00','#285e9748','#083971ba'))
   g.globalCompositeOperation='destination-in'
   rect(-20,-2,44,20,fade(0,2.45,0,8.7,'#ffffff','#ffffffcc','#ffffff00'))
   g.restore()
   paving()
+  if(theme)trim()
   alcoves(s)
   for(const p of lamps)lantern(p)
  }
@@ -385,11 +450,36 @@ const Orrery=(()=>{
  }
  const rand=seeded(587)
  const dust=Array.from({length:142},()=>[rand(),rand(),rand(),rand()*TAU])
+ function plinth(s,t){
+  const [x,y]=screenPt(s.hero),r=S*1.82
+  rect(0,0,W,H,'#05091c77')
+  glow(x,y-r*.77,r*1.9,Orrery.style(s.hero.role).color,.32)
+  g.save();g.translate(x,y-r*.77)
+  for(const m of [1.13,1.17,1.41])ring(0,0,m*r,'#fad38368',1)
+  for(let i=0;i<80;i++){
+   const a=TAU*i/80+t*.051,c=cos(a)*r,d=sin(a)*r
+   if(i%10===0)star(c*1.17,d*1.17,r*.072,'#ffe5a2')
+   else line([[c*1.13,d*1.13],[c*1.17,d*1.17]],'#ffda8c85',1.4)
+  }
+  g.restore()
+  g.save();g.translate(x,y);g.scale(1,.38)
+  ring(0,.2*r,r,'#eec77e',2,'#09122e')
+  ring(0,.14*r,r,'#ffc568',1.3,'#29334c')
+  ring(0,0,r,'#eec77e',2,fade(-r,0,r,0,'#344364','#0d1a31','#45577d'))
+  for(let i=0;i<12;i++){
+   const a=i*PI/6
+   star(.864*r*cos(a),.864*r*sin(a),r*.068,'#ffd894')
+  }
+  for(const m of [.94,.784,.74])ring(0,0,r*m,'#efc67f99',2.3)
+  ring(0,0,.42*r,'#bce9ff8c',2,'#08152b')
+  g.restore()
+ }
  function paint(s,t,layer){
-  const key=[W,H,D,cx,cy,A,C,S,...s.towers.flatMap(a=>[a.x,a.y,a.silent])].join('/')
-  if(key!==cacheKey){structure(s);cacheKey=key}
+  const key=[Realms.id(),W,H,D,cx,cy,A,C,S,...s.towers.flatMap(a=>[a.x,a.y,a.silent])].join('/')
+  if(!Studio.showing(s)&&key!==cacheKey){structure(s);cacheKey=key}
   g=layer
   g.save();screen();g.clearRect(0,0,W,H)
+  Realms.horizon(g,t)
   for(const [u,v,z,a] of dust){
    const x=W*u+sin(t*.26+a)*17,y=H*((1+v-t*(.011+z*.012)%1)%1)
    const r=.6+z*.92
@@ -400,7 +490,10 @@ const Orrery=(()=>{
    }else rect(x,y,r,r,z>.6?'#ffdd93':'#94e5fc')
   }
   g.globalAlpha=1
+  if(Studio.showing(s)){plinth(s,Studio.clock(s,t));g.restore();return}
+  Pageant.draw(s,g,field)
   g.drawImage(field,0,0,W,H)
+  Footing.draw(s,g,field)
   plane()
   washes(s,t)
   BranchArt.floor(s,g);MagicArt.floor(s,g)

@@ -91,9 +91,9 @@ const Guardians=(()=>{
   compass(joint(tassel,0,0,-.35),.141)
   jewel(joint(hat,.739,.01,.78+.05*w),.105,.19,'gold')
  }
- function features(m,id,t,detail){
+ function features(m,id,t,detail,rest){
   const [,hair,iris,skin]=garment[id]
-  const closed=Math.pow(Math.max(0,cos(t*1.94+.5)),105)
+  const closed=Math.max(rest,Math.pow(Math.max(0,cos(t*1.94+.5)),105))
   profile(joint(m,0,-.028,-.02),1.036,.773,.925,skin,
     [[-.48,.106],[-.38,.29],[-.21,.43],[.055,.5],[.297,.45],[.424,.246]],12,.56)
   for(const j of [-1,1]){
@@ -180,10 +180,11 @@ const Guardians=(()=>{
   compass(joint(body,0,-.368,.107,0,-.47),.146,rim,'glow')
   return body
  }
- function arms(body,id,lift,t,step){
+ function arms(body,id,lift,t,step,p){
   const [base,,accent,,rim]=garment[id],hands=[]
   for(const j of [-1,1]){
-   const shoulder=joint(body,.287*j,0,.141,0,-.42-.78*lift-step*j*.26,-j*(.55+.07*sin(t*2.5)+lift*.66))
+   const reach=j>0?p.right:p.left
+   const shoulder=joint(body,.287*j,0,.141,-j*p.fold,-.42-.78*lift-step*j*.26-1.29*reach,-j*(.55+.07*sin(t*2.5)+lift*.66+.12*reach))
    const elbow=joint(shoulder,0,0,-.245,0,-.77)
    disc(joint(shoulder,0,0,-.08),.347,.34,.301,id==='guard'||id==='oath'?'white':base,8,.814,.51)
    disc(joint(shoulder,0,0,-.115),.358,.35,.063,rim,8,1,.35)
@@ -195,9 +196,78 @@ const Guardians=(()=>{
   }
   return hands
  }
+ const actions={mage:'拨星',guard:'试盾',ranger:'放隼',frost:'凝花',smith:'唤蜂',shade:'抛刃',oath:'守礼'}
+ function pose(s,t){
+  const h=s.hero,id=h.role,end=s.phase==='won'||s.phase==='limit'
+  const p={left:0,right:0,yaw:0,nod:0,lean:0,fold:0,rest:0,u:0,k:0,knock:0,end}
+  if(!h.hp||!end&&s.phase!=='plan')return p
+  const u=clamp(t%5.8/3.8),k=sin(PI*u)**2
+  p.u=u;p.k=k
+  if(end){
+   // A brief salute, or catch one's breath after a close call.
+   const bow=sin(PI*clamp(t/2.1))**2
+   p.lean=bow*((h.hp<.32*h.max||s.stats.leaks) ? .41 : .21)
+   p.rest=bow;p.left=bow*(id==='guard'?.74:.2);p.right=bow*(id==='oath'?.95:.46)
+   p.fold=.85*bow;p.nod=bow*.31;p.k=0
+   return p
+  }
+  p.right=.8*k;p.yaw=-.46*k;p.nod=-.18*k
+  if(id==='mage'){p.right+=.12*sin(4*PI*u)*k;p.lean=.11*k}
+  if(id==='guard'){
+   p.knock=k*Math.pow(Math.max(0,cos(PI*(u-.44)*12)),4)
+   p.left=.56*k;p.right=.41*k-.31*p.knock;p.fold=.46*k;p.yaw=.45*k;p.nod=.23*k
+  }
+  if(id==='ranger'){p.yaw=-.69*k;p.nod=-.32*k;p.right=.95*k}
+  if(id==='frost'){p.rest=k;p.right=.9*k;p.left=.71*k;p.nod=.24*k;p.yaw=0;p.fold=.29*k}
+  if(id==='smith'){p.yaw=-.57*k;p.nod=k*(.17+.18*cos(7*PI*u));p.left=.29*k;p.right=.53*k}
+  if(id==='shade'){p.right=.38*k;p.nod=-.38*k;p.yaw=-.51*k}
+  if(id==='oath'){p.yaw=0;p.left=.89*k;p.right=.82*k;p.lean=.18*k;p.fold=1.03*k;p.nod=.43*k}
+  return p
+ }
+ // Companions are attached to the hand in model space, never added as units.
+ function keepsake(id,p,right,left,body,t){
+  const {u,k}=p
+  if(k<.012)return
+  if(id==='mage'){
+   for(let i=0;i<5;i++){
+    const a=u*TAU*1.6+i*TAU/5
+    const star=joint(right,k*(.42+.69*cos(a)),-.37+.24*sin(a),.2+k*(.51+.62*sin(a)),0,-.5,a)
+    compass(star,k*(i?.124:.23),i%2?'glow':'gold','light')
+   }
+  }else if(id==='guard'&&p.knock>.08){
+   for(let i=-2;i<=2;i++)jewel(joint(left,-.41+i*.28,-.52,.48+p.knock*(.63-.07*i*i),0,0,i*.42),.123*p.knock,.31*p.knock,'light')
+  }else if(id==='ranger'){
+   const air=sin(PI*clamp((u-.22)/.61))**2
+   const bird=joint(right,.24+air*1.14,-.17,.15+.99*air+.035*sin(t*17),.32-1.23*air)
+   const b=scaled(bird,clamp(k*4))
+   oval(b,.38,.59,.37,'teal',7)
+   oval(joint(b,0,-.2,.17),.31,.31,.32,'white',7)
+   jewel(joint(b,0,-.365,.129,0,1.42),.154,.26,'gold')
+   for(const j of [-1,1])for(let i=0;i<3;i++)
+    plume(joint(b,.14*j,.102*i,.04,j>0?0:PI,-.22,1.24+.69*sin(t*14)*air+i*.12),.71-i*.087,.22,i?'teal':'white')
+  }else if(id==='frost'){
+   const flower=joint(body,0,-1.12,.39+.09*k,0,-.6,t*.51)
+   for(let i=0;i<6;i++){
+    const branch=joint(flower,0,0,0,0,0,i*PI/3)
+    jewel(joint(branch,0,0,.37*k),.118*k,.79*k,'glow')
+    for(const j of [-1,1])jewel(joint(branch,.101*j*k,0,.44*k,0,0,j*.82),.085*k,.39*k,'white')
+   }
+   compass(flower,.25*k,'glass')
+  }else if(id==='smith'){
+   const bee=joint(right,.45+.45*cos(2*TAU*u),-.25+.21*sin(2*TAU*u),.69+.33*sin(3*TAU*u),.44+2.18*u)
+   brassBee(scaled(bee,clamp(3*k)*1.24),t)
+  }else if(id==='oath'){
+   for(let i=0;i<8;i++){
+    const a=t*.63+i*PI/4
+    jewel(joint(body,1.14*cos(a),1.14*sin(a),.42+.34*sin(a)+.71*k,a),.082*k,.32*k,'gold')
+   }
+  }
+ }
  function model(s,time){
   source=null
   const h=s.hero,id=h.role,plan=s.phase==='plan'
+  if(plan||s.phase==='won'||s.phase==='limit')time=Studio.clock(s,time)
+  const p=pose(s,time)
   if(!h.hp){
    const m=at(h.x,h.y,0,-Math.atan2(B,A),-.23)
    disc(joint(m,0,0,.07),1,1,.14,'dark',8)
@@ -209,13 +279,13 @@ const Guardians=(()=>{
   const turn=-Math.atan2(B,A)-(.265+travel*.48)*facing
   const cast=h.wind?clamp((s.t-h.wind.from)/Math.max(dt,h.wind.end-h.wind.from)):0
   const lift=h.wind?.29+.69*sin(cast*PI*.5):clamp((h.wave||0)/.38)
-  const root=at(h.x,h.y,.02,turn)
+  const root=at(h.x,h.y,.02,turn,p.lean)
   const body=gown(root,id,time,travel,step)
-  const head=joint(body,0,-.056, .692+.04*lift,-.084*facing+.034*sin(time*1.64),-.435-.08*lift,.029*cos(time*1.919)+step*.031)
-  const [left,right]=arms(body,id,lift,time,step)
+  const head=joint(body,0,-.056, .692+.04*lift,p.yaw-.084*facing+.034*sin(time*1.64),p.nod-.435-.08*lift,.029*cos(time*1.919)+step*.031)
+  const [left,right]=arms(body,id,lift,time,step,p)
   source=left
   if(id!=='oath'){
-   features(head,id,time,S>25)
+   features(head,id,time,S>25,p.rest)
    tresses(head,id,time,travel)
   }
   if(id==='mage'){
@@ -224,13 +294,14 @@ const Guardians=(()=>{
    const orb=joint(right,0,-.19,.163+.22*lift+.064*cos(2*time),time)
    jewel(orb,.201,.32,'glow')
    arcModel(joint(orb,0,0,0,0,.35),.168,.035,'gold',8)
-  }else kit[id](head,body,left,right,time,lift,h.unsealed)
+  }else kit[id](head,body,left,right,time,lift,h.unsealed,p)
+  keepsake(id,p,right,left,body,time)
   for(const z of h.zones)if(z.k==='swarm')for(let i=0;i<z.p.count;i++){
    const q=Heroes.drone(z,i,s.t)
    brassBee(at(q.x,q.y,q.z,-2.1*(s.t-z.at)-i*TAU/z.p.count),s.t)
   }
  }
- function bulwark(head,body,left,right,t,lift){
+ function bulwark(head,body,left,right,t,lift,open,p){
   for(let i=-3;i<=3;i++){
    const u=joint(head,.146*i,.05,.424,-i*.4,.46,.212*i+.17)
    loft(u,[[-.31,.21,.19],[.06,.185,.18],[.42-.05*Math.abs(i),.02,.014,.055,.12]],6,'copper')
@@ -247,7 +318,7 @@ const Guardians=(()=>{
   }
   compass(joint(shield,0,-.262,.07),.312,'gold','red')
   for(const j of [-1,1])jewel(joint(shield,j*.32,-.168,.35),.065,.141,'white')
-  const hammer=joint(right,.066,0,0,0,-.027,.24+lift*.52)
+  const hammer=joint(right,.066,0,0,0,-.027,.24+lift*.52-.81*p.k-.84*p.knock)
   disc(hammer,.114,.114,1.452,'dark',7)
   const headpiece=joint(hammer,0,0,.655,.51)
   box(headpiece,.812,.466,.413,'gold',.9,.7)
@@ -332,14 +403,16 @@ const Guardians=(()=>{
   disc(joint(gauntlet,0,0,.212),.391,.391,.116,'gold',8)
   disc(joint(gauntlet,0,0,.271),.233,.233,.066,'glow',8)
  }
- function twin(head,body,left,right,t,lift){
+ function twin(head,body,left,right,t,lift,open,p){
   const tail=joint(head,.236,.188,.493,.21,.737,.21+.16*sin(t*3.51))
   loft(tail,[[-.21,.121,.122],[0,.184,.228],[.291,.27,.263,.017,.144],[.37,.214,.204,.181,.318],[.52,.014,.035,.796,.623]],8,'onyx')
   disc(tail,.562,.467,.141,'red',9,.75,.49)
   for(const j of [-1,1]){
    const wrap=joint(head,.51*j,.069,.19,-.26*j,0,j*.42)
    jewel(wrap,.091,.54,'gold')
-   const blade=joint(j<0?left:right,.127*j,-.122,.078,0,-.07,j*(.613+.846*lift))
+   const toss=j>0?p.k:0
+   const blade=joint(j<0?left:right,.127*j+.72*toss,-.122,.078+1.7*toss,0,-.07,j*(.613+.846*lift)+(toss?4*PI*p.u:0))
+   if(toss>.14)arcModel(joint(blade,0,0,.34,0,PI/2),.81,.032,'red',14,6)
    box(joint(blade,0,0,.135),.463,.131,.115,'gold',.592,.55)
    loft(blade,[[.116,.118,.063],[.364,.152,.069],[.663,.088,.057],[1.076,.006,.005,.147*j]],6,'red')
    jewel(joint(blade,-.046*j,-.047,.513,0,0,j*.072),.079,.81,'white')
@@ -348,7 +421,7 @@ const Guardians=(()=>{
    loft(scarf,[[-1.21,.024,.077,.189,-.129],[-.87,.227,.033,.076,-.118],[-.44,.194,.047,.105],[-.142,.189,.101]],6,'red')
   }
  }
- function oathkeeper(head,body,left,right,t,lift,open){
+ function oathkeeper(head,body,left,right,t,lift,open,p){
   const herald=open?'gold':'blue'
   loft(head,[[-.592,.231,.232],[-.431,.423,.342],[-.042,.55,.504],[.332,.531,.47],[.536,.211,.177]],12,'white')
   for(const j of [-1,1]){
@@ -367,7 +440,7 @@ const Guardians=(()=>{
   box(joint(head,0,-.475,-.11),.09,.081,.603,'gold',.81,.41)
   jewel(joint(head,0,-.522,.181),.262,.667,herald)
   arcModel(joint(head,0,.178,.823+.053*sin(t*1.91),0,.242),.688,.055,'gold',22)
-  const blade=joint(open?left:right,.148*(open?-1:1),-.124,.12,0,-.22,open?-.413-.212*lift:2.62)
+  const blade=joint(open?left:right,.148*(open?-1:1),-.124,.12,0,-.22+.22*p.k,open?-.413-.212*lift:2.62+.52*p.k)
   jewel(joint(blade,0,0,.797),.372,1.956,open?'light':'blue')
   jewel(joint(blade,0,-.152,.706),.117,1.57,'gold')
   box(joint(blade,0,0,.138),.86,.171,.127,'gold',.93,.51)
@@ -380,5 +453,5 @@ const Guardians=(()=>{
   jewel(joint(m,0,-.281,0),.226,.224,'glow')
   for(const j of [-1,1])plume(joint(m,.14*j,0,.084,j>0?0:PI,-.06,1.25+.54*sin(44*t)),.513,.19,'hair')
  }
- return {model,jewel,plume,loft,compass,source:()=>source&&project(source[0],source[1],source[2])}
+ return {model,pose,actions,jewel,plume,loft,compass,source:()=>source&&project(source[0],source[1],source[2])}
 })()
