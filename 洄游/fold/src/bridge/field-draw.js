@@ -1,19 +1,38 @@
 'use strict'
 function fieldCamera(f){
- const portrait=H>W*1.15,short=H<500
- const theta=portrait?1.44:f.theta
+ const lab=stage.lab?LabUI.bounds():null
+ const portrait=!lab&&H>W*1.15,short=H<500
+ const theta=f.heights?f.theta:portrait?1.44:f.theta
  A=cos(theta);B=sin(theta)
- C=portrait?.84:.705;V=Math.sqrt(1-C*C)
+ C=f.heights?(stage.map==='spire'?.54:.64):portrait?.84:.705;V=Math.sqrt(1-C*C)
  const points=[...f.slots,...f.lanes.flatMap(l=>l.nodes.map(([x,y,z=0])=>({x,y,z}))),{x:0,y:-1.6,z:0}]
+ if(stage.pile)points.push({x:0,y:5,z:7.4})
+ if(f.loopStart)points.push({x:0,y:-15,z:0})
  const sx=points.map(p=>A*p.x+B*p.y),sy=points.map(p=>C*(B*p.x-A*p.y)-V*p.z)
  const x0=Math.min(...sx)-1.9,x1=Math.max(...sx)+1.9,y0=Math.min(...sy)-2.65,y1=Math.max(...sy)+1.4
- const top=short?72:portrait?116:99,bottom=short?52:portrait?130:77
- scale0=Math.min((W-(portrait?16:short?55:88))/(x1-x0),(H-top-bottom)/(y1-y0))
+ const top=lab?.top??(short?72:portrait?116:99),bottom=lab?.bottom??(short?52:portrait?116:77)
+ scale0=Math.min((W-(lab?lab.left+16:portrait?16:short?55:88))/(x1-x0),Math.max(75,H-top-bottom)/(y1-y0))
  S=scale0*view.zoom
- cx=W/2-S*(x0+x1)/2+view.x;cy=(H+top-bottom)/2-S*(y0+y1)/2+view.y
+ cx=(W+(lab?.left||0))/2-S*(x0+x1)/2+view.x;cy=(H+top-bottom)/2-S*(y0+y1)/2+view.y
 }
 function fieldPier(m,h){
  if(h<.8)return
+ if(stage.map==='spire'){
+  roadPiece(joint(m,0,0,-.35),2.65,.69,.42,'dark')
+  roadPiece(joint(m,0,0,-.61),2.31,.74,.15,'gold')
+  roadPiece(joint(m,0,0,-h*.5),.58,.48,h-.36,'dark')
+  for(const d of [-1,1]){
+   roadPiece(joint(m,d*.32,0,-h*.5),.11,.57,h-.47,'metal')
+   roadPiece(joint(m,d*.65,0,-1.13,0,0,d*.5),.18,.35,1.34,'gold')
+  }
+  for(let i=1;i<h;i+=4){
+   roadPiece(joint(m,0,0,-i),.96,.77,.56,'metal')
+   roadPiece(joint(m,0,0,-i+.06),1,.8,.16,'aqua')
+  }
+  roadPiece(joint(m,0,0,-h+.52),1.09,.97,.94,'dark')
+  roadPiece(joint(m,0,0,-h+.11),1.37,1.24,.24,'gold')
+  return
+ }
  for(const d of [-1,1]){
   const leg=joint(m,d*.96,0,0)
   roadPiece(joint(leg,0,0,-h+.13),.7,.8,.26,'dark')
@@ -34,6 +53,14 @@ function fieldSpan(q,start,end){
  const m=at(q.x+h*q.a,q.y+h*q.b,q.z+h*q.c,q.heading, -Math.asin(q.c))
  roadPiece(joint(m,0,0,-.145),2.57,len,.28,'metal',.7)
  roadPiece(joint(m,0,0,.014),2.54,len,.065,'white',.55)
+ if(stage.map==='spire'&&q.c){
+  const n=Math.ceil(len/.88)
+  for(let i=0;i<n;i++){
+   const d=start-q.start+len*(i+.5)/n
+   const step=at(q.x+d*q.a,q.y+d*q.b,q.z+d*q.c+.12,q.heading)
+   roadPiece(step,2.22,Math.hypot(q.a,q.b)*len/n+.04,.46,i%4?'white':'gold',.5)
+  }
+ }
  for(const d of [-1,1]){
   roadPiece(joint(m,d*1.235,0,.05),.098,len,.068,q.c?'blue':'dark',.45)
   if(q.c)for(let i=-2;i<=2;i++)roadPiece(joint(m,d*.975,i*len/6,.056),.38,.14,.04,'blue',0)
@@ -60,6 +87,7 @@ function fieldGlass(s,g,opt){
 }
 function fieldModel(s,time,opt){
  const f=s.field
+ Oddities.model(s,time)
  for(const q of f.spans){
   let from=q.start
   const gates=s.gates.filter(g=>g.from===q.lane&&g.at>q.start&&g.at<q.end).sort((a,b)=>a.at-b.at)
@@ -70,7 +98,7 @@ function fieldModel(s,time,opt){
   for(const g of gates){
    fieldSpan(q,from,g.at-Terrains.gap)
    from=g.at+Terrains.gap
-   for(const d of [-1,1])support(g.at+d*2.5)
+   for(const d of [-1,1])if(s.map!=='spire'||d===-1)support(g.at+d*2.5)
    fieldHinge(g,fieldGlass(s,g,opt))
   }
   fieldSpan(q,from,q.end)
@@ -100,16 +128,28 @@ function fieldModel(s,time,opt){
   raised(p.z,()=>mineModel({mine:s.mines[i]},time,p))
  }
 }
-function fieldPreview(s,time){
+function fieldSamples(s){
+ const samples=[]
  for(const lane of s.field.lanes){
   const wave=Bridge.scheduleFor(s).find(a=>a[3]===lane.id)
   if(!wave)continue
   const k=wave[1],group=k==='bud'||k==='dart'
+  if(s.pile&&s.lab.guest&&s.lab.count>=s.lab.every){
+   const id=s.lab.guest
+   samples.push({...s.lab.foes[id],...Bridge.point(lane,3.3),k:id,preview:true,entry:0,id:4,roll:0,flash:0})
+  }
   for(const d of group?[-1,0,1]:[0]){
    const p=Bridge.point(lane,d?1.35:.58)
    p.x+=cos(p.heading)*d*.96;p.y-=sin(p.heading)*d*.96
-   raised(p.z,()=>foeModel({...p,k,entry:0,id:3,roll:0,flash:0},time,false))
+   samples.push({...s.lab?.foes[k],...p,k,preview:true,entry:0,id:3,roll:0,flash:0})
   }
+ }
+ return samples
+}
+function fieldPreview(s,time){
+ for(const p of fieldSamples(s)){
+  if(s.pile)PhysicsArt.body(s,p,time,false)
+  else raised(p.z,()=>foeModel(p,time,false))
  }
 }
 function fieldReach(s,p,tower){
@@ -120,10 +160,12 @@ function fieldReach(s,p,tower){
    if(chain.length>1)stroke2d(chain,cobalt+'af',clamp(S*.21,3,8))
    chain=[]
   }
-  for(let i=0;i<l.length;i+=.3){
+  const air=!!s.lab?.foes[s.lab.enemy].air
+  for(let i=0;i<l.length;i+=.18){
    const q=Bridge.point(l,i)
-   if(tower.k==='well'?!q.z&&dist(q,tower)<=4.65:Bridge.canHit(s,tower,{...q,hp:1}))chain.push(screenPt(q,.135))
-   else stroke()
+   if(tower.k==='well'?Math.abs(q.z-tower.z)<.3&&dist(q,tower)<=Bridge.reach(tower,s):Bridge.canHit(s,tower,{...q,hp:1,air})){
+    chain.push(screenPt(q,.135))
+   }else stroke()
   }
   stroke()
  }
@@ -135,7 +177,7 @@ function fieldRoute(l,peek,plan){
   if(end<start+.2)continue
   const a=screenPt(Bridge.point(l,start),.105),b=screenPt(Bridge.point(l,end),.105)
   const u=b[0]-a[0],v=b[1]-a[1],r=Math.hypot(u,v)||1
-  const color=peek?violet+'d8':violet+(q.z?'83':'9f')
+ const color=stage.map==='vault'?'#ffc75e':peek?violet+'d8':violet+(q.z?'83':'9f')
   if(plan||peek||!q.z)stroke2d([a,b],plan||peek?color:violet+'49',peek?1.65:1.22,[3,6])
   if(!plan&&!peek)continue
   const n=Math.max(1,Math.floor(r/95))
@@ -151,13 +193,28 @@ function gatePosition(g){
 }
 function fieldMarks(s,plan,opt){
  const f=s.field
- for(const lane of f.lanes)if(!s.mines[lane.id-4]||s.map!=='delta')fieldRoute(lane,opt.peek,plan)
- if(plan){
+ if(s.map==='bench')for(const l of f.lanes){
+  const hot=l.id===s.lab.lane
+  const a=screenPt(Bridge.point(l,0),.16),b=screenPt(Bridge.point(l,l.length),.16)
+  stroke2d([a,b],hot?cobalt:'#788dab',hot?1.8:1,[5,6])
+  label2d(offset(b,-16,-S*.94-8),'Z '+l.nodes[0][2],milk,'center',12,hot?cobalt:'#536e8c')
+  for(let i=1;i<32;i++){
+   const p=screenPt(Bridge.point(l,i),.06)
+   stroke2d([offset(p,0,S*.71),offset(p,0,S*(i%4?.59:.37))],hot?cobalt:'#8595ad',1.1)
+  }
+ }
+ for(const lane of f.lanes){
+  if(s.map==='delta'&&s.mines[lane.id-4]||s.map==='tide'&&lane.id&&lane.id!==s.flow)continue
+  if(s.map==='rift'&&lane.id===(s.shifted?1:4)&&!opt.peek)continue
+  if(s.map!=='bench')fieldRoute(lane,opt.peek,plan)
+ }
+ Oddities.marks(s,plan)
+ if(plan&&!s.lab){
   for(const lane of f.lanes){
    const start=Bridge.point(lane,0)
    const list=Bridge.scheduleFor(s).filter(a=>a[3]===lane.id)
    if(!list.length)continue
-   const text=list.some(a=>a[1]==='king')?'铁冕':list.some(a=>a[1]==='crown')?'冠轮':start.z===6?'顶层':start.z?'高架':'地面'
+   const text=list.some(a=>a[1]==='king')?'铁冕':list.some(a=>a[1]==='crown')?'冠轮':s.map==='spire'?'Z '+start.z:start.z?'高架':'地面'
    const count=list.reduce((n,g)=>n+g[2],0)
    const a=offset(screenPt(start,lane.high?3.26:2.68),0,-8)
    if(a[0]<-25||a[0]>W+25)continue
@@ -182,16 +239,26 @@ function fieldMarks(s,plan,opt){
    }
   }
   const booked=s.preset.includes(g.id)&&!g.open&&s.remaining
-  if(opt.peek||ready||g.open&&g.age<.78||plan&&booked){
+  if(opt.peek||ready||g.open&&g.age<.78||plan&&(booked||s.map==='spire')){
    if(plan&&booked){
     const l=f.lanes[g.to],at=g.landing
     const route=[]
     for(let i=at;i<Math.min(l.length,at+7.5);i+=.2)route.push(screenPt(Bridge.point(l,i),.12))
     stroke2d(route,cobalt+'9e',clamp(.13*S,2,6))
    }
-   const r=S*(s.enemies.some(e=>e.carried&&Bridge.overGate(e,g))?3.09:2.36)
-   ellipse2d(b,r,r*C,violet+'c7',violet+'14',1.4,true)
-   stroke2d([a,b],violet,1.4,[3,4])
+   const r=S*Bridge.impactRange(s,s.enemies.find(e=>Bridge.overGate(e,g))||{})
+   const tint=s.map==='spire'?booked?'#ffc043':'#fff0c0':violet
+   ellipse2d(b,r,r*C,tint+'dc',tint+'28',1.6,!booked)
+   if(s.map==='spire'){
+    stroke2d([a,b],'#11254bbd',3.8)
+    for(let i=0;i<2;i++){
+     const p=offset(a,0,(b[1]-a[1])*(.32+i*.41))
+     const arrow=[offset(p,-5,-4),p,offset(p,5,-4)]
+     stroke2d(arrow,'#11254b',4.3);stroke2d(arrow,tint,2.1)
+    }
+    ellipse2d(b,4,4,'#332956',tint,1.4)
+   }
+   stroke2d([a,b],tint,booked?2.3:1.45,[3,4])
   }
   if(!g.open&&s.remaining){
    const hot=booked||ready&&!plan
@@ -213,7 +280,7 @@ function fieldMarks(s,plan,opt){
   const a=screenPt(e,.1)
   ellipse2d(a,S*1.21,S*1.21*C,cobalt,null,2.25)
  }
- if(s.map==='coil'){
+ if(s.map==='coil'&&!s.lab){
   const t=Bridge.on(s,'well')
   label2d(offset(screenPt(t),0,Math.max(14,S*1.08)),plan?'回收井':'回收 +'+Bridge.fieldBonus(s),cobalt)
  }

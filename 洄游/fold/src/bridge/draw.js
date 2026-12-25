@@ -42,7 +42,10 @@ function label2d([u,v],text,color=dark,align='center',size=13,bg=null){
   ctx.fillStyle=bg
   ctx.fillRect(u-(align==='center'?w/2:align==='right'?w-5:6),v-size*.83,w,size*1.65)
  }else{
-  ctx.strokeStyle='#afadaee0';ctx.lineWidth=3;ctx.strokeText(text,u,v)
+  const night=stage.map==='rift'||stage.map==='vault'||stage.map==='spire'
+  ctx.strokeStyle=night?'#162243':stage.map==='tide'?'#d5fffaed':'#afadaee0'
+  if(night)color=color===violet?'#ffd6ff':milk
+  ctx.lineWidth=3;ctx.strokeText(text,u,v)
  }
  ctx.fillStyle=color;ctx.fillText(text,u,v)
 }
@@ -163,7 +166,7 @@ function raised(z,draw){
  try{draw()}finally{origin[2]=base;shadows.n=n}
 }
 function paintPad(p,hot){
- const a=screenPt(p,.05),r=clamp(S*.47,stage.field?6:10,25),col=hot?cobalt:dark
+ const a=screenPt(p,.05),r=clamp(S*.47,stage.field?6:10,25),col=hot?cobalt:stage.map==='spire'&&!p.z&&!p.wall?milk:dark
  if(p.wall){
   const side=p.face==='left'
   const [x,y]=a
@@ -183,16 +186,20 @@ function paintPad(p,hot){
 }
 function targetLines(s,p,preview){
  if(p.wall)return
- const tower=Bridge.on(s,p.id)||{...p,k:preview||'rail'}
- const r=Bridge.reach(tower)*S
+ const tower=Bridge.on(s,p.id)||{...p,k:preview||'rail',l:1}
+ const r=Bridge.reach(tower,s)*S
  ellipse2d(screenPt(p),r,r*C,cobalt+'b8','#e8f0ff19',1.3,true)
+ if(tower.k==='mortar'){
+  const inner=Bridge.blind(tower)*S
+  if(inner)ellipse2d(screenPt(p),inner,inner*C,violet+'c9','#7c398a22',1.6,true)
+ }
  if(s.field){fieldReach(s,p,tower);return}
  // Sample the real firing check along both paths, including the blind patch.
  for(const upper of [true,false]){
   let chain=[]
   for(let i=0;i<=100;i++){
    const q=upper?{x:mix(-11.5,8.7,i/100),y:bridgeY,z:deck}:{x:0,y:mix(1.2,19,i/100),z:0}
-   const valid=tower.k==='well'?(!upper&&dist(q,tower)<=4.65):Bridge.canHit(s,tower,{...q,hp:1})
+   const valid=tower.k==='well'?(!upper&&dist(q,tower)<=Bridge.reach(tower,s)):Bridge.canHit(s,tower,{...q,hp:1})
    if(valid)chain.push(screenPt(q,.145))
    if(!valid||i===100){
     if(chain.length>1)stroke2d(chain,cobalt+'88',clamp(S*.13,3,8))
@@ -207,6 +214,12 @@ function conditionBar(p,f,hue){
  ctx.fillStyle=hue;ctx.fillRect(u-w/2,v,w*clamp(f),3)
 }
 function bridgeFX(s){
+ for(const q of s.shots)if(q.kind==='shell'&&!s.pile){
+  const r=q.radius*S
+  const p=project(q.tx,q.ty,q.tz+.05)
+  ellipse2d(p,r,r*C,q.echo?'#ffb32e':violet,'#fbf0ff25',1.6,true)
+  if(q.echo)ellipse2d(p,r*q.age/q.travel,r*C*q.age/q.travel,'#fff5c1',null,2)
+ }
  for(const q of s.fx){
   const k=q.age/q.life,a=screenPt(q,.1)
   ctx.globalAlpha=clamp(1.48-1.52*k)
@@ -215,18 +228,19 @@ function bridgeFX(s){
    const tail=clamp(1.62*k-.27)
    const point=n=>[mix(a[0],b[0],n),mix(a[1],b[1],n)]
    if(q.heavy)stroke2d([point(tail),point(f)],milk,4)
-   stroke2d([point(tail),point(f)],q.heavy?cobalt:milk,q.heavy?2:2.6)
+   stroke2d([point(tail),point(f)],q.mod?'#ffbf35':q.heavy?cobalt:milk,q.heavy?2:2.6)
   }else if(q.kind==='text'){
-   label2d(offset(a,0,-S*1.7-35*k),q.text,milk,'center',14,q.bad?violet:cobalt)
+   label2d(offset(a,0,-S*1.7-35*k),q.text,q.treasure?'#ffdc74':milk,'center',14,q.treasure?'#522e00':q.bad?violet:cobalt)
   }else if(q.kind==='pulse'||q.kind==='smash'){
    const r=S*q.r*(1-(1-k)**2)
-   ellipse2d(a,r,r*C,q.kind==='pulse'?cobalt:milk,'#ffffff18',3)
+   ellipse2d(a,r,r*C,q.ice?'#95fcff':q.mod?'#ffc044':q.kind==='pulse'?cobalt:milk,'#ffffff18',3)
    if(q.kind==='smash')ellipse2d(a,r*.83,r*C*.83,violet,null,2)
   }
   ctx.globalAlpha=1
  }
 }
 function bridgeScene(s,time,opt){
+ Oddities.paint(s,time)
  ctx.clearRect(0,0,W,H)
  ctx.lineJoin='round';ctx.lineCap='round'
  const plan=s.phase==='plan'
@@ -237,17 +251,56 @@ function bridgeScene(s,time,opt){
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
  if(s.map==='cargo')cargoModel(s)
  // Small contact shadows are placed on the platform rather than the ground.
- for(const a of [...s.towers,...s.enemies,s.hero]){
-  if(!a.z||a.falling||a.wall||a.air)continue
+ for(const a of [...s.towers,...s.enemies,...(s.lab?[]:[s.hero])]){
+  if(!a.z||a.falling||a.wall||a.air||a.support||a.flight)continue
   const radius=a.k==='hero'?.69:a.upper?.98:1.63
   shape(at(a.x+.09,a.y,a.z+.036),mesh(10),radius,radius*.9,.017,'metal',0,false)
  }
- heart(s,time)
+ if(s.map!=='bench'&&!s.pile)heart(s,time)
  for(const t of s.towers){
-  raised(t.z,()=>towerModel(t,plan&&t.wall?{phase:'fight',t:1}:s,time))
+  if(s.pile&&t.silent)continue
+  if(s.pile&&t.wall&&!t.hp)continue
+  const body=t.wall&&t.rattle>s.t?{...t,x:t.x+sin(s.t*66)*.54*(t.rattle-s.t)}:t
+  if(s.pile&&t.wall)PhysicsArt.wall(body)
+  else raised(t.z,()=>towerModel(body,plan&&t.wall?{phase:'fight',t:1}:s,time))
   if(t.k==='pod')for(let i=0;i<3;i++)blossom({...Bridge.petal(t,i,time),slot:i,open:t.kick>0?1:.65,aim:time*.6,flash:t.kick},time)
  }
- for(const e of s.enemies)raised(e.z,()=>foeModel(e,time,true))
+ const waiting=s.pile?new Set():null
+ for(const e of s.enemies){
+  // A queue at the entrance can contain dozens of fully coincident meshes.
+  if(waiting&&!e.run&&!e.flight&&!e.support&&!e.air&&e.entry<=0){
+   const key=e.k+':'+e.file
+   if(waiting.has(key))continue
+   waiting.add(key)
+  }
+  if(s.pile)PhysicsArt.body(s,e,time,true)
+  else raised(e.z,()=>foeModel(e,time,true))
+ }
+ FortuneUI.model(s,time)
+ if(s.pile){PhysicsArt.model(s);MagicArt.model(s)}
+ const stride=s.lab?Math.max(1,Math.ceil(s.shots.length/100)):1
+ for(let i=0;i<s.shots.length;i+=stride){
+  const q=s.shots[i]
+  if(q.age<0||q.echo||q.kind==='wave')continue
+  if(q.kind==='direct'){
+   if(s.pile){diamond(at(q.x,q.y,q.z,time*4),.3,.37,q.pod?'aqua':'blue');continue}
+   const f=clamp(q.age/q.travel),a=q.base,b=q.target
+   diamond(at(mix(a.x,b.x,f),mix(a.y,b.y,f),mix(a.z+1.6,b.z+.6,f)),.33,.42,'blue');continue
+  }
+  if(q.kind==='blade'){
+   if(q.mode){
+    const rotor=q.mode==='rotor',size=rotor?q.base.spec.width*2:1.12
+    const m=at(q.x,q.y,.72,s.t*(rotor?13:21),rotor?.04:.12)
+    shape(m,teeth,size,size,.14,rotor?'gold':'aqua',.75)
+    disc(joint(m,0,0,.09),size*.47,size*.47,.08,'metal',8)
+    disc(joint(m,0,0,.17),size*.23,size*.23,.11,'white',6)
+    continue
+   }
+   gear(q.x,q.y,q.z+.58,q.angle,time*3,true)
+   const size=Bridge.bladeRadius(s,q.base)*2
+   shape(at(q.x,q.y,q.z+.6,time*13),teeth,size,size,.11,q.extra?'lime':'blue',.78)
+  }else diamond(at(q.x,q.y,q.z,time*7),.78,.9,'blue')
+ }
  if(plan&&s.field)fieldPreview(s,time)
  else if(plan){
   for(const p of [{x:-11.22,y:bridgeY,z:deck,k:Bridge.scheduleFor(s)[0][1]},
@@ -264,7 +317,8 @@ function bridgeScene(s,time,opt){
   }
  }
  const n=faces.n
- raised(s.hero.z,()=>pilot(s,time,S>34,1.09))
+ if(!s.lab)raised(s.hero.z,()=>pilot(s,time,S>34,1.09))
+ else if(s.hero.role)HeroArt.model(s,time)
  flush(n)
  if(s.field)fieldMarks(s,plan,opt)
  else if(plan||opt.peek||s.open){
@@ -292,31 +346,37 @@ function bridgeScene(s,time,opt){
  const danger=s.enemies.find(Bridge.aboard)
  if(!s.field&&(danger||opt.peek||s.open&&s.bridgeAge<.75)){
   const p=project(0,bridgeY)
-  const r=(danger?.k==='crown'?3:2.36)*S
+  const r=Bridge.impactRange(s,danger||{})*S
   ellipse2d(p,r,r*C,violet+'bd','#8040c617',1.5,true)
   stroke2d([project(0,bridgeY,deck),p],violet,1.4,[3,4])
  }
- if(plan){
-  const p=Bridge.pad(s,opt.pick||opt.hover)
+ if(plan||s.lab&&s.phase!=='fight'){
+  const p=s.lab?LabUI.rangeTower():Bridge.pad(s,opt.pick||opt.hover)
   if(p)targetLines(s,p,opt.preview)
-  for(const q of s.slots)if(!Bridge.on(s,q.id))paintPad(q,q===p)
+  for(const q of s.lab?Lab.slots(s.lab):s.slots)if(!Bridge.on(s,q.id))paintPad(q,q===p)
   if(!s.field)label2d(offset(project(-11.4,bridgeY,deck+2.35),H<500?35:0,-12),'上层',violet)
   if(!s.field)label2d(offset(project(0,19,1.2),3,-5),'地面',violet)
  }
  if(!s.field&&plan&&!opt.pick&&!opt.hover){
   markLine({x:0,y:9.51,z:0},{x:0,y:7.67,z:0},violet+'bb')
  }
- if(opt.ghost){
+ if(opt.ghost&&!s.hero.role){
   const p=opt.ghost,a=screenPt(p)
   ellipse2d(a,S*1.01,S*C,cobalt,'#ffffff55',2)
   label2d(offset(a,0,-24),p.z?'上桥驻守':'地面驻守',milk,'center',13,cobalt)
  }
  for(const t of s.towers){
-  if(t.l>1)label2d(offset(screenPt(t,.1),0,7),t.l===2?'Ⅱ':'Ⅲ',cobalt)
-  if(t.hp&&t.hp<t.max)conditionBar(screenPt(t,2.1),t.hp/t.max,cobalt)
+  if(t.l>1&&!t.silent&&(!t.wall||t.hp))label2d(offset(screenPt(t,.1),0,7),t.l===2?'Ⅱ':'Ⅲ',cobalt)
+  if(t.hp&&t.hp<t.max)conditionBar(screenPt(t,s.pile&&t.wall?t.spec.height+.22:2.1),t.hp/t.max,cobalt)
  }
- for(const e of s.enemies)if(e.hp<e.max||e.heavy){
+ for(const e of s.enemies)if(s.pile?e===LabInspect.current():e.hp<e.max||e.heavy){
   conditionBar(screenPt(e,(e.k==='crown'?2.78:e.heavy?2.04:e.air?2.58:1.13)),e.hp/e.max,violet)
+ }
+ if(s.run?.perks.includes('pollen'))for(const e of s.enemies)if(e.markUntil>s.t)
+  ellipse2d(screenPt(e,e.air?1.45:.12),S*.82,S*.82*C,'#ffd143',null,2)
+ if(s.run?.perks.includes('dash')&&(plan||s.phase==='fight')){
+  const wait=s.dashReady-s.t
+  label2d(offset(screenPt(s.hero,2.7),0,-5),wait>0?'踏阵 '+Math.ceil(wait)+'s':'踏阵就绪',milk,'center',12,wait>0?dark:cobalt)
  }
  const small=W<540
  if(s.map==='mine'){
@@ -341,8 +401,29 @@ function bridgeScene(s,time,opt){
    label2d(p,empty?'空索':s.wave===Bridge.waveCount(s)-1?'悬仓':'守货 +1',empty?violet:cobalt,'right')
   }
  }
- if(plan)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
- if(s.pain>0)conditionBar(screenPt(core,3),s.hp/12,violet)
+ if(s.phase==='fight'&&s.lab&&LabUI.rangeTower())targetLines(s,LabUI.rangeTower())
+ if(s.phase==='fight'&&!s.lab&&opt.pick){
+  const t=Bridge.on(s,opt.pick)
+  if(t)targetLines(s,t)
+ }
+ if(plan&&s.map!=='bench'&&!s.pile)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
+ if(s.pain>0)conditionBar(screenPt(core,3),s.hp/Bridge.maxHP(s),violet)
  bridgeFX(s)
+ FortuneUI.marks(s,time)
+ if(s.lab){
+  if(!s.pile)for(const t of s.towers)if(t.silent)label2d(screenPt(t,2.84),'Ⅱ',milk,'center',11,dark)
+  if(s.pile){PhysicsArt.marks(s);MagicArt.marks(s);BranchArt.marks(s)}
+  for(const e of s.enemies)if(e.flight){
+   const to=project(e.x,e.y,0)
+   ellipse2d(to,S*e.r,S*e.r*C,'#19345577','#17325f47',1)
+   const a=screenPt(e,.26),tail=offset(a,-e.knock*S*.10,e.vz*S*.08)
+   stroke2d([a,tail],e.shoved?'#cf6505':'#5830b2ab',3)
+   stroke2d([a,tail],e.shoved?'#ffe693':'#f3efff',1)
+  }
+  const focus=s.labFocus&&s.enemies.find(e=>e.id===s.labFocus)
+  if(focus)ellipse2d(screenPt(focus,focus.air?1.4:.1),S*.96,S*.96*C,'#e78b05','#ffc74930',2)
+  if(s.hero.role)HeroArt.marks(s,opt.ghost)
+  LabInspect.mark()
+ }
  if(s.field)overview(s)
 }

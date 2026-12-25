@@ -1,0 +1,41 @@
+'use strict'
+const {launch,makeOutput}=require('./browser.cjs')
+const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=require('node:assert/strict')
+const out=makeOutput('voyage-loss'),url=pathToFileURL(path.resolve(__dirname,'../../折阵·断桥.html')).href
+console.log(out)
+launch(async({p,tap,size,shot})=>{
+ await size(390,844)
+ await p.goto(url+'#run')
+ const seed=p.locator('#voyageSeed')
+ await seed.fill('invalid')
+ assert(await p.locator('[data-act=depart]').isDisabled())
+ await seed.fill('2')
+ await p.locator('[name=crew][value=forge]').check()
+ await tap('depart')
+ assert.equal(await p.evaluate(()=>stage.origin),'forge')
+ assert.equal(await p.evaluate(()=>stage.map),'valley')
+ await tap('maps');await tap('newRun');await tap('prepare')
+ await p.keyboard.press('Escape')
+ assert.equal(await p.evaluate(()=>stage.run.seed),2)
+ await tap('mute')
+ for(let i=0;i<3;i++)await tap('rate')
+ for(let j=3;j>=0;j--){
+  await tap('go')
+  await p.waitForFunction(()=>stage.phase==='lost',null,{timeout:16000})
+  await p.reload()
+  assert.deepEqual(await p.evaluate(()=>[stage.phase,stage.run.step,stage.hp,stage.run.rewinds]),['lost',j?'battle':'lost',0,j])
+  if(j){
+   await p.locator('#dialog [data-act=retry]').tap()
+   await tap('mute')
+   for(let i=0;i<3;i++)await tap('rate')
+   assert.equal(await p.evaluate(()=>stage.hp),12)
+  }
+ }
+ assert.equal(await p.locator('#dialog [data-act=retry]').count(),0)
+ await shot(out,'lost')
+ await tap('newRun')
+ assert.equal(await p.locator('#inheritMod').count(),0)
+ await tap('depart')
+ assert.deepEqual(await p.evaluate(()=>[stage.hp,stage.run.rewinds,stage.run.perks.length]),[12,3,0])
+ console.log('手机远征失守、回溯耗尽、刷新、放弃开新局与无传承重开通过')
+}).catch(e=>{console.error(e);process.exitCode=1})

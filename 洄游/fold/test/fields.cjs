@@ -55,7 +55,7 @@ for(const id of maps){
  const s=empty('spire')
  const e=B.spawn(s,'crown',true,0)
  assert(B.cut(s,0)&&B.cut(s,1)&&!B.cut(s,2))
- step(s,990)
+ step(s,1080)
  assert.equal(s.stats.falls,2)
  assert.equal(s.stats.chain,1)
  assert.equal(e.z,0)
@@ -86,11 +86,11 @@ for(const id of maps){
 }
 {
  const s=B.create('spire')
- assert(B.moveHero(s,{x:-11,y:19,z:6}))
- assert(B.moveHero(s,{x:-5,y:28,z:3}))
- assert(!B.moveHero(s,{x:0,y:0,z:6}))
- const mid={k:'rail',x:-5,y:14,z:3}
- assert(!B.canHit(s,mid,{x:-5,y:19,z:6,hp:1}))
+ assert(B.moveHero(s,{x:-11,y:19,z:24}))
+ assert(B.moveHero(s,{x:-5,y:28,z:12}))
+ assert(!B.moveHero(s,{x:0,y:0,z:24}))
+ const mid={k:'rail',x:-5,y:13.08,z:12}
+ assert(!B.canHit(s,mid,{x:-5,y:19,z:24,hp:1}))
  assert(!B.canHit(s,mid,{x:-5,y:11,z:0,hp:1}))
  B.start(s);B.cut(s,1)
  assert(B.canHit(s,mid,{x:-5,y:11,z:0,hp:1}))

@@ -1,0 +1,116 @@
+/* Hero editor and read-only combat strip */
+#lab header .heroOpen{background:#f8e2af;color:#543111;gap:3px;letter-spacing:0;padding-inline:7px}
+#lab header .heroOpen:hover{background:white;color:#422645}
+#lab header{gap:5px;letter-spacing:.04em}
+#lab [data-arg=hero][aria-pressed=true]{background:var(--hero)}
+#lab nav:has([data-arg=hero]) button{min-width:0;flex:1 1 0;padding-inline:1px}
+#lab nav:has([data-arg=hero]) button:nth-child(2){flex:1.24}
+#lab nav:has([data-arg=hero]) button:first-child{flex:1.18}
+#lab nav:has([data-arg=hero]) .icon{flex-shrink:0}
+#lab .heroList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0}
+#lab .heroList button{background:#e9edf7;color:var(--badge);padding-inline:2px;gap:3px;font-weight:bold;border-bottom:2px solid currentColor}
+#lab .heroList button[aria-pressed=true],#lab .heroList button:hover{color:white;background:var(--badge);border-bottom-color:var(--badge)}
+#lab .heroList .icon{width:15px}
+.heroBio{display:flex;align-items:center;gap:8px;padding:4px 0 10px}
+.heroBio b{font-size:14px;white-space:nowrap;color:var(--hero)}
+.heroBio span,.heroRule{color:#52637e;font-size:12px}
+.heroRule{margin-bottom:4px}
+.heroOutcome{margin:6px;padding:6px 8px;background:#edf1fa;color:var(--hero);font-size:12px;font-variant-numeric:tabular-nums}
+.heroLabels,.heroSkillRow summary{display:grid;grid-template-columns:minmax(88px,1fr) 60px 34px 63px;align-items:center;gap:4px}
+.heroLabels{padding:6px 4px;background:#e9edfa;color:#546482;font-size:11px}
+.heroLabels b{color:#293c60}
+.heroSkillRow{position:relative;border-bottom:1px solid #c9d5e8}
+.heroSkillRow summary{grid-template-columns:minmax(88px,1fr) 60px 34px;color:var(--hero);cursor:pointer;min-height:40px;padding:6px 0 6px 4px;margin-right:71px}
+.heroSkillRow summary b::before{content:'▸';margin-right:6px}
+.heroSkillRow details[open] summary b::before{content:'▾'}
+.heroSkillRow summary span{font-size:12px;color:#384f75;font-variant-numeric:tabular-nums}
+.heroSkillRow summary em{font-style:normal;font-weight:bold}
+.heroSkillRow details[open]{background:white;padding-bottom:6px}
+.heroSkillRow details[open] :is(.heroRule,.labValue){margin-inline:6px}
+.heroPriority{position:absolute;top:4px;right:2px;display:flex;gap:5px;align-items:center}
+#lab .heroPriority button{padding:4px;min-height:31px;background:#e5ebf7;color:var(--hero)}
+#lab .heroPriority input,.heroSkillRow input,.heroBase input{accent-color:var(--hero)}
+#lab .heroPriority input{cursor:pointer;width:21px;height:19px}
+.heroBase,.heroLog{background:#edf1fa;padding-inline:7px;margin-block:6px}
+.heroBase summary,.heroLog summary{cursor:pointer;font-weight:bold;color:#2b406e;padding:9px 1px}
+.heroCompare{background:#edf1fa;padding:0 7px;margin-block:6px}
+.heroCompare summary{padding:9px 1px;font-weight:bold;color:#2b406e;cursor:pointer}
+.heroCompare summary span{font-weight:normal;float:right;color:#52637e;font-size:12px}
+.heroCompare table{font-size:12px;font-variant-numeric:tabular-nums;width:100%;text-align:right;border-collapse:collapse}
+.heroCompare thead{color:#52637e}
+.heroCompare tbody{background:white}
+.heroCompare :is(td,th){padding:5px 2px;white-space:nowrap;border-bottom:1px solid #d8dff0}
+.heroCompare th:first-child{text-align:left}
+.heroCompare tr.active{background:var(--hero);color:white}
+.heroCompare caption{caption-side:bottom;color:#6b4968}
+#heroHistory{padding-bottom:6px}
+#heroHistory div{display:grid;grid-template-columns:53px 66px 1fr 66px;align-items:center;font-size:12px;padding:5px 2px}
+#heroHistory time{font-variant-numeric:tabular-nums}
+#heroHistory strong{color:var(--hero)}
+.heroSeek{display:flex;align-items:center;gap:7px}
+.heroWave{margin-top:8px}
+#lab .heroWave select{min-width:0;font-size:12px}
+.heroSeek label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#lab .heroSeek select{color:var(--hero);flex:1}
+#lab .heroSeek [data-hero-phase]{flex:0 0 70px}
+#lab .heroSeek [data-hero-cue]{min-width:0}
+#heroStrip{position:absolute;top:16px;left:calc(var(--panel) + 34px);width:318px;background:#f8fafff5;z-index:1;border-top:3px solid var(--hero);box-shadow:0 3px 12px #14275c21,0 0 0 1px #15295c22;font-variant-numeric:tabular-nums}
+#lab.folded #heroStrip{left:16px}
+.heroTop,.heroHealth,.heroTimers>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#lab #heroStrip button{pointer-events:auto;color:var(--hero);font-weight:bold;padding:2px 6px;gap:3px}
+#lab #heroStrip button:hover,#lab #heroStrip button[aria-pressed=true]{color:white;background:var(--hero)}
+.heroHealth{flex:1;position:relative;padding-bottom:4px;font-size:12px;white-space:nowrap}
+.heroHealth span{font-size:11px}
+.heroHealth i,.heroTimers i{height:3px;position:absolute;bottom:0;left:0;background:#048064}
+.heroTimers{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.heroTimers>div{position:relative;padding:4px 6px 6px;font-size:12px;color:var(--hero);background:#e5eaf5}
+.heroTimers i{height:2px;background:var(--hero)}
+.heroTimers>div.casting{background:var(--hero);color:white}
+.heroTimers .casting i{background:#ffd68d}
+#lab.withHero #labReport{border-color:var(--hero)}
+#lab.editingHero .labScroll{display:flex;flex-direction:column}
+#lab.editingHero .labScroll>*{flex-shrink:0}
+#lab.editingHero nav{margin-top:8px}
+#lab.editingHero .labWave,#lab.editingHero .pileStrip{order:1}
+#lab.editingHero .labFiles{order:2}
+@media(min-width:800px) and (max-width:1040px){
+ #lab:not(.folded) #heroStrip{top:66px}
+}
+@media(max-width:1270px){
+ #lab header{padding-inline:8px;font-size:16px}
+ #lab header>svg,#lab nav:has([data-arg=hero]) .icon{display:none}
+ #lab header .labSwitch{padding-inline:5px}
+}
+@media(max-width:799px){
+ .heroCompare :is(td,th){padding:3px 1px;font-size:11px}
+ #lab #heroStrip,#lab.folded #heroStrip{top:50px;left:8px;width:min(308px,100vw - 16px)}
+ #lab #heroStrip button{font-size:12px;min-height:28px}
+ #lab .heroTimers>div{font-size:11px;padding-block:3px 5px}
+ #lab header{font-size:14px}
+ .heroLabels,.heroSkillRow summary{font-size:12px}
+ .heroLabels span:last-child{font-size:10px}
+ #lab.withHero .labCast{top:110px}
+}
+@media(max-height:480px) and (max-width:799px){
+ #lab:not(.folded) #heroStrip{left:304px;top:40px;width:calc(100vw - 310px)}
+ #lab:not(.folded) .heroTimers{display:none}
+ #lab:not(.folded) #heroStrip .icon{display:none}
+ #lab.folded #heroStrip{top:4px;width:clamp(160px,100vw - 402px,285px)}
+ #lab .heroTimers>div{padding-inline:3px}
+ #lab #heroStrip .heroHealth span{font-size:10px}
+ #lab #heroStrip button{padding-inline:3px}
+}
+@media(max-height:480px) and (max-width:650px){
+ #lab.folded #heroStrip .icon,#lab.folded #heroStrip .heroHealth span,#lab.folded #heroStrip .heroTimers{display:none}
+ #lab.folded #heroStrip .heroHealth{justify-content:center}
+ #lab.folded #heroStrip .heroHealth b{font-size:10px}
+}
+@media(max-height:480px) and (max-width:546px){
+ #lab.folded #heroStrip{top:44px;width:220px}
+}
+@media(max-width:365px){
+ #lab header button .icon,#lab .heroList .icon{display:none}
+ .heroBio b{font-size:12px}
+ .heroBio span{font-size:11px}
+ .heroLabels span{font-size:10px}
+}

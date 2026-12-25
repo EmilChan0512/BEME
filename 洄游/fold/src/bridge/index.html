@@ -10,12 +10,21 @@
 </style>
 </head>
 <body>
-<canvas id="world" aria-label="断桥战场。点击加号建塔，点击横栏建墙。拖动弥换层，拖空地平移。"></canvas>
+<canvas id="depths" aria-hidden="true" hidden></canvas>
+<canvas id="world" aria-label="断桥战场。点击加号建塔，点击横栏建墙。拖动角色换层，拖空地平移。"></canvas>
 <canvas id="marks" aria-hidden="true"></canvas>
 <header id="hud">
  <div class="tools">
   <button data-act="maps" id="mapName" title="切换地图"></button>
   <div id="meter"></div>
+  <button data-act="voyage" id="expedition" title="远征与行程（R）"></button>
+ </div>
+ <div id="devControls" role="group" aria-label="研发测试">
+  <a id="labEntry" href="#lab" title="实验室 (L)">实验室</a>
+  <button data-act="enemyPower" title="敌人生命与攻墙伤害每次增加基础值的 25%，在场和后续敌人都生效">
+   <span>敌人强度</span><b id="devPower">×1</b> ＋
+  </button>
+  <button data-act="baseHP" title="基地当前血量和上限同时增加 9999">基地<span>血量</span> +9999</button>
  </div>
  <div class="tools" id="playback">
   <button data-act="mute" id="mute"></button>
@@ -29,7 +38,9 @@
  <div id="remaining" hidden><i></i></div>
 </section>
 <div id="readout" role="status"></div>
+<aside id="omen" hidden aria-live="polite"></aside>
 <button data-act="cargo" id="cargoAction" hidden></button>
+<button data-act="shift" id="shiftAction" hidden></button>
 <footer id="bottomBar">
  <div class="tools">
   <button data-act="undo" id="reverse" aria-label="撤销"></button>
@@ -37,11 +48,12 @@
   <button data-act="fit" id="fitView" aria-label="复位视角"></button>
   <button data-act="retry" id="resetWave" aria-label="本波重布"></button>
  </div>
- <div id="guide"></div>
  <button data-act="trigger" id="trigger"></button>
 </footer>
 <div id="options" hidden></div>
-<dialog id="dialog"><div id="pane"></div></dialog>
+<aside id="lab" hidden aria-label="实验室"></aside>
+<aside id="labInspect" hidden aria-label="单位详情"></aside>
+<dialog id="dialog" aria-labelledby="panelTitle"><div id="pane"></div></dialog>
 <script>
 /* scripts */
 </script>

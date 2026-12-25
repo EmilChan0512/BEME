@@ -1,0 +1,84 @@
+/* Two separate visual languages: the workshop's blueprint, and pages brought home. */
+#options:has(.benediction){isolation:isolate;background:linear-gradient(105deg,#fffdf5 10%,#f3edf5 80%)}
+.benediction{color:#65388a;margin:3px 0 8px;font:600 15px/1.5 "Kaiti SC","KaiTi",serif}
+.benediction.rail{color:#174a91}
+.benediction svg{position:absolute;z-index:-1;width:170px;top:1px;right:2px;opacity:.25;filter:blur(.65px);pointer-events:none}
+.benediction span{font-size:15px;letter-spacing:.035em}
+#options .row button.line{font-size:13px;color:var(--blue);border-color:#b4b9d3}
+#options .row button.line:hover:enabled{color:white}
+.trainFoot span{flex:1}
+.openTree{width:100%;background:var(--light);color:var(--blue);font-size:14px}
+.openTree .icon:last-child{margin-left:auto}
+#dialog:has(.branchTree){width:min(690px,94vw)}
+.branchTree nav{display:grid;grid-template-columns:repeat(7,1fr);margin:14px 0 10px;gap:4px}
+.branchTree nav button{flex-direction:column;gap:1px;font-size:13px;line-height:1.4;background:#e4e5ed;padding:6px;color:#444967}
+.branchTree nav button[aria-pressed=true]{color:white;background:var(--blue);box-shadow:0 3px #e2aa53}
+.branchTree nav .icon{width:26px;height:26px}
+.blueprint{background-color:#152d78;background-image:linear-gradient(#bdceff12 1px,transparent 1px),linear-gradient(90deg,#bdceff12 1px,transparent 1px);background-size:16px 16px;color:white;padding:12px 18px 16px}
+.treeTitle,.treeEnds b,.treeSkills>div,.newPages,.angelFeat b{display:flex;align-items:center;gap:7px}
+.treeTitle{font-weight:bold;letter-spacing:.06em}
+.treeTitle span{font-weight:400;font-size:13px;color:#dee8ff;margin-left:auto;letter-spacing:0}
+.studyPath{display:flex;gap:7%;margin-top:10px}
+.studyPath>div{position:relative;flex:1;max-width:40%;display:grid;justify-items:center;background:#132769ce;color:#e0e5f4;border:1px dashed #8c9aca;padding:8px 2px;font-size:13px}
+.studyPath>div+div:before{position:absolute;content:'';top:48%;height:1px;left:-27%;width:27%;background:#9aabdf}
+.studyPath>div.studied{border:1px solid #f8d592;color:#ffdf9e;background:#263f8a}
+.studyPath b{font-size:15px}
+.studyPath em{font-style:normal;color:white;font-size:12px}
+.treeSkills{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:12px 0}
+.treeSkills>div{font-size:13px}
+.treeSkills b{color:var(--blue);text-align:right;min-width:46px;font-size:12px}
+.treeSkills i{display:flex;gap:3px;flex:1}
+.treeSkills u{background:#d6d8e3;height:5px;flex:1}
+.treeSkills u.lit{background:var(--blue)}
+.treeMods{border-block:1px solid var(--grey);font-size:13px;padding:8px 0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.treeMods span{background:#e6e7ed;color:#575968;padding:2px 6px}
+.treeMods .obtained{background:#d1eee7;color:#005346;font-weight:bold}
+.treeEnds{display:flex;gap:12px;margin:22px 0 12px;position:relative}
+.treeEnds section{flex:1;position:relative;padding:10px 12px;background:#e6eafb;color:#142f93;border-top:2px solid;font-size:13px}
+.treeEnds section:before{content:'';width:1px;height:20px;position:absolute;left:50%;top:-22px;background:currentColor;opacity:.6}
+.treeEnds .blessPath{background:#f8eddb;color:#784312}
+.treeEnds .reached{background:#d5f3ec;color:#05604d}
+.treeEnds b{font-size:15px}
+.treeEnds .icon,.newPages .icon,.angelBook .icon{width:17px;height:17px;flex-shrink:0}
+.treeEnds span,.treeEnds strong{display:block;margin-top:4px}
+#pane .treeEnds p{margin:6px 0 0;color:#363749;font-size:13px;line-height:1.55}
+.angelBook{border-top:1px solid #c5bcae;margin-top:13px;color:#51341b}
+.angelBook+.fieldBook{margin-top:0}
+.angelBook summary{cursor:pointer;font-size:14px;font-weight:bold;padding:11px 0;line-height:1.6}
+.angelBook summary span{float:right;font-size:13px;font-weight:400;color:#795530}
+.angelBook summary .icon{margin-right:8px}
+.angelPage{display:grid;grid-template-columns:33% minmax(0,1fr);align-items:center;gap:15px;margin-bottom:10px;padding:12px 16px 12px 12px;background:linear-gradient(122deg,#f4e6c7,#fffcf4);border-block:1px solid #dec390;color:#402d28}
+.angelPage .angelPaint,.angelPage .sealed{width:100%;aspect-ratio:3/4;box-shadow:0 0 0 1px #b69459;outline:1px solid #fff5ca95;outline-offset:-5px}
+.angelPaint{background-image:url("data:image/webp;base64,ANGEL_PLATES");background-size:400% 200%;background-position:0 0;background-repeat:no-repeat}
+.angelPaint.bell{background-position:33.333333% 0}
+.angelPage .sealed{display:grid;place-items:center;color:#906533;background:radial-gradient(ellipse at center,#fff7df 0 42%,#bc9d6659 42.5% 43%,transparent 43.5% 47%,#bc9d6659 47.5% 48%,#f0e4ca 48.5%)}
+.sealed .icon{width:44%;height:auto;stroke-width:1.15}
+#pane .angelPage small{color:#80582a;letter-spacing:.12em;font-size:12px}
+.angelPage h3{font:700 24px/1.42 "Songti SC","SimSun",serif;letter-spacing:.12em}
+#pane .angelPage p{font-size:14px;margin:4px 0;line-height:1.56}
+#pane .angelPage .hand,.angelStory{font:16px/1.5 "Kaiti SC","KaiTi",serif}
+#pane .angelPage .sealedHint{display:flex;align-items:flex-start;gap:5px;color:#735638;font-size:13px}
+.angelFeat{border-top:1px solid #d6bc90;margin-top:9px;padding-top:6px;font-size:13px}
+.angelFeat b{color:#875219;margin-bottom:2px}
+.newPages{background:#ffedcd;color:#784312;border-left:3px solid #b77935;margin:9px 0;padding:7px 11px;font-size:13px;font-weight:bold}
+@media(max-width:560px){
+ .branchTree nav{grid-template-columns:repeat(4,1fr)}
+ .branchTree nav button{flex-direction:row;font-size:12px;padding:4px 0;gap:3px}
+ .branchTree nav .icon{width:18px;height:18px}
+ .treeSkills{grid-template-columns:1fr}
+ .blueprint{padding:9px}
+ .treeTitle{font-size:14px}
+ .treeTitle span{font-size:12px}
+ .studyPath{gap:5%}
+ .studyPath>div{font-size:11px}
+ .studyPath b{font-size:12px}
+ .studyPath>div+div:before{width:19%;left:-19%}
+ .treeEnds{flex-direction:column}
+ .treeEnds section+section:before{height:10px;top:-12px}
+ .angelPage{gap:10px;padding:10px;grid-template-columns:28% 1fr;align-items:start}
+ .angelPage:has(.angelPaint){grid-template-columns:1fr}
+ .angelPage .angelPaint{width:min(80%,218px);margin:auto}
+ .angelPage h3{font-size:21px}
+ #pane .angelPage p{font-size:13px}
+ .angelBook summary span{font-size:12px}
+}
