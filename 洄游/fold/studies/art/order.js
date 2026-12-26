@@ -54,8 +54,10 @@ const Guardians=(()=>{
   }
   if(center)jewel(joint(m,0,-r*.12,0),r*.4,r*.59,center,0)
  }
- function wand(hand,time,lift){
-  const pole=joint(hand,-.055,0,0,0,.05+.08*lift,-.436-.25*lift)
+ function wand(hand,time,lift,aimed){
+  // Extend the tip forward during a directed cast so it clears the brim.
+  const [pitch,roll]=aimed?[1.28,.34]:[.08,-.25]
+  const pole=joint(hand,-.055,0,0,0,.05+pitch*lift,-.436+roll*lift)
   disc(joint(pole,0,0,.11),.085,.085,1.97,'bronze',7,1,.48)
   disc(joint(pole,0,0,.51),.059,.098,1.12,'gold',5,1,0)
   for(const z of [-.78,.83,.95])disc(joint(pole,0,0,z),.152,.152,.085,'gold',6,1,.39)
@@ -263,6 +265,17 @@ const Guardians=(()=>{
    }
   }
  }
+ // Star Crossing supplies a core objective. Keep the lab's portrait poses.
+ function mageHeading(s){
+  const h=s.hero
+  if(!s.goal||s.phase!=='fight'||h.role!=='mage'||h.move)return
+  // Track the active spell, then hold its release point through the follow-through.
+  // The model faces local -Y, while the simulation measures aim from +Y.
+  const released=h.state==='recover'&&h.wave>0
+  const q=h.wind?Heroes.aimPoint(s):released?h.history[0]?.place:null
+  if(q&&dist(h,q)>.001)return Math.atan2(h.x-q.x,h.y-q.y)
+  if(h.wind||h.strikes||h.history.length)return h.aim+Math.PI
+ }
  function model(s,time){
   source=null
   const h=s.hero,id=h.role,plan=s.phase==='plan'
@@ -275,13 +288,16 @@ const Guardians=(()=>{
    return
   }
   const travel=h.move||0,step=travel*sin(h.walk||0)
+  const heading=mageHeading(s),aimed=heading!=null
   const facing=plan?-1:clamp(A*sin(h.aim)+B*cos(h.aim),-1,1)
-  const turn=-Math.atan2(B,A)-(.265+travel*.48)*facing
+  const turn=heading??-Math.atan2(B,A)-(.265+travel*.48)*facing
   const cast=h.wind?clamp((s.t-h.wind.from)/Math.max(dt,h.wind.end-h.wind.from)):0
   const lift=h.wind?.29+.69*sin(cast*PI*.5):clamp((h.wave||0)/.38)
   const root=at(h.x,h.y,.02,turn,p.lean)
   const body=gown(root,id,time,travel,step)
-  const head=joint(body,0,-.056, .692+.04*lift,p.yaw-.084*facing+.034*sin(time*1.64),p.nod-.435-.08*lift,.029*cos(time*1.919)+step*.031)
+  const yaw=aimed?0:p.yaw-.084*facing+.034*sin(time*1.64)
+  const pitch=aimed?-.17:p.nod-.435
+  const head=joint(body,0,-.056,.692+.04*lift,yaw,pitch-.08*lift,.029*cos(time*1.919)+step*.031)
   const [left,right]=arms(body,id,lift,time,step,p)
   source=left
   if(id!=='oath'){
@@ -290,7 +306,7 @@ const Guardians=(()=>{
   }
   if(id==='mage'){
    chapeau(head,time)
-   wand(left,time,lift)
+   wand(left,time,lift,aimed)
    const orb=joint(right,0,-.19,.163+.22*lift+.064*cos(2*time),time)
    jewel(orb,.201,.32,'glow')
    arcModel(joint(orb,0,0,0,0,.35),.168,.035,'gold',8)
