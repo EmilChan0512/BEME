@@ -141,6 +141,11 @@ body.orrery #lab.folded~#labInspect{background:#fffef1}
  body.orrery #lab:not(.folded) .labToolbar,body.orrery #lab.folded .labToolbar{padding:1px 4px}
  body.orrery #lab .labToolbar button,body.orrery #lab:not(.folded) .labToolbar button{min-height:32px;min-width:31px}
 }
+/* Allow room for the eighth control when the desk collapses. */
+@media(max-width:359px){
+ body.orrery #lab.folded .labToolbar{gap:1px;right:5px}
+ body.orrery #lab.folded .labToolbar button{min-width:28px;padding-inline:2px}
+}
 body.orrery #lab .labToolbar button{background:none;color:var(--pine);transition:none}
 #lab:has([data-act="labPause"][title="继续"]) :is(button,select,input,summary),
 #lab:has([data-act="labPause"][title="继续"]) button::before,
