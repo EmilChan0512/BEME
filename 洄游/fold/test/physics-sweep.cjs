@@ -41,10 +41,15 @@ function generate(seed){
   if(rng()<.12)q.air=!q.air
   if(rng()<.1)q.heavy=!q.heavy
  }
- for(const key in c.physics)if(rng()<.32){
-  const [,lo,hi,step]=L.fields[key]
-  c.physics[key]=choose([lo,hi,Math.min(hi,lo+Math.floor(rng()*(hi-lo)/step)*step)])
+ function vary(target,keys){
+  for(const key of keys)if(rng()<.32){
+   const [,lo,hi,step]=L.fields[key]
+   target[key]=choose([lo,hi,Math.min(hi,lo+Math.floor(rng()*(hi-lo)/step)*step)])
+  }
  }
+ vary(c.physics,Object.keys(c.physics))
+ for(const k of new Set([c.enemy,c.guest].filter(Boolean)))vary(c.foes[k].motion,Object.keys(c.foes[k].motion))
+ for(const [k,keys] of Object.entries(L.effects))vary(c.towers[k][c.levels[k]-1],keys)
  for(const k of P.kinds){
   if(rng()<.4)c.branches[k]=choose(R.choices(k))
   const branch=c.branches[k]

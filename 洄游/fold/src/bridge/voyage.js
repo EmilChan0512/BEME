@@ -4,7 +4,7 @@
 const Voyage=(()=>{
  const pilots={
   arc:'弥的攻击伤害提高 150%，拖到漏敌处补防。',
-  forge:'岑身边 3.6 格内的同层双弩攻速提高 28%。',
+  forge:'岑身边 '+Bridge.forge.radius+' 格内的同层双弩攻速提高 '+Bridge.forge.boost+'%。',
   swarm:'初带领的花舱伤害提高 50%，适合守内圈。'
  }
  const original={

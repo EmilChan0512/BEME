@@ -59,9 +59,29 @@ const Lab=(()=>{
   return {towers,foes,map:'bench',tower:'rail',level:1,slot:'t01',enemy:'bud',count:12,spacing:.42,lane:0,support:false,preset:[]}
  }
  const wallHeights=[1.05,1.8,3]
+ const motion={stomp:['stride','tremor','quake','shove'],charge:['ram','runup','recoil'],flight:['sway','bob','flutter']}
+ const effects={bell:['pulse','lift'],rail:['lead','push'],mortar:['arc','gust','burn','duration'],saw:['bleed','duration'],pod:['chain','jolt']}
+ const traits=Object.values(motion).flat(),moved=[...new Set([...traits,...Object.values(effects).flat()])]
+ // Presets and older saves specify a single starting value. Copy it once,
+ // after scene overrides, so each species and tower level can be edited alone.
+ function distribute(c){
+  const p=c.physics
+  if(!p||!moved.every(id=>Object.hasOwn(p,id)))return
+  const foes=Object.values(c.foes||{})
+  if(!foes.length||foes.some(q=>!q||typeof q!=='object'||Object.hasOwn(q,'motion')))return
+  for(const [k,ids] of Object.entries(effects)){
+   const levels=c.towers?.[k]
+   if(!Array.isArray(levels)||levels.some(v=>!v||typeof v!=='object'||ids.some(id=>Object.hasOwn(v,id))))return
+  }
+  const copy=ids=>Object.fromEntries(ids.map(id=>[id,p[id]]))
+  for(const q of foes)q.motion=copy(traits)
+  for(const [k,ids] of Object.entries(effects))for(const v of c.towers[k])Object.assign(v,copy(ids))
+  for(const id of moved)delete p[id]
+ }
  function upgrade(c){
   if(c?.map==='pile'){
    Branches.upgrade(c)
+   distribute(c)
    if(!Object.hasOwn(c,'heroes'))c.heroes=Heroes.defaults()
    for(const [id,key] of [['mage','nova'],['frost','winter']]){
     const p=c.heroes?.builds?.[id]?.skills?.[key]
@@ -142,6 +162,7 @@ const Lab=(()=>{
   Branches.configure(c)
   c.heroes=Heroes.defaults()
   if(scene==='heroes')Heroes.arena(c)
+  distribute(c)
   return c
  }
  function valid(c){
@@ -151,11 +172,12 @@ const Lab=(()=>{
   const keys=(base,v)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===Object.keys(base).length&&Object.keys(base).every(id=>Object.hasOwn(v,id))
   const check=(k,base,values)=>keys(base,values)&&Object.keys(base).every(id=>{
    const n=values[id]
+   if(id==='motion')return check(k,base[id],n)
    if(typeof base[id]==='boolean')return typeof n==='boolean'
    const [,min,max,step]=limits(k,id)
    return Number.isFinite(n)&&n>=min&&n<=max&&(step!==1||Number.isInteger(n))
   })
-  if(pile&&(!Heroes.valid(c.heroes)||!keys(ref.branches,c.branches)||!check('',ref.tuning,c.tuning)||c.levels?.well!==1||
+  if(pile&&(!Heroes.valid(c.heroes,c.scene)||!keys(ref.branches,c.branches)||!check('',ref.tuning,c.tuning)||c.levels?.well!==1||
    !Pile.kinds.every(k=>c.branches[k]===''||Branches.choices(k).includes(c.branches[k]))||
    typeof c.rune!=='string'||!Object.hasOwn(Magic.names,c.rune)||!check('',ref.magic,c.magic)||
    c.rune==='gate'&&c.magic.exitX>=c.magic.site-.25||
@@ -180,7 +202,7 @@ const Lab=(()=>{
  function create(config){
   const c=structuredClone(config),s=B.create(['pile','bench'].includes(c.map)?'mine':c.map)
   if(c.map==='bench')Object.assign(s,{map:'bench',field:bench,slots:bench.slots,mines:[],preset:[]})
-  if(c.map==='pile')Object.assign(s,{map:'pile',pile:true,field:Pile.field,slots:Pile.layout(c),mines:[],preset:[]})
+  if(c.map==='pile')Object.assign(s,{map:'pile',pile:true,field:Pile.map(c),slots:Pile.layout(c),mines:[],preset:[]})
   const mode=c.tower
   const positions=slots(c)
   const p=positions.find(q=>q.id===c.slot)||positions.find(q=>q.id==='foot')||positions[0]
@@ -213,5 +235,5 @@ const Lab=(()=>{
   while(s.phase==='fight'&&s.t<180)B.tick(s)
   return results(s)
  }
- return {maps,main,fields,limits,defaults,pileDefaults,upgrade,valid,slots,create,results,measure}
+ return {maps,main,fields,limits,motion,effects,defaults,pileDefaults,upgrade,valid,slots,create,results,measure}
 })()

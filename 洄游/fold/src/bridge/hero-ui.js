@@ -42,10 +42,11 @@ const HeroDesk=(()=>{
   return Object.entries(values).filter(([k,v])=>typeof v==='number').map(([k,value])=>{
    const [name,min,max,step]=H.bounds(id,k,slot)
    const label=slot?H.book[id].skills[slot].name+' · '+name:name
-   const attrs=' data-hero-param="'+k+'" data-skill="'+slot+'" aria-label="'+label+'" min="'+min+'" value="'+fmt(value)+'"'
+   const key='hero-'+slot+'-'+k
+   const attrs=' data-hero-param="'+k+'" data-skill="'+slot+'" aria-label="'+label+'" aria-describedby="help-'+key+'" min="'+min+'" value="'+fmt(value)+'"'
    const top={power:slot?280:100,hp:700,shield:400,heal:400,bleed:85}[k]||max
-   return '<label class="labValue"><span>'+name+'</span><input type="range"'+attrs+' max="'+Math.max(top,value)+'" step="'+step+'">'+
-    '<input type="number"'+attrs+' max="'+max+'" step="'+(step===1?1:'any')+'"></label>'
+   return LabHelp.row(key,name,LabHelp.hero(id,slot,k),'<input type="range"'+attrs+' max="'+Math.max(top,value)+'" step="'+step+'">'+
+    '<input type="number"'+attrs+' max="'+max+'" step="'+(step===1?1:'any')+'">',label)
   }).join('')
  }
  const comparison='<details class="heroCompare"><summary>同波对比 <span>初始驻点</span></summary><div></div></details>'
@@ -85,6 +86,10 @@ const HeroDesk=(()=>{
   }
   requestAnimationFrame(run)
  }
+ function overdriveInfo(s){
+  const v=H.profile(s).skills.overdrive
+  return v.on?'超频　半径 '+fmt(v.radius)+' 格　攻速 +'+fmt(v.boost)+'%　持续 '+fmt(v.time)+' 秒':'超频已停用'
+ }
  function editor(c){
   const id=c.heroes.id,b=c.heroes.builds[id],def=H.book[id]
   const list=(c.scene==='heroes'?waveEditor(c):'')+'<div class="heroList">'+[...H.ids,''].map(k=>{
@@ -98,12 +103,13 @@ const HeroDesk=(()=>{
    return '<div class="heroSkillRow">'+
     '<details data-hero-skill="'+k+'"><summary><b>'+name+'</b><span data-hero-reason="'+k+'"></span><em data-hero-total="'+k+'"></em></summary>'+
     '<div class="heroRule">'+d.when+'</div><div class="heroOutcome"></div>'+
-    ('vsBoss' in v?'<label class="labCheck"><input type="checkbox" data-hero-boss="'+k+'"'+(v.vsBoss?' checked':'')+'>首领可单独触发</label>':'')+
+    ('vsBoss' in v?LabHelp.check('boss-'+k,'首领可单独触发','即使目标数不足，只要范围内有首领，也可以对它施放这项技能。','<input type="checkbox" data-hero-boss="'+k+'"'+(v.vsBoss?' checked':'')+'>'):'')+
     controls(id,k,v)+'</details>'+
     '<div class="heroPriority">'+btn('heroUp',icon('up'),'small',k,i===0,'提高'+name+'优先级')+
     '<input type="checkbox" aria-label="启用'+name+'" data-hero-enabled="'+k+'"'+(v.on?' checked':'')+'></div></div>'
   }).join('')
   return list+'<div class="heroBio"><b>'+def.name+' · '+def.trait+'</b><span>'+def.rule+'</span></div>'+
+   (id==='smith'?'<div id="overdriveInfo"></div>':'')+
    '<div class="heroLabels"><b>自动技能</b><span>状态</span><span>次数</span><span>优先 / 启用</span></div>'+skills+
    '<details class="heroBase"><summary>基础属性 · '+def.trait+'</summary>'+controls(id,'',b)+'</details>'+
    '<div class="heroSeek"><label for="heroMoment">'+icon('clock')+'事件定位</label><select id="heroMoment" data-hero-cue aria-label="定位技能"'+(!key?' disabled':'')+'>'+
@@ -144,6 +150,8 @@ const HeroDesk=(()=>{
   const el=$('heroStrip'),h=s.hero
   if(!el||!h.role)return
   const p=H.profile(s),t=s.t
+  const info=$('overdriveInfo')
+  if(info)info.textContent=overdriveInfo(s)
   $('heroMode').textContent=mode(s)
   $('heroHP').textContent=Math.ceil(h.hp)+' / '+h.max+(h.shield?' +'+Math.ceil(h.shield):'')
   el.querySelector('.heroHealth i').style.width=clamp(h.hp/h.max)*100+'%'
@@ -193,7 +201,10 @@ const HeroDesk=(()=>{
   const [,lo,hi,step]=H.bounds(id,k,key)
   const prev=dest[k],n=el.valueAsNumber
   const v=Number.isFinite(n)?clamp(step===1?Math.round(n):n,lo,hi):prev
-  for(const node of el.closest('label').querySelectorAll('input')){
+  // Several skills have a radius. Match the input pair by skill and field,
+  // independent of the wrapper used for labels and help text.
+  const pair='input[data-skill="'+key+'"][data-hero-param="'+k+'"]'
+  for(const node of $('labEdit').querySelectorAll(pair)){
    if(node.type==='range'&&v>Number(node.max))node.max=v
    node.value=fmt(v)
   }
@@ -214,8 +225,8 @@ const HeroDesk=(()=>{
  }
  const destination=(x,y)=>{
   const [a,b]=unproject(x,y)
-  return {x:clamp(Math.round(a*20)/20,-9.5,8),y:clamp(Math.round(b*20)/20,2,8),z:0}
+  return Pile.rally(stage.lab.scene,Math.round(a*20)/20,Math.round(b*20)/20)
  }
- return {editor,strip,meter,cue,heroTitle,readouts,footer,mode,reason,update,destination,aim,waveEditor,switchWave,compare,
+ return {signature,editor,strip,meter,cue,heroTitle,readouts,footer,mode,reason,update,destination,aim,waveEditor,switchWave,compare,overdriveInfo,
   aiming:()=>aiming,seek:k=>{seekKey=k},phase:v=>{seekPhase=v}}
 })()

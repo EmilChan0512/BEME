@@ -245,7 +245,7 @@ const Firmament=(()=>{
   c.lineWidth=.038;c.strokeStyle=shine;c.stroke()
   // A short irregular split in the paving, followed by molten seams.
   c.save()
-  c.beginPath();c.rect(-10.15-f.x,3.5-f.y,19.33,2.98);c.clip()
+  Orrery.clipDeck(c,stage.field,f.x,f.y)
   c.rotate(f.x*2.41+f.y)
   for(let j=0;j<9;j++){
    c.rotate(TAU/9)
@@ -304,7 +304,8 @@ const Firmament=(()=>{
   if(LabUI.heroTab()||LabInspect.current()===h||HeroDesk.aiming()){
    c.setLineDash([.107,.14]);c.lineWidth=.037
    const dim=s.phase==='fight'&&!HeroDesk.aiming()
-   loop(h.x,h.y,r,color+(dim?'8a':'cc'),Math.max(.031,1.06/S),color+(dim?'04':'0b'))
+   const reachColor=h.role==='smith'?'#81e2e9':color
+   loop(h.x,h.y,r,reachColor+(dim?'8a':'cc'),Math.max(.031,1.06/S),reachColor+(dim?'04':'0b'))
    if(h.role==='oath'&&!h.unsealed){
     const x=Heroes.profile(s).skills.verdict.line
     c.strokeStyle=wing;c.lineWidth=.078;c.beginPath();c.moveTo(x,3.35);c.lineTo(x,6.65);c.stroke()

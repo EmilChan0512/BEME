@@ -18,6 +18,7 @@ const scripts = [...order[1].matchAll(/'([\w\/\-]+)'/g)].map(m=>m[1])
 if(scripts.at(-1)!=='bridge/play'||scripts.join(',')!==order[1].replaceAll("'",'')) throw Error('Check upstream script order')
 const prefix = 'fold.art.orrery.v1.'
 const replacements = {
+  'bridge/chimes': [['fold.bridge.lab.mix',prefix+'mix']],
   'geometry': [
     ["const pts=[],drops=[],front=[],col=palette[color]", "if(materials.orrery)shade=false\n const pts=[],drops=[],front=[],col=palette[color]"]
   ],
@@ -96,7 +97,6 @@ const replacements = {
     ["if(s.pile&&t.wall)PhysicsArt.wall(body)", "if(s.pile&&t.wall)Foundry.wall(body,s)\n  else if(s.pile)Foundry.tower(body,s,time)"]
   ],
   'bridge/hero-ui': [
-    ["return {editor,strip,meter,cue,","return {signature,editor,strip,meter,cue,"],
     ["<summary><b>'+name+'</b>",`<summary><b>'+Sigils.skill(k)+name+(k===signature[id]?'<small class="ultimate">大招</small>':'')+'</b>`]
   ],
   'bridge/lab-ui': [
@@ -106,13 +106,10 @@ const replacements = {
     ["case 'heroInfo':","case 'heroInfo':\n    Studio.dismissPortrait()"],
     ["function run(instant){","function run(instant){\n  Studio.dismissPortrait()"],
     ['fold.bridge.lab.v1',prefix+'lab'],
-    ["'<div class=\"pileStrip\">'", "Studio.markup()+'<div class=\"pileStrip\">'"],
-    ["{step();debt-=dt}", "{step();Chimes.tick(stage);debt-=dt}"],
-    ["function frame(sec,ms){", "function frame(sec,ms){\n  Studio.frame(stage,sec)\n  Chimes.frame(stage,stage.phase==='fight'&&!arenaUI.paused&&!document.hidden&&!computing&&!seek)"],
+    ["Chimes.panel()+'<div class=\"pileStrip\">'", "Studio.markup()+'<div class=\"pileStrip\">'"],
+    ["function frame(sec,ms){", "function frame(sec,ms){\n  Studio.frame(stage,sec)"],
     ["active?15:stage.phase==='plan'?65:180","active?15:Studio.showing(stage)?32:stage.phase==='plan'||stage.pile&&Studio.ending(stage)?55:180"],
-    ["function reset(redraw=false){","function reset(redraw=false){\n  Chimes.hush()"],
-    ["function leave(){","function leave(){\n  Studio.dismissPortrait();Chimes.hush()"],
-    ["arenaUI.paused=!arenaUI.paused;meter();break","arenaUI.paused=!arenaUI.paused;if(arenaUI.paused)Chimes.hush();meter();break"],
+    ["function leave(){","function leave(){\n  Studio.dismissPortrait()"],
     ["const active=Heroes.book[stage.hero.role]", `const active=Heroes.book[stage.hero.role]
   document.body.classList.toggle('orrery',!!stage.pile)
   root.dataset.portrait=stage.hero.role||''
@@ -140,15 +137,21 @@ const replacements = {
 }
 restoreStage(initialMap());resizeStage()`]]
 }
+// The standalone story has no lab DOM and keeps its own synthesized cues.
+const standalone = require.main!==module
+if(standalone)scripts.splice(scripts.indexOf('bridge/chimes'),1)
 const sources = scripts.map(name=>{
   let js = name==='bridge/hero-art'?art('invocations.js'):original(name+'.js')
   for(const [where,repl] of replacements[name]||[]) js = once(js,where,repl)
 
   return '// '+name+'.js\n'+js
 })
-const study = ['orrery','footing','order','foundry','enemies','sky','sigils','impacts','chimes','pageant','realms','studio']
+const study = ['orrery','footing','order','foundry','enemies','sky','sigils','impacts',...(standalone?['chimes']:[]),'pageant','realms','studio']
 sources.splice(scripts.indexOf('bridge/hero-art'),0,...study.map(name=>'// art/'+name+'\n'+art(name+'.js')))
-const js = sources.join('\n\n')
+// The playable build shares the model passes, without the laboratory desk.
+module.exports = sources
+if (require.main === module) {
+const js = require('../../sound-bank.cjs')(sources.join('\n\n'))
 Function(js)
 if(/<\/script|fold\.bridge\.(?:lab|voyage|checkpoint)/i.test(js)) throw Error('Check script and local storage paths')
 const plates = inline(path.join(root,'src/bridge/angels.webp'))
@@ -163,3 +166,4 @@ if(process.argv.includes('--check')) {
   if(read(target)!==html.trimEnd()) throw Error('Rebuild art edition')
 } else fs.writeFileSync(target,html,'utf8')
 console.log(path.basename(target),Buffer.byteLength(html)+' bytes')
+}

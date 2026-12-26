@@ -3,13 +3,6 @@
 const Studio=(()=>{
  const root=$('lab')
  let panel=''
- function mixer(){
-  const m=Chimes.settings
-  const demos={bow:'弩弦',quake:'脚步',wall:'撞墙',ice:'结冰',meteor:'落星',bell:'钟鸣'}
-  return '<div class="voices">'+Object.entries(demos).map(([k,v])=>'<button data-listen="'+k+'">'+icon('go')+v+'</button>').join('')+'</div>'+
-   Object.entries(Chimes.labels).map(([k,v])=>'<label class="mixLine">'+v+'<input aria-label="'+v+'" type="range" min="0" max="100" data-gain="'+k+'" value="'+m[k]+'"><output>'+m[k]+'</output></label>').join('')+
-   '<button data-sound-mute aria-pressed="'+m.mute+'">'+icon(m.mute?'mute':'sound')+(m.mute?'已静音':'静音')+'</button>'
- }
  let last=null,phase='',idle=0,close=false
  const ending=s=>s.phase==='won'||s.phase==='limit'
  function portrait(){
@@ -50,7 +43,7 @@ const Studio=(()=>{
   return '<div class="studioGrid">'+Object.entries(Realms.labels).map(([id,label])=>
    '<button data-land="'+id+'" aria-pressed="'+(id===Realms.id())+'">'+label+'</button>').join('')+'</div>'
  }
- const tabs={sound:['sound','声音',mixer],pose:['pilot','身姿',portrait],realm:['pin','地图',realms]}
+ const tabs={sound:['sound','声音',Chimes.mixer],pose:['pilot','身姿',portrait],realm:['pin','地图',realms]}
  function markup(){
   return '<div class="studio"><div class="studioBar">'+Object.entries(tabs).map(([id,[glyph,label]])=>
    '<button data-studio="'+id+'" aria-controls="studioEdit" aria-expanded="'+(panel===id)+'">'+icon(id==='sound'&&Chimes.settings.mute?'mute':glyph)+label+'</button>').join('')+
@@ -75,14 +68,7 @@ const Studio=(()=>{
    Realms.choose(b.dataset.land);refresh('[data-land="'+b.dataset.land+'"]')
   }else if(b.hasAttribute('data-closeup')){
    zoom(!close);refresh('[data-closeup]')
-  }else if(b.hasAttribute('data-sound-mute')){
-   Chimes.change('mute',!Chimes.settings.mute);refresh('[data-sound-mute]')
-  }else if(b.dataset.listen)Chimes.audition(b.dataset.listen)
- })
- root.addEventListener('input',e=>{
-  const k=e.target.dataset.gain
-  if(!k)return
-  Chimes.change(k,e.target.valueAsNumber);e.target.nextElementSibling.textContent=e.target.value
+  }
  })
  function dismissPortrait(){
   if(!close)return false

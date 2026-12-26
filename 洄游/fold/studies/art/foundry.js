@@ -11,7 +11,7 @@ const Foundry=(()=>{
   box(frame,w,len+.009,h,col,1,pen)
  }
  function wall(t,s){
-  const h=t.spec.height,root=at(t.x,t.y,0),hp=t.hp/t.max
+  const h=t.spec.height,root=scaled(at(t.x,t.y,0),1,s.field.half/1.5,1),hp=t.hp/t.max
   const mode=s.lab.branches.wall
   const iron=hp>.33?'gold':'bronze',sash=hp>.33?(mode==='echo'?'lilac':mode==='spring'?'glass':'teal'):'red'
   box(joint(root,0,0,.085),.755,3.26,.17,'dark',.91,.68)

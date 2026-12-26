@@ -327,7 +327,9 @@ const HeroArt=(()=>{
    if(e.frostUntil>t||e.netUntil>t)freeze(s,e,a,e.netUntil>t,c)
   }
   if(h.boostEnd>t)for(const k of h.boosted){
-   const a=screenPt(Bridge.on(s,k),1.6)
+   const tower=Bridge.on(s,k)
+   if(!Heroes.overdriveBonus(s,tower))continue
+   const a=screenPt(tower,1.6)
    line([origin,a],c,1.36*u,[4,6]);prism(a,S*.261,c,white)
   }
   if(h.shield>0){

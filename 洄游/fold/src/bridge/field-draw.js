@@ -6,6 +6,7 @@ function fieldCamera(f){
  A=cos(theta);B=sin(theta)
  C=f.heights?(stage.map==='spire'?.54:.64):portrait?.84:.705;V=Math.sqrt(1-C*C)
  const points=[...f.slots,...f.lanes.flatMap(l=>l.nodes.map(([x,y,z=0])=>({x,y,z}))),{x:0,y:-1.6,z:0}]
+ if(stage.pile&&f===Pile.arena)points.push(...f.pads,{x:f.tracks[0][1][0],y:5-f.half,z:0})
  if(stage.pile)points.push({x:0,y:5,z:7.4})
  if(f.loopStart)points.push({x:0,y:-15,z:0})
  const sx=points.map(p=>A*p.x+B*p.y),sy=points.map(p=>C*(B*p.x-A*p.y)-V*p.z)
@@ -131,6 +132,12 @@ function fieldModel(s,time,opt){
 function fieldSamples(s){
  const samples=[]
  for(const lane of s.field.lanes){
+  if(s.approach&&!s.approach.includes(lane.id))continue
+  if(s.pile&&lane.id===1&&s.lab.count>1){
+   const k=s.lab.guest&&s.lab.every===2?s.lab.guest:s.lab.enemy
+   if(!s.lab.foes[k].air)samples.push({...s.lab.foes[k],...Bridge.point(lane,2.9),k,preview:true,entry:0,id:2,roll:0,flash:0})
+   continue
+  }
   const wave=Bridge.scheduleFor(s).find(a=>a[3]===lane.id)
   if(!wave)continue
   const k=wave[1],group=k==='bud'||k==='dart'

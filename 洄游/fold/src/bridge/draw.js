@@ -184,6 +184,52 @@ function paintPad(p,hot){
   stroke2d([offset(a,0,-d),offset(a,0,d)],col,2)
  }
 }
+// Preview the next cast from the proposed position. A live bonus stays on
+// the tower that received it, even if the next cast will miss that tower.
+function speedRange(s,ghost){
+ const smith=s.hero.role==='smith',center=ghost||s.hero
+ if(!smith&&!(s.run&&s.origin==='forge'))return
+ if(s.phase!=='plan'&&s.phase!=='fight')return
+ const skill=smith?Heroes.profile(s).skills.overdrive:Bridge.forge
+ const preview=!smith||skill.on&&s.hero.hp
+ const targets=smith?Heroes.overdriveTargets(s,center):s.towers.filter(t=>Bridge.forgeCovers(s,t,center))
+ const ink='#132139',gold='#ffda80',mint='#7bffe1'
+ const [x,y]=screenPt(center),r=S*skill.radius,ry=r*C
+ ctx.save()
+ if(preview){
+  ellipse2d([x,y],r,ry,ink+'99',gold+'0d',3.5,true)
+  ellipse2d([x,y],r,ry,gold,null,1.8,true)
+  for(const d of [-1,1]){
+   const a=x+d*r
+   stroke2d([[a-4,y],[a,y-4],[a+4,y],[a,y+4],[a-4,y]],ink,2)
+   ctx.fillStyle=gold;ctx.fill()
+  }
+ }
+ const below=y+ry,above=y-ry
+ let crowded=below>H-(s.lab?110:70)
+ for(const t of s.towers){
+  const active=smith?Heroes.overdriveBonus(s,t):Bridge.forgeCovers(s,t)?skill.boost:0
+  if(!active&&!targets.includes(t))continue
+  const p=screenPt(t),r=Math.max(11,S*1.22),tone=active?mint:gold
+  ellipse2d(p,r,r*C,ink,null,4,!active)
+  ellipse2d(p,r,r*C,tone,null,2,!active)
+  const tag=offset(p,0,r*C+10)
+  if(Math.abs(x-tag[0])<90&&Math.abs(below-tag[1])<26)crowded=true
+  const text=active?(S<24?'':'攻速 ')+'+'+active+'%':smith?'可超频':'可加速'
+  label2d(tag,text,ink,'center',12,tone)
+ }
+ if(preview){
+  const text=(smith?'超频':'岑 · 同层双弩')+'  '+speedNumber(skill.radius)+' 格'
+  label2d([x,crowded&&above>65?above:below],text,gold,'center',12,ink)
+ }
+ if(smith&&!ghost&&(LabUI.heroTab()||LabInspect.current()===s.hero||HeroDesk.aiming())){
+  const reach=Heroes.profile(s).reach
+  if(!preview||Math.abs(reach-skill.radius)*S>12){
+   label2d([x-reach*S,y],'索敌 '+speedNumber(reach)+' 格','#a6eaff','center',11,ink)
+  }
+ }
+ ctx.restore()
+}
 function targetLines(s,p,preview){
  if(p.wall)return
  const tower=Bridge.on(s,p.id)||{...p,k:preview||'rail',l:1}
@@ -257,6 +303,7 @@ function bridgeScene(s,time,opt){
   shape(at(a.x+.09,a.y,a.z+.036),mesh(10),radius,radius*.9,.017,'metal',0,false)
  }
  if(s.map!=='bench'&&!s.pile)heart(s,time)
+ if(s.goal)opt.objective?.(s,time)
  for(const t of s.towers){
   if(s.pile&&t.silent)continue
   if(s.pile&&t.wall&&!t.hp)continue
@@ -269,7 +316,7 @@ function bridgeScene(s,time,opt){
  for(const e of s.enemies){
   // A queue at the entrance can contain dozens of fully coincident meshes.
   if(waiting&&!e.run&&!e.flight&&!e.support&&!e.air&&e.entry<=0){
-   const key=e.k+':'+e.file
+   const key=e.k+':'+e.lane+':'+e.file
    if(waiting.has(key))continue
    waiting.add(key)
   }
@@ -408,6 +455,7 @@ function bridgeScene(s,time,opt){
  }
  if(plan&&s.map!=='bench'&&!s.pile)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
  if(s.pain>0)conditionBar(screenPt(core,3),s.hp/Bridge.maxHP(s),violet)
+ speedRange(s,opt.ghost)
  bridgeFX(s)
  FortuneUI.marks(s,time)
  if(s.lab){

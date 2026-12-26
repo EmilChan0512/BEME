@@ -244,7 +244,8 @@ const Bridge=(()=>{
     const upper=s.field?s.field.lanes[lane].high:['drum','wing','crown'].includes(k)
     const interval=s.lab?.spacing??(upper?k==='wing'?1.08:2.84:k==='ram'?1.41:.42)
     const kind=s.pile&&s.lab.guest&&!((j+1)%s.lab.every)?s.lab.guest:k
-    s.queue.push({at:at+j*interval,k:kind,upper,lane})
+    const detour=s.pile&&s.field===Pile.arena&&!s.lab.foes[kind].air&&j%3===1
+    s.queue.push({at:at+j*interval,k:kind,upper,lane:detour?1:lane})
    }
   }
   s.queue.sort((a,b)=>a.at-b.at)
@@ -301,6 +302,7 @@ const Bridge=(()=>{
    const high=s.field.lanes[lane].high
    if(k==='king')e.hit=8
    e.lane=lane;e.run=0;e.file=e.heavy||high?0:(id%3-1)*.69
+   if(s.pile&&s.field===Pile.arena)Pile.enter(e)
    e.speed=spec.speed*(high?1.79:s.map==='tide'?2.12:1.32)
    locate(s,e)
   }
@@ -450,7 +452,7 @@ const Bridge=(()=>{
    if(save){s.hp=4;s.stats.revived=true;proc(s,'renew')}
    else s.hp=Math.max(0,s.hp-damage)
    s.pain=.34;s.stats.leaks+=damage
-   fx(s,core,'text',1.1,0,{text:save?'余烬 · 耐久 4':damage?'浮核 −'+damage:'格挡',bad:!!damage&&!save})
+   fx(s,s.goal||core,'text',1.1,0,{text:save?'余烬 · 耐久 4':damage?'浮核 −'+damage:'格挡',bad:!!damage&&!save})
   }
   sound(s,'hurt')
  }
@@ -560,6 +562,7 @@ const Bridge=(()=>{
   return true
  }
  function locate(s,e){
+  if(s.pile&&e.lane&&Pile.position(e))return
   const lane=s.field.lanes[e.lane]
   const p=point(lane,e.run)
   const offset=e.file*clamp((lane.length-e.run)/2)
@@ -590,7 +593,8 @@ const Bridge=(()=>{
     if(!t.hp||e.stun>0)return
     damageWall(s,t,(s.lab?.foes[e.k]||foe[e.k]).bite*dt*strength(s));e.roll+=dt*.83;return
    }
-   if(e.odd!=='gold')for(const q of s.enemies){
+   if(s.pile&&s.field===Pile.arena)step=Pile.advance(s,e,step)
+   else if(e.odd!=='gold')for(const q of s.enemies){
     if(q.lane!==e.lane||q.air||q.falling||q.flight||q.support||!q.hp||q.run<=e.run||Math.abs(q.file-e.file)>(e.r+q.r)*.91)continue
     step=Math.min(step,Math.max(0,q.run-e.run-q.r-e.r-.1))
     if(!step)break
@@ -753,12 +757,14 @@ const Bridge=(()=>{
   }
   return true
  }
+ const forge={radius:3.6,boost:28}
+ const forgeCovers=(s,t,center=s.hero)=>!!s.run&&s.origin==='forge'&&t.k==='rail'&&Math.abs(t.z-center.z)<.3&&dist(t,center)<=forge.radius
  function attackRate(s,t){
   let rate=1
   if(s.run){
    rate+=(bonus(s,t.k+'Rate')+bonus(s,'allRate'))/100
    if(Fortune.chosen(s,t)&&s.star.trait===0)rate*=1.3
-   if(t.k==='rail'&&s.origin==='forge'&&Math.abs(t.z-s.hero.z)<.3&&dist(t,s.hero)<=3.6)rate*=1.28
+   if(forgeCovers(s,t))rate*=1+forge.boost/100
    if(t.k==='hero'&&has(s,'focus'))rate*=2
    if(t.k==='pod'&&has(s,'bloom'))rate*=1.45
    if(has(s,'tempo'))rate*=1.24
@@ -944,7 +950,7 @@ const Bridge=(()=>{
   const t=q.base,delay=q.fuse||0,f=clamp((q.age-delay)/Math.max(.0001,q.travel-delay))
   if(!q.echo){
    q.x=mix(q.ox??t.x,q.tx,f);q.y=mix(q.oy??t.y,q.ty,f)
-   q.z=mix(t.z+2,q.tz,f)+4*f*(1-f)*(s.pile?s.lab.physics.arc:3.75)
+   q.z=mix(t.z+2,q.tz,f)+4*f*(1-f)*(s.pile?t.spec.arc:3.75)
   }
   if(f<1)return true
   if(q.host){Branches.plant(s,q);return false}
@@ -1055,5 +1061,5 @@ const Bridge=(()=>{
   }
  }
  const income=s=>(s.field?6:4)+(has(s,'income')?1:0)
- return {shatter,single,prep,blind,floors,heightFromSave,refund,orbit,hurt,locate,refit,power,attackRate,interval,baseDamage,impactRange,blastRadius,bladeRadius,devBoost,maxHP,strength,shift,tideCount,checkpoint,restore,point,reserve,stand,overGate,underGate,pickGate,fieldBonus,income,Z,Y,gap,half,exit,maps,names,waves,scheduleFor,waveCount,waveName,dismantle,releaseCargo,cable,boxTime,boxY,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
+ return {forge,forgeCovers,shatter,single,prep,blind,floors,heightFromSave,refund,orbit,hurt,locate,refit,power,attackRate,interval,baseDamage,impactRange,blastRadius,bladeRadius,devBoost,maxHP,strength,shift,tideCount,checkpoint,restore,point,reserve,stand,overGate,underGate,pickGate,fieldBonus,income,Z,Y,gap,half,exit,maps,names,waves,scheduleFor,waveCount,waveName,dismantle,releaseCargo,cable,boxTime,boxY,create,pad,on,allowed,build,change,moveHero,undo,start,cut,tick,spawn,canHit,reach,petal,aboard,below,next,retry}
 })()

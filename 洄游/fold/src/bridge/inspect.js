@@ -8,15 +8,20 @@ const LabInspect=(()=>{
  const height=q=>(q.air?1.36:0)+(q.r??.42)+.1
  function hit(s,x,y){
   let best=null,score=Infinity
-  function test(q,h,r,kind){
+  function test(q,h,r,kind,side=0){
    const [u,v]=screenPt(q,h)
-   const dx=x-u,dy=y-v
+   const dx=x-u-S*B*side,dy=y-v+S*C*A*side
    const d=Math.hypot(dx,dy)
    if(d<=Math.max(15,r*S)&&d<score){best={unit:q,kind};score=d}
   }
   for(const t of s.towers){
    const h=s.pile&&t.silent?.15:t.wall?(t.spec.height??1.45):t.k==='rail'?2.2+(t.l-1)*.33:2.24
-   for(let z=0;z<=h+.01;z+=.45)test(t,z,t.wall?1.22:1.06,'tower')
+   for(let z=0;z<=h+.01;z+=.45){
+    test(t,z,t.wall?1.22:1.06,'tower')
+    if(t.wall&&s.pile&&s.field===Pile.arena){
+     for(const sign of [-1,1])test(t,z,.68,'tower',sign*(s.field.half-.2))
+    }
+   }
   }
   for(const q of s.phase==='plan'?fieldSamples(s):s.enemies){
    test(q,height(q),Math.max(q.r||0,q.heavy?1.38:.88),q.preview?'preview':'enemy')
@@ -42,9 +47,10 @@ const LabInspect=(()=>{
  function live(){return selected?.kind==='enemy'&&stage.enemies.includes(current())}
  function stats(){
   const t=current(),s=stage,tower=selected.kind==='tower',hero=selected.kind==='hero',v=hero?Heroes.profile(s):tower?t.spec:s.lab.foes[t.k]
-  let pairs,life='',status=''
+  let pairs,life='',status='',bonus=''
   if(hero){
    life=bar(t.hp,t.max);status=HeroDesk.mode(s)
+   if(t.role==='smith')bonus='<div class="inspectBoost">'+HeroDesk.overdriveInfo(s)+'</div>'
    pairs=[['英雄伤害',short(t.damage)],['击破',t.kills],['普攻',t.strikes],['护盾',short(t.shield)],
     ...v.order.map(k=>[Heroes.book[t.role].skills[k].name,HeroDesk.reason(s,k)+' ×'+s.stats.heroCasts[k]]),
     ['倒下',s.stats.heroDown]]
@@ -56,7 +62,19 @@ const LabInspect=(()=>{
    }else if(t.k==='well'){
     pairs=[['回收半径',v.range],['残片',s.stats.scrap||0],['零件',s.stats.parts||0]]
    }else{
-    pairs=[['伤害',v.damage],['攻速',short(v.rate)+'/s'],['射程',v.range],['总伤害',short(t.damage)],['击破',t.kills],['开火',t.strikes||0]]
+    const boost=Heroes.overdriveBonus(s,t)
+    const rate=boost?'<span class="rateUp">'+speedNumber(v.rate*(1+boost/100))+'/s</span>':speedNumber(v.rate)+'/s'
+    pairs=[['伤害',v.damage],['攻速',rate],['射程',v.range],['总伤害',short(t.damage)],['击破',t.kills],['开火',t.strikes||0]]
+    if(s.hero.role==='smith'&&['plan','fight'].includes(s.phase)){
+     const h=s.hero,skill=Heroes.profile(s).skills.overdrive
+     if(boost){
+      const left=Math.max(.1,h.boostEnd-s.t).toFixed(1)
+      bonus='<div class="inspectBoost rateUp"><b>珀铃·超频 剩'+left+'s</b><span>基础攻速 '+speedNumber(v.rate)+'（+'+boost+'%）</span></div>'
+     }else{
+      const state=!skill.on?'已停用':!h.hp?'珀铃倒下':t.silent?'停火':Heroes.overdriveTargets(s).includes(t)?'范围内 · 待触发':'范围外'
+      bonus='<div class="inspectBoost"><span>超频 · '+speedNumber(skill.radius)+' 格</span><span>'+state+'</span></div>'
+     }
+    }
    }
    status=t.silent?'停火':t.wall&&t.hp<=0?'已破':t.wall?'阻挡':t.k==='well'?'回收':t.cd>0?short(t.cd)+' s':'就绪'
    const path=s.lab.branches?.[t.k]
@@ -99,7 +117,7 @@ const LabInspect=(()=>{
    }
   }
   el.querySelector('.inspectState').textContent=status
-  el.querySelector('.inspectBody').innerHTML=life+'<div class="inspectStats">'+pairs.map(([k,n])=>'<div>'+k+'<b>'+n+'</b></div>').join('')+'</div>'
+  el.querySelector('.inspectBody').innerHTML=life+'<div class="inspectStats">'+pairs.map(([k,n])=>'<div>'+k+'<b>'+n+'</b></div>').join('')+'</div>'+bonus
  }
  function bar(hp,max){
   return '<div class="unitLife"><i style="width:'+clamp(hp/max)*100+'%"></i><b>'+Math.ceil(hp)+' / '+max+'</b></div>'
@@ -136,8 +154,14 @@ const LabInspect=(()=>{
   }else if(H<=480&&b.left>100){
    left=(b.left-w)*.5;top=(H-h)*.5
   }else{
-   const edge=b.left+10,right=x<(W+b.left)/2
-   left=right?x+Math.max(40,S*1.8):x-w-Math.max(40,S*1.8)
+   const edge=b.left+10,right=x<(W+b.left)/2,gap=Math.max(40,S*1.8)
+   left=right?x+gap:x-w-gap
+   if(stage.hero.role==='smith'&&selected.kind==='tower'){
+    const [hx]=screenPt(stage.hero)
+    const before=Math.min(x,hx)-w-gap,after=Math.max(x,hx)+gap
+    if(before>=edge&&(!right||after+w>W-10))left=before
+    else if(after+w<=W-10)left=after
+   }
    left=clamp(left,edge,W-w-10)
    top=clamp(y-h*.65,b.top+2,H-b.bottom-h-8)
    if(x>=left-22&&x<=left+w+22)top=y>H*.48?y-h-2.8*S-10:y+S+16

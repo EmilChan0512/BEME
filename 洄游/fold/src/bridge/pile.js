@@ -1,7 +1,7 @@
 'use strict'
 // Lab only. A support chain is attached to one file of the lane. Air travel
 // uses distance along that same lane and a fixed gravity step, no new aiming axis.
-const Pile=(()=>{
+function createPile(design={}){
  const home={bell:3,saw:11,rail:5,mortar:12,pod:2,well:8}
  const pads=Array.from({length:14},(_,i)=>({x:(i%7-3)*2.85,y:i<7?7.65:2.35,z:0}))
  function place(c,k,i){
@@ -11,14 +11,125 @@ const Pile=(()=>{
   c.tiles[k]=i
  }
  function layout(c){
-  return field.slots.map(q=>q.wall?{...q}:{...q,...pads[c.tiles[q.id]]})
+  const f=map(c)
+  return f.slots.map(q=>q.wall?{...q}:{...q,...f.pads[c.tiles[q.id]]})
  }
- const field=Terrains.layout({
-  name:'物理实验室',cuts:0,theta:.16,heights:[0],
-  tracks:[[[-10,5,0],[9,5,0]]],links:[],arrivals:[[]],
+ const course=(pads,tracks,half)=>Terrains.layout({
+  name:'物理实验室',cuts:0,theta:.16,heights:[0],pads,half,
+  tracks,links:[],arrivals:[[]],
   plots:Object.entries(home).map(([k,i])=>[k,pads[i].x,pads[i].y]),
-  blocks:[['wall',0,2.85,5]]
+  blocks:[['wall',0,tracks.length>1?(design.wall??2.85):2.85,5]]
  })
+ const field=course(pads,[[[-10,5],[9,5]]],1.5)
+ // Keep the fourteen saved mount indices. The middle pair on the island
+ // covers either road, with a second pair beyond the outer parapet.
+ const arenaPads=(design.pads||[[-8.2,12.95],[-5.75,14.75],[-5.65,8.5],[-2.85,8.5],
+  [-2.7,14.75],[4.9,8.5],[8.8,8.5],
+  ...[-8.55,-5.95,-3.35,-.75,1.95,5.35,8.85].map(x=>[x,1.55])]).map(([x,y])=>({x,y,z:0}))
+ const loop=design.loop||[[-10,5.6],[-9.1,6.25],[-7.9,10.25],[-6.45,11.55],[-5.4,11.95],
+  [-3.1,11.95],[-2.05,11.55],[-.6,10.25],[.6,6.25],[1.5,5.6]]
+ const arena=course(arenaPads,[[[-10,5],[11.5,5]],loop],2.25)
+ arena.sideHalf=1.85
+ // Cross-sections of the gallery, flared at each turn. The first and
+ // last sections overlap the main deck so the two ramps have open mouths.
+ arena.sections=loop.slice(1,-1).map(([x,y],i)=>{
+  const dx=[0,-1.32,-.64,0,0,.64,1.32,0][i]
+  const dy=arena.sideHalf
+  return [[x+dx,y+dy],[x-dx,y-dy]]
+ })
+ arena.sections[0]=[[-10.14,7.1],[-7.1,7.1]]
+ arena.sections[arena.sections.length-1]=design.mouth||[[2.28,7.1],[-1.4,7.1]]
+ if(design.name)Object.assign(arena,{name:design.name,dials:design.dials,lamps:design.lamps})
+ arena.outline=[...arena.sections.map(q=>q[0]),...arena.sections.map(q=>q[1]).reverse()]
+ const map=c=>c.scene==='heroes'?arena:field
+ const side=arena.lanes[1],join=loop.at(-1)[0],east=arena.tracks[0][1][0]
+ // Physics (wall, recoil and portals) measures eastward progress from -10.
+ // Convert to arc length for walking, targeting and the remaining distance.
+ function arc(x){
+  const q=side.segments.find(q=>x<=q.x+q.a*q.size)||side.segments.at(-1)
+  return q.start+(x-q.x)/q.a
+ }
+ // Interpolate the local normal at bends. Offsetting by world Y alone
+ // would squeeze the files together on the two steeper ramps.
+ const normals=loop.map((_,i)=>{
+  const a=side.segments[i-1],b=side.segments[i]
+  if(!a||!b)return [0,1]
+  const scale=1+a.a*b.a+a.b*b.b
+  return [-(a.b+b.b)/scale,(a.a+b.a)/scale]
+ })
+ function route(d,file=0){
+  if(d>=side.length)return {x:join+d-side.length,y:loop.at(-1)[1]+file,along:join+d-side.length}
+  const i=side.segments.findIndex(q=>d<=q.end),q=side.segments[i]
+  const k=(d-q.start)/q.size,[nx,ny]=normals[i],[mx,my]=normals[i+1]
+  const x=q.x+q.a*(d-q.start),y=q.y+q.b*(d-q.start)
+  return {x:x+file*mix(nx,mx,k),y:y+file*mix(ny,my,k),along:x,heading:q.heading}
+ }
+ function position(e){
+  const x=e.run-10
+  if(x>=join){
+   e.lane=0;e.file+=loop.at(-1)[1]-5
+   return
+  }
+  const d=arc(x),p=route(d,e.file)
+  Object.assign(e,{x:p.x,y:p.y,z:0,heading:p.heading,upper:false,left:side.length-d+east-join})
+  return true
+ }
+ const ahead=(e,d)=>route(arc(e.run-10)+d,e.file)
+ function rally(scene,x,y){
+  const wide=scene==='heroes'
+  x=clamp(x,-9.5,wide?east-1:8)
+  const top=wide&&x<join?Math.max(8,route(arc(x)).y+1):8
+  return {x,y:clamp(y,2,top),z:0}
+ }
+ // Leave a little space at the merge. Wide creatures use fewer files.
+ const room=e=>Math.max(0,(e.lane?1.5:arena.half-.14)-e.r)
+ function enter(e){
+  if(e.air)return
+  const files=e.lane?[0,-.95,.95]:[0,-1.6,.8,-.8,1.6]
+  const index=e.lane?Math.floor(e.id/3):e.id-1
+  e.file=clamp(files[index%files.length],-room(e),room(e))
+ }
+ // Test the swept body in world space so both approaches yield at the
+ // junction. Overlapping arrivals can separate, oldest first.
+ function advance(s,e,step){
+  if(!step)return 0
+  const near=[]
+  for(const q of s.enemies){
+   if(q===e||!q.hp||q.air||q.flight||q.support)continue
+   const x=q.x-e.x,y=q.y-e.y,r=e.r+q.r+.08
+   if(Math.abs(x)>r+step*2||Math.abs(y)>r+step*2)continue
+   // Resolve crossing traffic in a stable order. Two moving bodies must
+   // never both yield to one another at the fork or the merge.
+   const stopped=q.stun>0||q.iced||q.held||q.pinned>s.t||q.trapEnd>s.t||!q.speed
+   if(!stopped&&(q.run<e.run||q.run===e.run&&q.id>e.id))continue
+   near.push({x,y,r})
+  }
+  const d=e.lane?arc(e.run-10):0
+  const free=(dx,dy)=>{
+   const len=dx*dx+dy*dy
+   for(const q of near){
+    const dot=q.x*dx+q.y*dy
+    if(dot<0||!dot&&(q.x||q.y))continue
+    const t=clamp(dot/len)
+    if((q.x-t*dx)**2+(q.y-t*dy)**2<q.r*q.r)return false
+   }
+   return true
+  }
+  const p=e.lane?route(d+step,e.file):{x:e.x+step,y:e.y}
+  if(free(p.x-e.x,p.y-e.y))return e.lane?p.along-(e.run-10):step
+  // Keep the chosen passing side until forward movement is possible.
+  // A fully occupied cross-section still queues behind the front line.
+  const first=e.pass||(e.id%2?1:-1),max=room(e)
+  for(const dir of [first,-first]){
+   const file=clamp(e.file+dir*step,-max,max)
+   if(file===e.file)continue
+   const q=e.lane?route(d,file):{x:e.x,y:5+file}
+   if(!free(q.x-e.x,q.y-e.y))continue
+   e.pass=dir;e.file=file
+   return 0
+  }
+  return 0
+ }
  const kinds=field.slots.map(p=>p.id)
  const scenes={
   pile:['堆叠坍塌','bud',54,.15,['bell','saw','rail'],130,2.85],
@@ -65,7 +176,7 @@ const Pile=(()=>{
  }
  function toss(s,e,up=true,quake=0){
   if(!e.hp||e.air||e.flight)return false
-  const m=mass(s,e),force=quake||s.lab.physics.lift
+  const m=mass(s,e),force=quake||Bridge.on(s,'bell').spec.lift
   if(up&&!force)return false
   const distance=dist(s.towers[0],e)
   const impulse=quake||(up?force*clamp(1.15-distance*.085,.72,1.1):0)
@@ -90,8 +201,9 @@ const Pile=(()=>{
   }
  }
  function shove(s,e){
-  if(!e.flight||e.shoved||!e.hp||!s.lab.physics.push)return
-  const impulse=s.lab.physics.push/mass(s,e)
+  if(!e.flight||e.shoved||!e.hp)return
+  const impulse=Bridge.on(s,'rail').spec.push/mass(s,e)
+  if(!impulse)return
   e.knock-=impulse;e.omega-=impulse*.47;e.shoved=true;s.stats.pushes++
  }
  function impact(s,e,fx){
@@ -171,10 +283,10 @@ const Pile=(()=>{
    Bridge.locate(s,e);return true
   }
   e.skid=0;e.hops=0
-  if(cap<2||!wall.hp||e.stun>0||s.t<e.rest||wall.run-e.run>5.4||e.run>wall.run)return false
+  if(e.lane||cap<2||!wall.hp||e.stun>0||s.t<e.rest||wall.run-e.run>5.4||e.run>wall.run)return false
   let base
   for(const q of s.enemies){
-   if(q===e||!q.hp||q.air||q.flight||q.support||q.file!==e.file||q.run<=e.run)continue
+   if(q===e||!q.hp||q.air||q.flight||q.support||q.lane!==e.lane||q.file!==e.file||q.run<=e.run)continue
    if(q.run-e.run>q.r+e.r+.17+e.speed*dt||q.run>=wall.run)continue
    if(!base||q.run<base.run)base=q
   }
@@ -195,5 +307,6 @@ const Pile=(()=>{
   s.stats.climbs++;s.stats.peak=Math.max(s.stats.peak,tier+1)
   return true
  }
- return {field,kinds,scenes,start,move,toss,shove,unstack,mass,pads,home,place,layout}
-})()
+ return {field,map,arena,enter,position,advance,ahead,rally,kinds,scenes,start,move,toss,shove,unstack,mass,pads,home,place,layout}
+}
+const Pile=createPile()

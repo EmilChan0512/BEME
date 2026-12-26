@@ -9,7 +9,16 @@ const LabUI=(()=>{
  }catch{}
  const spec=()=>c.towers[c.tower][c.level-1]
  const foeId=()=>side==='guest'&&c.guest||c.enemy
- const group=id=>Branches.params[id]?c.tuning:['count','spacing','every'].includes(id)?c:id==='opening'?{opening:c.delays[c.tower]}:id==='stackLimit'?c.physics:side==='tower'?spec():side==='physics'?c.physics:side==='magic'?c.magic:c.foes[foeId()]
+ function group(id){
+  if(['count','spacing','every'].includes(id))return c
+  if(id==='opening')return {opening:c.delays[c.tower]}
+  if(id==='stackLimit'||side==='physics')return c.physics
+  if(Branches.params[id])return c.tuning
+  if(side==='tower')return spec()
+  if(side==='magic')return c.magic
+  const q=c.foes[foeId()]
+  return q.motion&&Object.hasOwn(q.motion,id)?q.motion:q
+ }
  const branch=()=>side==='tower'&&c.branches?.[c.tower]||Branches.book[c.scene]&&c.branches[Branches.book[c.scene][0]]
  const enchanted=()=>c.map==='pile'&&c.rune!=='none'
  const showHero=()=>side==='hero'||c.scene==='heroes'&&!(side==='magic'&&enchanted())&&!branch()
@@ -40,7 +49,14 @@ const LabUI=(()=>{
   }
   return events[c.scene]
  }
- const defaultSide=()=>c.scene==='heroes'||c.heroes?.id?'hero':Branches.book[c.scene]?'tower':enchanted()?'magic':c.map==='pile'&&c.scene!=='ladder'?'physics':'tower'
+ function defaultSide(){
+  if(c.scene==='heroes'||c.heroes?.id)return 'hero'
+  if(c.map!=='pile'||Branches.book[c.scene])return 'tower'
+  if(enchanted())return 'magic'
+  if(c.scene==='convoy'&&c.guest)return 'guest'
+  if(['convoy','stomp','charge','flight'].includes(c.scene))return 'enemy'
+  return ['ladder','mortar','shock','cut'].includes(c.scene)?'tower':'physics'
+ }
  let seek=null
  try{
   const id=Branches.sceneID(localStorage.getItem(key+'.lastScene'))
@@ -67,33 +83,47 @@ const LabUI=(()=>{
    storing=true
   }catch{storing=false}
  }
- const physicsGroups={
-  forces:['受力与落地','stackLimit','gravity','mass','lift','inertia','push','impact','radius','pulse'],
-  shock:['重踏与冲撞','stride','tremor','quake','shove','ram','runup','recoil'],
-  slide:['滑行与碰撞','transfer','drag'],
-  flight:['飞行与瞄准','sway','bob','flutter','lead'],
-  missiles:['弹道与异常','arc','gust','burn','bleed','duration','chain','jolt']
+ function section(title,attrs,scope,open=true){
+  if(!attrs.length)return ''
+  return '<details class="physical"'+(open?' open':'')+'><summary>'+title+'<small>'+scope+'</small></summary>'+attrs.map(control).join('')+'</details>'
  }
  function physicsEditor(){
-  const focus={charge:'shock',stomp:'shock',convoy:'shock',domino:'slide',flight:'flight',mortar:'missiles',shock:'missiles',cut:'missiles'}[c.scene]||'forces'
-  return [focus,...Object.keys(physicsGroups).filter(k=>k!==focus)].map((k,i)=>{
-   const [title,...attrs]=physicsGroups[k]
-   return '<details class="physical"'+(i?'':' open')+'><summary>'+title+'</summary>'+attrs.map(control).join('')+'</details>'
-  }).join('')+'<div class="labExtras">'+btn('labReset',icon('reset')+'还原物理参数','small')+'</div>'
+  const forces=section('受力与落地',['stackLimit','gravity','mass','inertia','impact','radius'],'全场共用')
+  const slide=section('滑行与碰撞',['transfer','drag'],'全场共用')
+  return '<p class="labScope">在「'+(c.guest?'混编':foe[c.enemy].name)+'」调重踏、冲撞和飞行。选工事可调声波、弹道和异常效果。</p>'+
+   (c.scene==='domino'?slide+forces:forces+slide)+'<div class="labExtras">'+btn('labReset',icon('reset')+'还原物理参数','small')+'</div>'
+ }
+ function motionEditor(){
+  const id=foeId(),q=c.foes[id],name=foe[id].name
+  const stomp=section('重踏震地',L.motion.stomp,!q.air&&q.heavy?name:'需地面重甲',!q.air&&q.heavy)
+  const charge=section('助跑冲撞',L.motion.charge,q.air?'需地面行进':'需移速 ≥ 3 格/秒',!q.air&&q.speed>=3)
+  const flight=section('飞行轨迹',L.motion.flight,q.air?name:'需开启飞行',q.air)
+  return q.air?flight+stomp+charge:q.heavy&&c.scene!=='charge'?stomp+charge+flight:charge+stomp+flight
+ }
+ function towerEffects(path){
+  const titles={bell:'声波',rail:'瞄准与击退',mortar:'弹道与爆风',pod:'电弧',saw:'裂伤'}
+  const omit={gather:['lift'],hammer:['lift'],seed:['chain','jolt'],arcnet:['chain'],pit:['burn','duration','gust'],sticky:['burn','duration','gust']}
+  const ids=(L.effects[c.tower]||[]).filter(k=>!omit[path]?.includes(k))
+  return section(ids.length===1&&ids[0]==='arc'?'炮弹轨迹':titles[c.tower],ids,Growth.groups[c.tower][0]+' · '+['','Ⅰ','Ⅱ','Ⅲ'][c.level]+'级')
  }
  const select=(key,items,label)=>'<select data-choice="'+key+'" aria-label="'+label+'">'+Object.entries(items).map(([k,v])=>
   '<option value="'+k+'"'+(String(c[key])===k?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  function control(id){
   const value=group(id)[id]
-  if(typeof value==='boolean')return '<label class="labCheck"><input type="checkbox" data-param="'+id+'" '+(value?'checked':'')+'>'+({air:'飞行',heavy:'重甲',support:'辅助双弩',auto:'自动施放'})[id]+'</label>'
-  const [name,min,max,step]=L.limits(c.tower,id)
+  const tower=side==='tower'&&c.tower,help=LabHelp.describe(id,tower)
+  if(typeof value==='boolean'){
+   const name={air:'飞行',heavy:'重甲',auto:'自动施放'}[id]
+   return LabHelp.check(id,name,help,'<input type="checkbox" data-param="'+id+'" '+(value?'checked':'')+'>')
+  }
+  const [title,min,max,step]=L.limits(c.tower,id)
+  const name=id==='hp'&&!tower?'生命':id==='duration'?(tower==='saw'?'裂伤时长 · 秒':'灼烧时长 · 秒'):title
   const rng={hp:Math.max(500,foe[foeId()].hp*2),damage:250,rate:10,range:24,bite:150,hit:80,speed:6,velocity:100,count:60,cost:30}[id]||max
-  const data=' data-param="'+id+'" aria-label="'+name+'" min="'+min+'" value="'+fmt(value)+'"'
-  return '<label class="labValue"><span>'+name+'</span><input type="range"'+data+' max="'+Math.min(max,Math.max(value,rng))+'" step="'+step+'">'+
-   '<input type="number"'+data+' max="'+max+'" step="'+(step===1?'1':'any')+'"></label>'
+  const data=' data-param="'+id+'" aria-label="'+name+'" aria-describedby="help-'+id+'" min="'+min+'" value="'+fmt(value)+'"'
+  return LabHelp.row(id,name,help,'<input type="range"'+data+' max="'+Math.min(max,Math.max(value,rng))+'" step="'+step+'">'+
+   '<input type="number"'+data+' max="'+max+'" step="'+(step===1?'1':'any')+'">')
  }
  function mounts(){
-  return '<div class="mounts">'+Pile.pads.map((p,i)=>{
+  return '<div class="mounts">'+stage.field.pads.map((p,i)=>{
    const k=Object.keys(c.tiles).find(k=>c.tiles[k]===i)
    const label='塔位 '+(i+1)+(k?' · '+Growth.groups[k][0]:'')
    return '<button data-act="labPlace" data-arg="'+i+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(k===c.tower)+'">'+(k?icon(k):'·')+'</button>'
@@ -125,15 +155,22 @@ const LabUI=(()=>{
   const data=tower?spec():c.foes[foeId()]
   const path=tower&&c.branches?.[c.tower]
   const unused=path&&c.tower==='saw'?['blades','delay','spread',...(path==='bounce'?['width']:[])]:path&&c.tower==='well'?['cap']:[]
-  const attrs=Object.keys(data).filter(k=>typeof data[k]==='number'&&!unused.includes(k))
+  const attrs=Object.keys(data).filter(k=>typeof data[k]==='number'&&!unused.includes(k)&&!(stage.pile&&tower&&L.effects[c.tower]?.includes(k)))
   if(stage.pile&&tower&&c.tower==='wall'){
    attrs.splice(attrs.indexOf('height'),1)
    attrs.unshift('height','stackLimit')
   }
-  const labels=attrs.map(control).join('')
-  const extra=tower?c.tower==='well'||stage.pile?'':'<label class="labCheck"><input type="checkbox" data-choice="support" '+(c.support?'checked':'')+'>辅助双弩</label>':control('air')+control('heavy')
-  return '<div class="labChoice">'+headings+'</div>'+mixed+(tower&&stage.pile?branches():'')+(tower&&stage.pile&&c.tower!=='wall'?mounts()+(c.tower==='well'?'':control('opening')):'')+labels+'<div class="labExtras">'+extra+
-   btn('labReset',icon('reset')+'还原','small')+'</div>'
+  let editor='<div class="labChoice">'+headings+'</div>'+mixed
+  if(!tower){
+   editor+='<div class="labFlags">'+control('air')+control('heavy')+'</div>'
+   if(stage.pile)editor+='<p class="labScope">'+foe[foeId()].name+' · 同种敌人共用参数，每只独立触发。</p><div id="labMotion">'+motionEditor()+'</div>'
+  }else if(stage.pile){
+   editor+=branches()
+   if(c.tower!=='wall')editor+=mounts()+(c.tower==='well'?'':control('opening'))+towerEffects(path)
+  }
+  const extra=tower&&c.tower!=='well'&&!stage.pile?LabHelp.check('support','辅助双弩',LabHelp.describe('support'),'<input type="checkbox" data-choice="support" '+(c.support?'checked':'')+'>'):''
+  return editor+attrs.map(control).join('')+'<div class="labExtras">'+extra+
+   btn('labReset',icon('reset')+(stage.pile&&!tower?'还原'+foe[foeId()].name:'还原'),'small')+'</div>'
  }
  function panelUI(){
   const m=stage.field
@@ -149,9 +186,9 @@ const LabUI=(()=>{
    btn('heroLab',icon('pilot')+'英雄','small heroOpen','',false,'英雄演武')+
    btn('labPile',icon('swap')+(stage.pile?'返回靶场':'物理实验室'),'small labSwitch')+btn('labExit',icon('close'),'small','',false,'退出实验室')+'</header>'+
    '<div class="labScroll">'+(stage.pile?'<div class="scenePicker">'+btn('labPrev','‹','small','',false,'上一个场景')+select('scene',Object.fromEntries(Object.entries(Pile.scenes).map(([k,v],i)=>[k,pad(i+1)+'　'+v[0]])),'物理场景')+btn('labNext','›','small','',false,'下一个场景')+'</div>'+
-    '<div class="pileStrip">'+Pile.kinds.map(k=>selectBtn('labTower',k,icon(k)+Growth.groups[k][0]+(c.muted[k]?'':'<i></i>'),k===c.tower)).join('')+btn('labSamples','分支试验','small','',false,'跳至分支试验')+'</div>':
+    Chimes.panel()+'<div class="pileStrip">'+Pile.kinds.map(k=>selectBtn('labTower',k,icon(k)+Growth.groups[k][0]+(c.muted[k]?'':'<i></i>'),k===c.tower)).join('')+btn('labSamples','分支试验','small','',false,'跳至分支试验')+'</div>':
     '<div class="labMap">'+select('map',Object.fromEntries(Object.entries(L.maps).map(([k,v])=>[k,v.name])),'地图')+
-    select('lane',lanes,'来敌线路')+select('slot',options,'塔位')+'</div>')+
+    select('lane',lanes,'来敌线路')+select('slot',options,'塔位')+'</div>'+Chimes.panel())+
    (m.gates.length?'<div class="labGates">'+icon('down')+m.gates.map(g=>selectBtn('labGate',g.id,'①②③'[g.id],c.preset.includes(g.id))).join('')+'</div>':'')+
    '<div class="labWave">'+control('count')+control('spacing')+'</div>'+
    '<nav>'+selectBtn('labSide','tower',icon(c.tower)+Growth.groups[c.tower][0],side==='tower')+
@@ -280,6 +317,7 @@ const LabUI=(()=>{
   if(!f||arenaUI.paused)lastDraw=-1e3
  }
  function reset(redraw=false){
+  Chimes.hush()
   I.clear()
   if(HeroDesk.aiming())HeroDesk.aim(false)
   computing=false;seek=null
@@ -287,7 +325,7 @@ const LabUI=(()=>{
    const old=stage.lab
    prior={label:Growth.groups[old.tower][0]+['','Ⅰ','Ⅱ','Ⅲ'][old.level]+' / '+foe[old.enemy].name,result:L.results(stage)}
   }
-  const refit=!stage.lab||stage.map!==c.map
+  const refit=!stage.lab||stage.map!==c.map||stage.pile&&stage.field!==Pile.map(c)
   stage=L.create(c);if(!stage.pile)c.slot=stage.towers[0].id
   arenaUI.paused=false;arenaUI.peek=false;arenaUI.rate=speed
   clearStageInput();dismiss();debt=0
@@ -302,7 +340,7 @@ const LabUI=(()=>{
   if(hero){
    enter(true,'heroes')
    const id=Heroes.ids.includes(hero[1])?hero[1]:c.heroes.id||'mage'
-   action('labHero',id)
+   action('labHero',id,false)
    return true
   }
   const match=location.hash.match(/^#physics(?:\/([a-z]+))?$/)
@@ -313,7 +351,7 @@ const LabUI=(()=>{
  }
  function enter(physics=false,scene=lastScene){
   if(previous){
-   if(!!stage.pile!==physics)action('labPile')
+   if(!!stage.pile!==physics)action('labPile','',false)
    if(physics&&c.scene!==scene)choose('scene',scene)
    return
   }
@@ -326,6 +364,7 @@ const LabUI=(()=>{
   reset(true)
  }
  function leave(){
+  Chimes.hush()
   I.clear()
   HeroDesk.aim(false)
   const priorState=previous
@@ -403,10 +442,16 @@ const LabUI=(()=>{
   scroll.scrollTop=top
   save();meter();lastDraw=-1e3
  }
- function action(act,arg){
+ function action(act,arg,audible=true){
   if(act==='labOpen'){enter();return true}
   if(!stage.lab)return false
-  if(act.startsWith('inspect')){I.command(act,arg);return true}
+  if(act.startsWith('inspect')){
+   const q=I.current()
+   I.command(act,arg)
+   if(q)Chimes.action(act,q.k)
+   return true
+  }
+  if(['labInstant','labStep','labCue'].includes(act))Chimes.hush()
   switch(act){
    case 'heroLab':
     if(c.scene!=='heroes')choose('scene','heroes')
@@ -496,7 +541,7 @@ const LabUI=(()=>{
    case 'labPause':
     if(stage.phase!=='fight')break
     I.manual();computing=false;seek=null;debt=0;lastFrame=0
-    arenaUI.paused=!arenaUI.paused;meter();break
+    arenaUI.paused=!arenaUI.paused;if(arenaUI.paused)Chimes.hush();meter();break
    case 'labRate':if(slow)slow=false;else speed=speed===8?1:speed*2;arenaUI.rate=speed;root.querySelector('[data-act=labRate]').textContent=speed+'×';meter();break
    case 'labReset':
     if(side==='hero')c.heroes.builds[c.heroes.id]=Heroes.build(c.heroes.id)
@@ -521,6 +566,7 @@ const LabUI=(()=>{
    }
    case 'labImport':$('labFile').click();break
   }
+  if(audible&&!computing&&!seek)Chimes.action(act)
   return true
  }
  root.addEventListener('toggle',e=>{
@@ -568,6 +614,7 @@ const LabUI=(()=>{
   }else v=el.checked
   if(row[id]===v)return
   row[id]=v
+  if(stage.pile&&toggle&&(id==='heavy'||id==='air'))$('labMotion').innerHTML=motionEditor()
   if(id==='opening'){
    const t=Bridge.on(stage,c.tower)
    stage.lab.delays[c.tower]=c.delays[c.tower]=v
@@ -604,6 +651,8 @@ const LabUI=(()=>{
   // Update the current experiment without losing the target, clock or cooldown.
   if(side==='physics'||id==='stackLimit'){
    stage.lab.physics[id]=v
+  }else if(row===c.foes[foeId()].motion){
+   stage.lab.foes[foeId()].motion[id]=v
   }else if(side==='enemy'||side==='guest'){
    stage.lab.foes[foeId()][id]=v
    for(const e of stage.enemies){
@@ -627,8 +676,14 @@ const LabUI=(()=>{
   save();meter()
  }
  root.addEventListener('input',update);root.addEventListener('change',update)
+ // Play the confirmation after the edit, since changing scenes resets all audio.
+ root.addEventListener('change',e=>{
+  if(e.target.matches('select'))Chimes.interact(e.target.dataset.choice==='scene'?'flip':'tap')
+  else if(e.target.type==='checkbox')Chimes.interact('tap')
+ })
  function moveHero(p){
   if(!p||!Heroes.order(stage,p.x,p.y))return
+  Chimes.interact('place')
   if(stage.phase==='plan'){c.heroes.x=p.x;c.heroes.y=p.y;save()}
   computing=false;seek=null;HeroDesk.aim(false)
   if(I.current())I.clear(true)
@@ -637,6 +692,7 @@ const LabUI=(()=>{
  function pick(id,item,x,y){
   if(HeroDesk.aiming()&&Number.isFinite(x)){moveHero(HeroDesk.destination(x,y));return}
   if(item){
+   Chimes.interact('focus')
    computing=false;seek=null
    const t=item.unit
    if(item.kind==='hero'){side='hero';panelUI()}
@@ -655,7 +711,7 @@ const LabUI=(()=>{
   if(stage.hero.role&&side==='hero'&&Number.isFinite(x)){moveHero(HeroDesk.destination(x,y));return}
   if(side==='magic'&&enchanted()&&Number.isFinite(x)){
    const [u,v]=unproject(x,y)
-   if(Math.abs(v-5)<=1.4&&u>=-10&&u<=9){
+   if(Math.abs(v-5)<=stage.field.half&&u>=-10&&u<=stage.field.tracks[0][1][0]){
     const field=root.querySelector('[data-param=site][type=range]')
     field.value=Math.round(u*20)/20
     field.dispatchEvent(new Event('input',{bubbles:true}))
@@ -678,6 +734,7 @@ const LabUI=(()=>{
  function place(k,i){
   if(!stage.pile||k==='wall'||i===c.tiles[k])return
   Pile.place(c,k,i)
+  Chimes.interact('place')
   Object.assign(stage.lab.tiles,c.tiles)
   stage.slots=Pile.layout(c)
   for(const p of stage.slots)if(!p.wall)Object.assign(Bridge.on(stage,p.id),{x:p.x,y:p.y})
@@ -716,11 +773,12 @@ const LabUI=(()=>{
  }
  function frame(sec,ms){
   const active=stage.phase==='fight'&&!arenaUI.paused&&!document.hidden
+  Chimes.frame(stage,active&&!computing&&!seek,slow?.25:speed)
   if(active){
    if(computing)batch()
    else{
     debt+=sec*(slow?.25:speed)
-    while(debt>=dt&&stage.phase==='fight'){step();debt-=dt}
+    while(debt>=dt&&stage.phase==='fight'){step();Chimes.tick(stage);debt-=dt}
    }
    stage.sounds.length=0
    if(ms-lastMeters>100||stage.phase!=='fight'){meter();lastMeters=ms}

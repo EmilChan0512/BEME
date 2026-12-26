@@ -84,25 +84,33 @@ const Oddities=(()=>{
  function testLane(s){
   const jolts=s.fx.filter(q=>q.kind==='quake'||q.kind==='breach'||q.kind==='smash')
   const strip=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
-  strip(-10.08,3.5,19.16,2.88,'#4c6285')
-  for(let i=0;i<19;i++){
+  const f=s.field,wide=f===Pile.arena,width=f.half*2,len=f.lanes[0].length
+  if(wide){
+   g.beginPath()
+   for(const [x,y] of f.outline)g.lineTo(x,y)
+   g.closePath();g.fillStyle='#f3f8fe';g.fill()
+   g.strokeStyle='#4c6285';g.lineWidth=.14;g.stroke()
+   for(const section of f.sections)line(section,.06,'#afc4dd')
+  }
+  strip(-10.08,5-f.half,len+.16,width-.12,'#4c6285')
+  for(let i=0;i<len;i++){
    const x=i-10
    let z=0
    for(const q of jolts){
     const d=Math.abs(q.x-x-.5),f=q.age/q.life-.42*d/q.r
     if(d<q.r&&f>0)z+=.23*(1-d/q.r)*sin(f*TAU*1.8)*(1-f)
    }
-   const y=3.64+clamp(z,-.17,.22)
-   strip(x,y,.98,2.72,'#afc4dd')
-   strip(x,y+.13,.98,2.52,i%2?'#f3f8fe':'#f9fcff')
+   const y=5-f.half+.14+clamp(z,-.17,.22),w=Math.min(.98,len-i)
+   strip(x,y,w,width-.28,'#afc4dd')
+   strip(x,y+.13,w,width-.48,i%2?'#f3f8fe':'#f9fcff')
    strip(x+.43,y+.16,.06,i%5===0?.31:.14,'#60769b')
-   for(const b of [0,2.6])strip(x+.17,y+b,.64,.095,i===0?'#128d86':i>=17?'#d77827':'#718dae')
+   for(const b of [0,width-.4])strip(x+.17,y+b,.64,.095,i===0?'#128d86':i>=len-2?'#d77827':'#718dae')
   }
-  for(const y of [2.35,7.65]){
+  for(const y of wide?[1.55]:[2.35,7.65]){
    strip(-9.85,y-.08,19.7,.16,'#99afc7')
    strip(-9.85,y+.09,19.7,.04,'#fff')
   }
-  for(const {x,y} of Pile.pads){
+  for(const {x,y} of f.pads){
    const t=s.towers.find(q=>q.x===x&&q.y===y)
    if(!t){ring(x,y,.21,.07,'#839bb9');continue}
    const col=t.silent?'#99afc7':'#2249b0'

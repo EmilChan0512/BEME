@@ -18,6 +18,18 @@ function enemy(s,y,x=.33,k='ram'){
  Object.assign(e,{x,y,hp:5000,max:5000,speed:0})
  return e
 }
+{
+ const s=testStage('rail',{},['tempo']),t=B.on(s,'south')
+ s.origin='forge'
+ Object.assign(s.hero,{x:t.x,y:t.y,z:t.z})
+ assert(B.forgeCovers(s,t))
+ close(B.attackRate(s,t),1.28*1.24)
+ assert(!B.forgeCovers(s,B.on(s,'nest')))
+ assert(!B.forgeCovers(s,t,{...s.hero,z:t.z+3}))
+ s.hero.x+=3.61
+ assert(!B.forgeCovers(s,t))
+ close(B.attackRate(s,t),1.24)
+}
 for(const k of ['rail','bell','saw','mortar','hero','pod']){
  const skills={[k+'Power']:2,[k+'Rate']:2,[k+'Range']:2,allPower:1,allRate:1}
  const s=testStage(k,skills)

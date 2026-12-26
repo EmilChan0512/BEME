@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071328">
+<title>折阵 · 星环渡</title>
+<style>/* styles */</style>
+</head>
+<body>
+<canvas id="depths" hidden></canvas>
+<canvas id="world" aria-label="星环渡，点选工事后点塔位换防，点击桥面移动法师"></canvas>
+<canvas id="marks"></canvas>
+<div id="shade"></div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+ <defs>
+  <symbol id="star" viewBox="0 0 80 80">
+   <g fill="none" stroke="currentColor"><circle cx="40" cy="40" r="26"/><circle cx="40" cy="40" r="31" stroke-dasharray="1 4.41"/>
+   <path d="m20 20 40 40m-40 0 40-40M1 40h78M40 1v78"/><path d="m40 2 8 30 30 8-30 8-8 30-8-30-30-8 30-8Z"/></g>
+   <path fill="currentColor" d="m40 8 4 28 28 4-28 4-4 28-4-28-28-4 28-4Z"/>
+  </symbol>
+ </defs>
+</svg>
+<section id="cinema" hidden>
+ <div id="letterbox"></div>
+ <div class="controls"><button id="freeze" aria-label="暂停演示"></button><button id="skip" aria-label="跳过演示"></button></div>
+ <div id="progress"></div>
+</section>
+<section id="home" hidden>
+ <div id="portrait"></div><div class="sparks"></div>
+ <div class="title">
+  <div class="insignia"><svg><use href="#star"/></svg></div>
+  <h1>折阵</h1>
+  <div class="rule"><span>星 环 渡</span></div>
+  <div id="record" hidden></div>
+  <button class="primary" id="enter">进入第一关</button>
+  <div class="inline"><button id="practice">奖励演武</button><i></i><button id="replay">重播开场</button></div>
+ </div>
+</section>
+<section id="battle" hidden>
+ <div class="hud">
+  <div id="lifePanel" role="meter" aria-label="星核耐久" aria-valuemin="0">
+   <span id="crystal"></span><div class="gauge"><strong id="life"></strong><div><i id="health"></i></div></div>
+  </div>
+  <div id="front" role="group">
+   <div id="course"></div><div id="remaining"></div>
+   <div id="boss" hidden role="meter" aria-label="冠轮生命" aria-valuemin="0">
+    <span id="sigil"></span><span class="bossLine"><i></i></span>
+   </div>
+  </div>
+  <div class="controls">
+   <button id="speed" aria-label="切换速度">1×</button>
+   <button id="pause" aria-label="暂停与菜单"></button>
+  </div>
+ </div>
+ <button id="recenter" hidden aria-label="还原视角"></button>
+ <div id="forecast"></div>
+ <div id="pads"></div>
+ <div id="carry" hidden></div>
+ <div id="belt">
+  <div id="units"><button id="mage"></button><button id="rail"></button><button id="mortar"></button></div>
+  <button id="bag"></button>
+  <button id="deal" hidden aria-label="再次抽取"></button>
+  <button id="launch" aria-label="迎战">
+   <span class="dial"></span><span id="insignia"></span><strong id="countdown"></strong>
+  </button>
+ </div>
+ <div id="announce" class="sr" role="status"></div>
+</section>
+<button id="sound" aria-label="声音"></button>
+<section id="rewards" role="dialog" aria-modal="true" aria-labelledby="choiceHeading" hidden>
+ <div class="skyDisk" aria-hidden="true"></div><div class="sparks"></div>
+ <div id="choiceBody">
+  <h2 class="sr" id="choiceHeading">选择一项强化</h2>
+  <div id="hand"></div>
+  <p class="sr" id="choiceTip" aria-live="polite"></p>
+  <div id="testActions">
+   <button id="redeal" aria-label="重播发牌" title="重播发牌"></button>
+   <button id="shuffle" aria-label="换一组" title="换一组"></button>
+   <button id="explain" aria-label="查看数值说明" aria-pressed="false" title="数值说明"></button>
+   <button id="leave" aria-label="返回标题" title="返回标题"></button>
+  </div>
+ </div>
+</section>
+<section id="curtain" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" hidden>
+ <div class="sparks"></div>
+ <article>
+  <div id="badge"></div>
+  <div id="dialogKicker" class="eyebrow"></div><h2 id="dialogTitle"></h2>
+  <div id="message"></div>
+  <div id="mixer" hidden><button id="modalSound"></button>
+   <input id="loudness" type="range" min="0" max="100" aria-label="音效音量">
+  </div>
+  <div id="dialogActions"></div>
+ </article>
+</section>
+<script>/* scripts */</script>
+</body></html>

@@ -200,6 +200,9 @@ body.orrery #labInspect .unitLife i{background:var(--ever);opacity:.32}
 body.orrery #labInspect.inspectFoe .unitLife i{background:#ff8574}
 body.orrery #labInspect .inspectStats{color:var(--haze)}
 body.orrery #labInspect .inspectStats b{color:#fff6da}
+body.orrery :is(#overdriveInfo,.inspectBoost){color:var(--foil);border-color:var(--foil);background:#edbc5420}
+body.orrery #labInspect .rateUp{color:var(--ever)}
+body.orrery #labInspect .inspectBoost.rateUp{border-color:var(--ever);background:#2cd7b11f}
 body.orrery #labInspect .inspectActions{border-color:var(--faint)}
 body.orrery #labInspect .inspectActions button{color:var(--pearl);background:#203958}
 body.orrery #labInspect .inspectActions button[aria-pressed=true]{background:#d7b26a;color:#101123}

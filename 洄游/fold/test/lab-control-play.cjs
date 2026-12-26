@@ -139,7 +139,7 @@ launch(async({p,tap,shot,size})=>{
  assert.match(await p.locator('#labReport').innerText(),/对照/)
  await shot(out,'compare')
  await tap('labRecall')
- assert.equal(await p.evaluate(()=>stage.lab.physics.ram),5.6)
+ assert.equal(await p.evaluate(()=>stage.lab.foes.ram.motion.ram),5.6)
  await tap('labPin')
  await scene('convoy')
  await tap('labSide','enemy')

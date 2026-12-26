@@ -38,7 +38,8 @@ function config(seed){
   c.foes[enemy].hp=Math.round(hp*pick([.65,1,1.25,1.6]))
   c.foes[enemy].speed*=pick([.85,1,1.3])
   c.levels.wall=pick([1,2,3,3])
-  c.physics.ram=pick([0,.7,1,2])
+  const ram=pick([0,.7,1,2])
+  for(const foe of Object.values(c.foes))foe.motion.ram=ram
   c.physics.stackLimit=pick([1,2,3,4,5,6])
   c.heroes.x=pick([-5,-1,.6,1.8,5]);c.heroes.y=pick([3.4,4.25,5,6.1])
   c.muted.rail=pick([true,false,false])

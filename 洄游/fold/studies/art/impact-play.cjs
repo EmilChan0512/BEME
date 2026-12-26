@@ -48,11 +48,10 @@ launch(async({p,tap})=>{
   const hit=s.enemies.filter(e=>e.hp<e.max&&e.flash>.06)
   const moves=hit.map(e=>delta(e))
   const unhurt=s.enemies.filter(e=>e.hp===e.max).map(e=>delta(e))
-  // The vortex collapses most of the first group onto the centre. The next
-  // landing is offset and has distinct survivors on both sides.
-  while(s.stats.heroMeteors<2&&s.t<6)Bridge.tick(s)
+  // The wider first group already straddles the first landing. Only use
+  // its victims, not the bow impacts interleaved with subsequent meteors.
   const drop=s.fx.find(q=>q.type==='strike'&&q.age===0)
-  const victims=s.enemies.filter(e=>e.flash>.06).map(e=>({e,x:e.x-drop.x,y:e.y-drop.y}))
+  const victims=hit.map(e=>({e,x:e.x-drop.x,y:e.y-drop.y}))
   for(let f=0;f<6;f++)Bridge.tick(s)
   const spread=victims.filter(v=>Math.abs(v.x)>.48&&Math.abs(v.x)>Math.abs(v.y)*.65).map(v=>[v.x,delta(v.e)[0]])
   return {right,left,heavy,zero,moves,unhurt,spread}
@@ -67,10 +66,11 @@ launch(async({p,tap})=>{
   assert.deepEqual(result.late,[0,0],'body did not settle')
   assert(result.click,'recoiling enemy not selectable')
  }
- assert.equal(report.moves.length,8,'first meteor fixture changed')
+ assert.equal(report.moves.length,6,'first meteor fixture changed on the split approach')
  assert(report.moves.every(([,height])=>height<-.025),'the first meteor should compress each victim on contact')
  assert(report.unhurt.every(([x,h])=>x===0&&h===0),'a missed unit recoiled')
- assert(report.spread.length>=2&&report.spread.every(([x,dx])=>x*dx>0),'meteor recoil must radiate from the landing site')
+ assert(report.spread.some(([x])=>x<0)&&report.spread.some(([x])=>x>0)&&
+  report.spread.every(([x,dx])=>x*dx>0),'meteor recoil must radiate from the landing site')
  await tap('labRepeat')
  await tap('labCue')
  await p.waitForFunction(()=>arenaUI.paused&&stage.stats.heroMeteors>0)

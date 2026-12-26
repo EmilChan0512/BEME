@@ -1,5 +1,5 @@
 body.orrery #lab .studio{margin-top:6px;color:var(--ivory);font-size:12px}
-.studioBar,.studio .voices{display:flex;gap:4px}
+.studioBar{display:flex;gap:4px}
 body.orrery #lab .studio button{padding:4px;min-height:30px;min-width:0;flex:1;background:#162d50a6;border:1px solid #acb8d534;gap:5px;font-size:12px}
 body.orrery #lab .studio button:is([aria-expanded=true],[aria-pressed=true],:hover){border-color:#d6b06b;color:var(--foil);background:#59402e77}
 .studio .icon{height:14px;width:14px}
@@ -11,9 +11,4 @@ body.orrery #lab .studio button:is([aria-expanded=true],[aria-pressed=true],:hov
 body.orrery #lab .labToolbar button[data-act=labPause]{transition:none}
 .studioGrid button:last-child:nth-child(odd){grid-column:1/-1}
 #studioEdit:not([hidden]){background:#081630cc;border-bottom:1px solid var(--brass);padding:9px}
-body.orrery #lab .voices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px}
-.mixLine{display:grid;grid-template-columns:50px 1fr 26px;gap:7px;align-items:center;min-height:30px}
-.mixLine output{color:var(--azure);text-align:right}
-#lab .mixLine input{min-width:0;width:100%;accent-color:var(--foil)}
-body.orrery #lab [data-sound-mute]{margin-top:5px;width:100%}
 @media(max-width:440px){body.orrery #lab .studio button{min-height:32px}}

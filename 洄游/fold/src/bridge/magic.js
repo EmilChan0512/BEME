@@ -68,6 +68,7 @@ const Magic=(()=>{
    }else if(k==='bond'){
     e.linked=true;s.stats.bound++
    }else if(k==='star'){
+    if(e.lane)e.lane=e.file=0
     e.orbit=true;e.flight=true;e.jammed=false;e.scaling=false
     e.support=null;e.tier=0;e.shoved=false;e.knock=0;e.vz=0;e.charge=0
     e.spin=0;e.omega=2.5/Pile.mass(s,e);e.bob=0
@@ -103,6 +104,7 @@ const Magic=(()=>{
   if(p.exitX>=p.site-.25||e.lastX>=p.site||e.x<p.site||Math.abs(e.y-5)>p.area)return
   const {y,z}=e
   for(const q of s.enemies)if(q.support===e)Pile.toss(s,q,false)
+  if(e.lane)e.lane=e.file=0
   e.run=Math.max(.1,e.run-(p.site-p.exitX));Bridge.locate(s,e)
   e.y=y;e.z=z;e.lastX=e.x;e.lastY=e.y;e.returned=true;e.jammed=false;e.charge=0;e.trail=[]
   s.stats.returns++;if(e.flight||e.air)s.stats.airReturns++

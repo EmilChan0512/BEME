@@ -142,6 +142,7 @@ const towerInfo={
  wall:['拦住同层来敌。每波免费修复。','墙体加宽，基础耐久 188。','重型折墙，基础耐久 278。'],
  well:['井边击杀普怪得 1 份残片，重甲得 3 份。每 4 份换 1 零件，每波最多 4 个。']
 }
+const speedNumber=n=>Number(n.toFixed(3))
 function towerStats(t){
  const s=stage,num=n=>Number(n.toFixed(2))
  if(t.k==='wall'){
@@ -151,11 +152,14 @@ function towerStats(t){
  }
  if(t.k==='well')return '回收半径 '+num(Bridge.reach(t,s))+' 格　区域增伤 '+Growth.value(s,'wellVulnerable')+'%'
  const kind={saw:'每片',rail:'平射',mortar:'爆炸',bell:'震荡',pod:'每针'}[t.k]
- const base=kind+' '+num(Bridge.baseDamage(t)*Bridge.power(s,t))+'　间隔 '+num(Bridge.interval(t)/Bridge.attackRate(s,t))+' 秒　射程 '+num(Bridge.reach(t,s))
+ const multiplier=Bridge.attackRate(s,t),interval=Bridge.interval(t)
+ const base=kind+' '+num(Bridge.baseDamage(t)*Bridge.power(s,t))+'　间隔 '+num(interval/multiplier)+' 秒　射程 '+num(Bridge.reach(t,s))
  const detail={saw:'锯片半径 '+num(Bridge.bladeRadius(s)),mortar:'爆炸半径 '+num(Bridge.blastRadius(s)),
   rail:'贯穿半宽 '+num(.29+Growth.value(s,'railWidth')),bell:'减速 '+num(1.38+Growth.value(s,'bellSlow'))+' 秒',
   pod:'收尾增伤 '+Growth.value(s,'podFinish')+'%'}
- return base+'<br>'+detail[t.k]
+ const speed=multiplier>1?'<br>攻速 '+speedNumber(1/interval)+'（+'+num((multiplier-1)*100)+'%）→ '+speedNumber(multiplier/interval)+'/s':''
+ const forge=Bridge.forgeCovers(s,t)?'<br>岑 · 同层双弩攻速 +'+Bridge.forge.boost+'%':''
+ return base+speed+forge+'<br>'+detail[t.k]
 }
 function battleInfo(t){
  if(t.wall)return '本波　耐久 '+Math.ceil(t.hp)+' / '+t.max
@@ -410,7 +414,7 @@ function clearStageInput(){
 }
 function labDrop(x,y){
  let tile=-1,best=Math.max(S*1.6,17)
- for(const [i,p] of Pile.pads.entries()){
+ for(const [i,p] of stage.field.pads.entries()){
   const [a,b]=screenPt(p)
   const d=Math.hypot(x-a,y-b)
   if(d<best){best=d;tile=i}
@@ -527,8 +531,8 @@ window.addEventListener('keydown',e=>{
   if(stage.hero.role&&!e.target.closest('input,select')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){
    const p=stage.hero.home
    e.preventDefault()
-   LabUI.moveHero({x:clamp(p.x+(e.code==='ArrowLeft'?-.5:e.code==='ArrowRight'?.5:0),-9.5,8),
-    y:clamp(p.y+(e.code==='ArrowDown'?-.5:e.code==='ArrowUp'?.5:0),2,8)})
+   LabUI.moveHero(Pile.rally(stage.lab.scene,p.x+(e.code==='ArrowLeft'?-.5:e.code==='ArrowRight'?.5:0),
+    p.y+(e.code==='ArrowDown'?-.5:e.code==='ArrowUp'?.5:0)))
    return
   }
   if(e.code==='Escape'){if(LabInspect.current())LabInspect.command('inspectClose');else LabUI.leave();return}

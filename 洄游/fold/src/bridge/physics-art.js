@@ -29,7 +29,8 @@ const PhysicsArt=(()=>{
  // The cap is the same surface the crossing test uses, including live edits.
  function wall(t){
   const h=t.spec.height
-  const part=(y,z,w,d,height,color)=>box(at(t.x,t.y+y,z),w,d,height,color,1,.65)
+  const scale=stage.field.half/1.5
+  const part=(y,z,w,d,height,color)=>box(at(t.x,t.y+y*scale,z),w,d*scale,height,color,1,.65)
   part(0,.08,.67,3.36,.16,'metal')
   for(let i=-3;i<=3;i++){
    part(i*.45,(h+.02)/2,.39,.434,h-.22,'white')
@@ -72,7 +73,7 @@ const PhysicsArt=(()=>{
    }
    if(e.flight||e.air||e.support)continue
    if(e.heavy&&e.gait){
-    const k=(e.gait/s.lab.physics.stride)%1
+    const k=(e.gait/s.lab.foes[e.k].motion.stride)%1
     if(k<.36)for(let i=0;i<5;i++){
      const a=i*2.4+e.id
      const m=at(e.x+cos(a)*e.r,e.y+sin(a)*e.r,.08+sin(k*9)*.36,a,k)
@@ -130,7 +131,7 @@ const PhysicsArt=(()=>{
    const points=[]
    for(let i=0;i<=30;i++){
     const f=i/30
-    points.push(project(mix(q.ox,q.tx,f),mix(q.oy,q.ty,f),2*(1-f)+4*f*(1-f)*s.lab.physics.arc))
+    points.push(project(mix(q.ox,q.tx,f),mix(q.oy,q.ty,f),2*(1-f)+4*f*(1-f)*q.base.spec.arc))
    }
    stroke2d(points,'#8f481cba',1.6,[4,5])
    const f=clamp((q.age-q.fuse)/Math.max(.001,q.travel-q.fuse))
@@ -165,7 +166,7 @@ const PhysicsArt=(()=>{
   const p=s.lab.physics
   if(hold?.tile!==undefined){
    const from=screenPt(hold.item.unit)
-   for(const [i,a] of Pile.pads.entries()){
+   for(const [i,a] of s.field.pads.entries()){
     const dest=flat(a),active=hold.tile===i
     if(active)stroke2d([from,dest],cobalt,2.4,[5,3])
     circle(dest,active?1.12:.86,active?'#00796c':'#3052bd80',active?'#62ffd88c':'#f1faff55',active?3:1.5)
@@ -244,7 +245,7 @@ const PhysicsArt=(()=>{
     for(const d of [-4,0,4])stroke2d([offset(a,d-3,3),offset(a,d+2,-3)],'#cb2156',1.8)
    }
    if(e.burnUntil>s.t)circle(flat(e),e.r+.16,copper,'#ffbf5c45',1.5)
-   if(e.charge>.2&&!e.rammed&&Dynamics.speed(e)>=3&&p.ram&&!e.air&&!e.flight&&!e.support){
+   if(e.charge>.2&&!e.rammed&&Dynamics.speed(e)>=3&&s.lab.foes[e.k].motion.ram&&!e.air&&!e.flight&&!e.support){
     const a=tip(e),len=e.charge*S*1.7
     for(let i=-1;i<=1;i++){
      const b=offset(a,-S*.56,i*S*.16)

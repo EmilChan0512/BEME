@@ -13,11 +13,10 @@ const Dynamics=(()=>{
  const speed=e=>e.speed*(e.slow>0?(e.slowFactor??.45):1)
  const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,center(a)-center(b))
  function before(s,e){
-  const p=s.lab.physics
   e.lastX=e.x;e.lastY=e.y
   if(e.bomb?.until<=s.t)e.bomb=null
   if(s.trial.zones.length)Branches.traps(s,e)
-  if(e.burnUntil>s.t)hpHit(s,e,p.burn*dt,e.burnSource,'burnDamage')
+  if(e.burnUntil>s.t)hpHit(s,e,e.burnSource.spec.burn*dt,e.burnSource,'burnDamage')
   if(e.shockUntil>s.t){
    e.stun=Math.max(e.stun,dt*2)
    s.stats.shockTime+=dt
@@ -25,10 +24,11 @@ const Dynamics=(()=>{
  }
  function after(s,e,from,damageWall,fx){
   if(!e.hp)return
-  const p=s.lab.physics,stats=s.stats
-  const travel=Math.max(0,e.run-from)
+  const p=s.lab.foes[e.k].motion,stats=s.stats
+  const distance=s.field===Pile.arena&&!e.air?Math.hypot(e.x-e.lastX,e.y-e.lastY):Math.abs(e.run-from)
+  const travel=e.run>from?distance:0
   e.momentum=e.stun>0||e.support||e.flight?0:Math.min(e.speed,travel/dt)
-  if(e.bleedUntil>s.t)hpHit(s,e,p.bleed*Math.abs(e.run-from),e.bleedSource,'bleedDamage')
+  if(e.bleedUntil>s.t)hpHit(s,e,e.bleedSource.spec.bleed*distance,e.bleedSource,'bleedDamage')
   if(!e.hp||e.flight||e.support){e.charge=0;return}
   if(e.air){
    const a=e.id*2.39996+s.t*TAU*p.flutter
@@ -78,7 +78,7 @@ const Dynamics=(()=>{
  }
  function ram(s,e,w,damageWall,fx){
   Branches.trigger(s,e)
-  const p=s.lab.physics,stats=s.stats,v=speed(e)
+  const p=s.lab.foes[e.k].motion,stats=s.stats,v=speed(e)
   stats.contact??=s.t
   if(!p.ram||e.rammed||v<3||!(e.charge>.25))return
   // The available energy scales with the square of actual impact speed.
@@ -128,9 +128,8 @@ const Dynamics=(()=>{
   fx(s,{x:mix(q.x,e.x,.5),y:mix(q.y,e.y,.5),z:Math.min(q.r,e.r)},'clash',.27,.78,{direction})
  }
  function ring(s,t){
-  const p=s.lab.physics
   s.shots.push({kind:'wave',base:t,x:t.x,y:t.y,z:0,age:0,radius:t.spec.range,
-   speed:p.pulse,hit:new Set(),power:t.spec.damage})
+   speed:t.spec.pulse,hit:new Set(),power:t.spec.damage})
  }
  function wave(s,q){
   const t=q.base
@@ -150,13 +149,13 @@ const Dynamics=(()=>{
   const pod=t.k==='pod',v=t.spec.velocity
   const source={x:start.x,y:start.y,z:start.z}
   const duration=Math.hypot(dist(source,e),source.z-center(e))/v
-  const lead=(!pod&&e.air?speed(e)*duration*s.lab.physics.lead/100:0)
+  const lead=(!pod&&e.air?speed(e)*duration*t.spec.lead/100:0)
   const tx=e.x+lead,ty=e.y,tz=center(e)
   const travel=pod?duration:Math.hypot(source.x-tx,source.y-ty,source.z-tz)/v
   s.shots.push({kind:'direct',base:t,target:e,origin:source,...source,power,age:0,travel,tx,ty,tz,pod})
  }
  function arc(s,t,e,fx){
-  const p=s.lab.physics
+  const p=t.spec
   if(!p.chain)return
   const used=new Set([e])
   let prev=e
@@ -180,7 +179,7 @@ const Dynamics=(()=>{
   if(Branches.arrow(s,t,e))return
   if(t.k==='rail')Pile.shove(s,e)
   else if(t.k==='pod'&&!s.lab.branches.pod){
-   e.shockUntil=s.t+s.lab.physics.jolt
+   e.shockUntil=s.t+t.spec.jolt
    arc(s,t,e,fx)
   }
   Bridge.hurt(s,e,power,t)
@@ -204,7 +203,7 @@ const Dynamics=(()=>{
   return false
  }
  function blast(s,q,e,fx){
-  const p=s.lab.physics
+  const p=q.base.spec
   const fraction=1-.62*dist(e,q)/q.radius
   if(e.flight||e.support){
    if(!e.flight)Pile.toss(s,e,false)
@@ -225,7 +224,7 @@ const Dynamics=(()=>{
    tx:e.x,ty:e.y,target:e,trail:[],hit:new Set(),power:t.spec.damage})
  }
  function sawHit(s,t,e,power){
-  const p=s.lab.physics
+  const p=t.spec
   Bridge.hurt(s,e,power,t)
   if(p.bleed){e.bleedUntil=s.t+p.duration;e.bleedSource=t}
  }

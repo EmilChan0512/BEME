@@ -49,7 +49,8 @@ function runOne({H,L,B,M},seed,id){
   if(++step%9)continue
   peak=Math.max(peak,h.zones.length)
   assert([h.x,h.y,h.hp,h.max,h.damage,h.shield,h.lock,h.basicAt,...Object.values(h.ready)].every(Number.isFinite))
-  assert(h.x>=-9.501&&h.x<=8.001&&h.y>=1.999&&h.y<=8.001)
+  // A duelist can dash onto the gallery and return to a main-deck rally.
+  assert(h.x>=-9.501&&h.x<=10.501&&h.y>=1.999&&h.y<=12.951)
   assert(h.hp>=0&&h.hp<=h.max&&h.shield>=0)
   assert(h.state==='down'?!h.hp:h.hp>0)
   assert(h.state==='cast'?h.wind&&changes.skills[h.wind.k].on:!h.wind)

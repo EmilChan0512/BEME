@@ -274,6 +274,37 @@ test('Mechanic repairs a living wall and accelerates nearby fire only',()=>{
  w.hp=0;advance(s,350)
  assert.equal(w.hp,0)
 })
+test('Overdrive previews the cast radius but retains the actual recipients until expiry',()=>{
+ const s=fixture('smith',[['drum',1,2000]],(p,c)=>{
+  c.muted.rail=false
+  only(p,'overdrive')
+  p.reach=1
+  Object.assign(p.skills.overdrive,{radius:4,boost:65,time:2})
+ })
+ const t=B.on(s,'rail'),h=s.hero,skill=H.profile(s).skills.overdrive
+ const at=dx=>({x:t.x-dx,y:t.y})
+ assert.deepEqual(H.overdriveTargets(s,at(4)),[t])
+ assert.deepEqual(H.overdriveTargets(s,at(4.01)),[])
+ assert.equal(H.overdriveBonus(s,t),0)
+ skill.on=false
+ assert.deepEqual(H.overdriveTargets(s),[])
+ skill.on=true
+ for(let i=0;i<120&&!h.boostEnd;i++)B.tick(s)
+ assert(h.boostEnd>s.t)
+ assert.equal(H.overdriveBonus(s,t),65)
+ assert.equal(H.overdriveBonus(s,B.on(s,'wall')),0)
+ assert.equal(H.overdriveBonus(s,B.on(s,'well')),0)
+ Object.assign(h,at(7))
+ assert.deepEqual(H.overdriveTargets(s),[])
+ assert.equal(H.overdriveBonus(s,t),65)
+ t.silent=true
+ assert.equal(H.overdriveBonus(s,t),0)
+ t.silent=false
+ skill.boost=30
+ assert.equal(H.overdriveBonus(s,t),30)
+ s.t=h.boostEnd
+ assert.equal(H.overdriveBonus(s,t),0)
+})
 test('Duelist follows a low-health victim then returns to the player rally point',()=>{
  const s=fixture('shade',[['bud',-2,500]],p=>only(p,'cull'))
  s.enemies[0].hp=26

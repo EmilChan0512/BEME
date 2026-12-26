@@ -169,46 +169,49 @@ const Orrery=(()=>{
   face([[0,2.47],[.08,2.24],[0,2.07],[-.08,2.24]],'#e8bd73')
   g.restore()
  }
- function masonry(){
-  const span=5.7
-  for(const y of [5.9,4.74,3.88,3.44]){
-   for(let j=-1;j<=1;j++)arcade(j*span,y,span,y>4?['#0b1833',[.12,'#152845']]:
+ function masonry(f){
+  const wide=f===Pile.arena,span=wide?4.8:5.7,front=5-f.half-.06,len=f.lanes[0].length+.78
+  const piers=wide?[-8.8,-4,.8,5.6,10.4]:[-8.55,-2.85,2.85,8.55]
+  for(const y of [5.9,4.74,front+.44,front]){
+   for(let j=1;j<piers.length;j++)arcade(piers[j]-span/2,y,span,y>4?['#0b1833',[.12,'#152845']]:
     [fade(0,.35,0,4,'#1f3554','#182d4b','#1a3859'),[.12,'#455b79'],[-.07,'#0e1a36'],[-.16,'#a48d63'],[-.26,'#132543']])
-   if(y!==4.74)for(const x of [-8.55,-2.85,2.85,8.55])pier(x,y,y>4)
+   if(y!==4.74)for(const x of piers)pier(x,y,y>4)
   }
-  for(const y of [6.36,3.44]){
+  for(const y of [5+f.half-.14,front]){
    facade(y)
-   rect(-10.3,-.02,19.78,.49,col.deep)
-   rect(-10.3,.05,19.78,.23,fade(-10,0,9,0,'#263151','#486182','#233a61','#1e2b4b'))
-   for(let j=-10;j<10;j++){
+   rect(-10.3,-.02,len,.49,col.deep)
+   rect(-10.3,.05,len,.23,fade(-10,0,9,0,'#263151','#486182','#233a61','#1e2b4b'))
+   for(let j=-10;j<len-10;j++){
     rect(j,.068,.033,.195,'#142641')
     rect(j+.16,.14,.6,.046,'#95815d')
    }
-   rect(-10.3,.328,19.78,.045,'#ad8b4c')
+   rect(-10.3,.328,len,.045,'#ad8b4c')
   }
-  end(9.48,3.44);rect(0,-.02,2.92,.51,col.deep)
-  for(const x of [-8.55,-2.85,2.85,8.55]){
-   const adjacent=stage.towers.some(q=>q.x===x&&q.y<3)
-   if(!adjacent)pennon(x,3.43,1.12,0)
+  end(len-10.3,front);rect(0,-.02,2*f.half-.08,.51,col.deep)
+  for(const x of piers){
+   const adjacent=stage.towers.some(q=>Math.abs(q.x-x)<1&&q.y<3)
+   if(!adjacent)pennon(x,front-.01,1.12,0)
   }
  }
  // Engraved slabs and directional inlays are quiet enough to read silhouettes against.
- function paving(){
+ function paving(f){
   plane()
-  rect(-10.3,3.44,19.78,3.08,'#15243b')
+  const half=f.half,len=f.lanes[0].length,n=Math.ceil(len),rows=f===Pile.arena?5:3
+  const pitch=(half*2-.255)/rows
+  rect(-10.3,4.94-half,len+.78,2*half+.08,'#15243b')
   Footing.reset()
-  const rand=seeded(303),width=19.36/19
-  for(let i=0;i<19;i++){
+  const rand=seeded(303),width=(len+.36)/n
+  for(let i=0;i<n;i++){
    const x=-10.14+i*width
-   for(let k=0;k<3;k++){
-    const y=3.59+k*.915,dx=x+.014,w=width-.025,h=.89
+   for(let k=0;k<rows;k++){
+    const y=5.09-half+k*pitch,dx=x+.014,w=width-.025,h=pitch-.025
     const cuts=[[.045,0],[w-.044,0],[w,.047],[w,h-.05],[w-.04,h],[.054,h],[0,h-.045],[0,.042]]
     const v=(i*19+k*5)%4
     const tile=['#6f8299','#8291a7','#798ca2','#6e87a1'][v]
     const slab=cuts.map(([a,b])=>[dx+a,y+b])
     Footing.add(dx+w/2,y+h/2,slab)
-    face(slab,fade(dx,y,dx+w*.45,y+h,tile,k===1?'#96a7ba':'#7688a5'))
-    line([[dx,y+.05],[dx,y+.86],[dx+.05,y+.89],[dx+w-.04,y+.89]],'#bcd9df90',.026)
+    face(slab,fade(dx,y,dx+w*.45,y+h,tile,k===(rows-1)/2?'#96a7ba':'#7688a5'))
+    line([[dx,y+.05],[dx,y+h-.03],[dx+.05,y+h],[dx+w-.04,y+h]],'#bcd9df90',.026)
     for(let j=0;j<8;j++){
      const a=dx+.09+rand()*.81,b=y+.09+rand()*.71
      line([[a,b],[a+.04*rand(),b+.04*rand()]],j%2?'#f1f0da38':'#192d4938',.02+rand()*.036)
@@ -218,34 +221,82 @@ const Orrery=(()=>{
      line([[u,y],[u-.14,y+.19],[u-.08,y+.27],[u-.2,y+.4]],'#3c536f89',.018)
     }
    }
-   for(const y of [3.665,6.255]){
+   for(const y of [5.165-half,4.755+half]){
     rect(x+.1,y,width-.2,.043,'#293957')
     rect(x+.11,y+.035,width-.22,.032,'#e6c483')
    }
   }
-  rect(-10.15,3.56,19.4,2.8,fade(-.3,3.56,-.3,6.36,'#202c5094','#8185b408','#f6b6650c','#26345e9f'))
+  rect(-10.15,5.06-half,len+.4,half*2-.2,fade(-.3,5.06-half,-.3,4.86+half,'#202c5094','#8185b408','#f6b6650c','#26345e9f'))
   for(const x of [-8.55,-5.7,-2.85,0,2.85,5.7,8.55]){
    ring(x,5,.79,'#26324b79',.038)
    ring(x,5,.69,'#fff2b559',.033)
    g.save();g.translate(x,5);g.rotate(PI/4);g.scale(.93,.93);star(0,0,.83,'#33405b4d',8);g.restore()
    star(x,5,.51,'#dfe2cf6d')
   }
-  for(const [y,d] of [[3.5,1],[6.48,-1]]){
-   rect(-10.3,y-.07,19.78,.14,fade(-10,0,9,0,'#9c7050','#f5da99','#986848','#f7d589','#9f764f'))
-   for(let i=-10;i<10;i++){
+  for(const [y,d] of [[5-half,1],[4.98+half,-1]]){
+   rect(-10.3,y-.07,len+.78,.14,fade(-10,0,9,0,'#9c7050','#f5da99','#986848','#f7d589','#9f764f'))
+   for(let i=-10;i<len-9;i++){
     rect(i-.044,y-.07,.088,.14,'#172541')
     line([[i+.24,y+d*.13],[i+.24,y+d*.27]],'#e2cc957c',.038)
    }
-   for(const x of [-9.86,8.78]){
+   for(const x of [-9.86,len-10.22]){
     const q=x<0?'#ff765f':'#68f5ee'
     rect(x-.32,y-.12,.64,.24,col.navy)
     rect(x-.21,y-.054,.42,.11,q)
    }
   }
-  for(const x of [-10.15,9.18]){
-   rect(x-.1,3.43,.2,3.08,'#383b50')
-   rect(x-.08,3.43,.034,3.08,'#d7a56c')
-   rect(x+.07,3.43,.034,3.08,'#d7a56c')
+  for(const x of [-10.15,len-9.82]){
+   rect(x-.1,4.93-half,.2,2*half+.08,'#383b50')
+   rect(x-.08,4.93-half,.034,2*half+.08,'#d7a56c')
+   rect(x+.07,4.93-half,.034,2*half+.08,'#d7a56c')
+  }
+ }
+ // An arc of dressed stone wraps the pair of central emplacements.
+ // Subdivide the same cross-sections as the route instead of stretching
+ // the straight bridge texture around a corner.
+ function gallery(f){
+  const [deep,edge,light,stone]=Realms.theme()||['#192744','#d6ab69','#ffe8ac','#617693']
+  plane()
+  const rails=[0,1].map(i=>f.sections.map(pair=>pair[i]))
+  for(const rail of rails){
+   for(let i=1;i<rail.length;i++){
+    const a=rail[i-1],b=rail[i],lower=([x,y])=>[x-.12,y-.54]
+    face([a,b,lower(b),lower(a)],'#17243d','#0a142c',.044)
+    line([lower(a),lower(b)],'#a58052',.06)
+   }
+  }
+  face(f.outline,deep)
+  const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
+  for(let i=1;i<f.sections.length;i++){
+   const [a,b]=f.sections[i-1],[c,d]=f.sections[i]
+   const count=Math.ceil(f.lanes[1].segments[i].size)
+   const point=(u,v)=>between(between(a,c,u/count),between(b,d,u/count),v/3)
+   for(let j=0;j<count;j++)for(let k=0;k<3;k++){
+    const slab=[point(j,k),point(j+1,k),point(j+1,k+1),point(j,k+1)]
+    const [x,y]=point(j+.5,k+.5)
+    Footing.add(x,y,slab)
+    face(slab,fade(x,y-.6,x+.22,y+.65,k===1?'#7e91a6':'#526788',
+     (i+j+k)%2?'#9cacbc':'#8fa4b9'),deep,.032)
+    line([point(j+.04,k+.04),point(j+.96,k+.04)],'#e1f6f69c',.029)
+   }
+  }
+  if(Realms.theme())face(f.outline,stone+'61')
+  for(const rail of rails){
+   line(rail,deep,.27);line(rail,edge,.156);line(rail,light,.047)
+   for(const [x,y] of rail.slice(1,-1)){
+    face(oct(x,y,.157),deep,edge,.043);star(x,y,.123,light)
+   }
+  }
+  // Gilded clock at the apex, echoed by the half dials at the two junctions.
+  for(const [x,y,r] of f.dials||[[-4.25,11.95,1.26],[-8.55,6.97,.69],[.32,6.97,.69]]){
+   ring(x,y,r,deep,.09,'#283f5c9c');ring(x,y,r,edge,.044)
+   ring(x,y,r*.75,light,.025);ring(x,y,r*.57,deep,.03)
+   for(let i=0;i<24;i++){
+    const a=i*TAU/24,p=m=>[x+cos(a)*r*m,y+sin(a)*r*m]
+    line([p(i%3?.84:.69),p(.96)],light,.032)
+   }
+   star(x,y,r*.68,light,8);star(x,y,r*.49,deep,8)
+   ring(x,y,r*.16,edge,.04,'#6fdded')
   }
  }
  function socket(x,y,t){
@@ -294,12 +345,15 @@ const Orrery=(()=>{
   }else glow(x,y,1,'#24f8fd',.44)
  }
  function alcoves(s){
-  for(const {x,y} of Pile.pads){
+  for(const {x,y} of s.sites||s.field.pads){
    const t=s.towers.find(o=>!o.wall&&o.x===x&&o.y===y)
-   socket(x,y,t)
+   socket(x,y,t||(s.sites?{silent:true}:null))
   }
  }
  const lamps=[[-9.86,6.56,1.45],[-9.86,3.3,.55],[9.05,6.57,1.83],[9.07,3.3,.68]]
+ const galleryLamps=[[-9.98,7.4,1.4],[-9.86,2.62,.55],[-9.16,11.98,.86],
+  [.64,12.02,1.18],[11.49,7.33,1.83],[11.5,2.62,.68]]
+ const lights=s=>s.field.lamps||(s.field===Pile.arena?galleryLamps:lamps)
  function lantern([x,y,z]){
   const fire=x<0?'#ff7c40':'#80ffff'
   facade(y,x)
@@ -320,21 +374,21 @@ const Orrery=(()=>{
   rect(-.3,-z-.36,.6,.09,brass)
   glow(0,-z,.93,fire,.37)
  }
- function trim(){
-  const [deep,,light,stone]=Realms.theme()
+ function trim(f){
+  const [deep,edge,light,stone]=Realms.theme(),len=f.lanes[0].length,half=f.half
   g.save();plane()
-  rect(-10.3,3.44,19.78,3.08,fade(0,3.44,0,6.52,deep+'83',stone+'78',deep+'81'))
-  for(const y of [3.48,6.46]){
-   rect(-9.5,y,18.05,.044,light)
-   for(let x=-8;x<9;x++)star(x,y,.103,edge)
+  rect(-10.3,4.94-half,len+.78,2*half+.08,fade(0,5-half,0,5+half,deep+'83',stone+'78',deep+'81'))
+  for(const y of [4.98-half,4.96+half]){
+   rect(-9.5,y,len-.95,.044,light)
+   for(let x=-8;x<len-10;x++)star(x,y,.103,edge)
   }
   g.restore()
  }
- function undercroft(){
+ function undercroft(f){
   const id=Realms.id(),[deep,edge,light,stone]=Realms.theme()
   // The new horizons have their own undersides, with clear space for front sockets.
-  facade(3.44)
-  for(const x of [-8.55,-2.85,2.85,8.55]){
+  facade(4.94-f.half)
+  for(const x of f===Pile.arena?[-8.8,-4,.8,5.6,10.4]:[-8.55,-2.85,2.85,8.55]){
    g.save();g.translate(x,.36)
    if(id==='nave'||id==='moon'){
     const n=id==='moon'?1:5
@@ -376,7 +430,7 @@ const Orrery=(()=>{
    }
    g.restore()
   }
-  rect(-10.3,.22,19.78,.11,edge)
+  rect(-10.3,.22,f.lanes[0].length+.78,.11,edge)
  }
  function structure(s){
   if(field.width!==Math.round(W*D)||field.height!==Math.round(H*D)){
@@ -384,10 +438,11 @@ const Orrery=(()=>{
   }
   g=field.getContext('2d');screen();g.clearRect(0,0,W,H)
   g.lineCap='round';g.lineJoin='round'
-  masonry()
-  if(Realms.theme())undercroft()
+  const f=s.field
+  masonry(f)
+  if(Realms.theme())undercroft(f)
   // Distance haze is clipped to the stonework only.
-  facade(3.44)
+  facade(4.94-f.half)
   g.save()
   g.globalCompositeOperation='source-atop'
   const theme=Realms.theme()
@@ -395,10 +450,24 @@ const Orrery=(()=>{
   g.globalCompositeOperation='destination-in'
   rect(-20,-2,44,20,fade(0,2.45,0,8.7,'#ffffff','#ffffffcc','#ffffff00'))
   g.restore()
-  paving()
-  if(theme)trim()
+  f.architecture?.bridge(s,g)
+  paving(f)
+  if(theme)trim(f)
+  if(f===Pile.arena)gallery(f)
   alcoves(s)
-  for(const p of lamps)lantern(p)
+  if(f.architecture)f.architecture.lamps(s,g)
+  else for(const p of lights(s))lantern(p)
+ }
+ function clipDeck(c,f,x=0,y=0){
+  c.beginPath()
+  c.rect(-10.15-x,5-f.half-y,f.lanes[0].length+.33,2*f.half)
+  if(f.outline){
+   const [a,...rest]=f.outline
+   c.moveTo(a[0]-x,a[1]-y)
+   for(const [u,v] of rest)c.lineTo(u-x,v-y)
+   c.closePath()
+  }
+  c.clip()
  }
  function shadow(p,rx,ry,z,opacity=.72){
   g.save();g.translate(p.x+.12,p.y+.06);g.scale(rx*(.95+.1*z),ry)
@@ -411,17 +480,18 @@ const Orrery=(()=>{
   const plan=s.phase==='plan'
   if(plan){
    const wave=(t*.42)%1
-   for(let i=0;i<8;i++){
-    const x=-7.25+2*i
-    const alpha=.62+.37*sin(TAU*(wave-x/17))
-    g.save();g.globalAlpha=alpha
-    line([[x-.09,4.78],[x+.1,5],[x-.09,5.22]],'#324062',.11)
-    line([[x-.09,4.78],[x+.1,5],[x-.09,5.22]],'#fee9a5',.054)
+   for(const lane of s.field.lanes)if(!s.approach||s.approach.includes(lane.id))for(let d=2.75;d<lane.length-1;d+=2){
+    if(lane.id&&Math.abs(d-lane.length/2)<1.3)continue
+    const p=Terrains.point(lane,d)
+    g.save();g.translate(p.x,p.y);g.rotate(-p.heading-PI/2)
+    g.globalAlpha=.62+.37*sin(TAU*(wave-d/17))
+    const arrow=[[-.09,-.22],[.1,0],[-.09,.22]]
+    line(arrow,'#324062',.11);line(arrow,'#fee9a5',.054)
     g.restore()
    }
   }
   if(hold?.moved&&hold.item?.kind==='tower'&&!hold.item.unit.wall){
-   for(const [i,p] of Pile.pads.entries()){
+   for(const [i,p] of s.field.pads.entries()){
     const hot=i===hold.tile
     ring(p.x,p.y,1.07,hot?'#fff3a5':'#72e5f8',hot?.1:.065,hot?'#f5ca5057':'#48cae12b')
    }
@@ -430,7 +500,7 @@ const Orrery=(()=>{
   // at the mouth of the bridge. Clip to the actual width of the deck.
   const contacts=new Set()
   g.save()
-  g.beginPath();g.rect(-10.15,3.5,19.33,2.98);g.clip()
+  clipDeck(g,s.field)
   for(const a of actors){
    const projected=Impacts.shadow(s,a)
    const cell=Math.round(5*projected.x)*128+Math.round(5*projected.y)
@@ -443,7 +513,7 @@ const Orrery=(()=>{
   for(const a of s.towers)if(!a.silent){
    if(a.wall){
     if(!a.hp)continue
-    rect(a.x-.32,3.5,1,3,fade(a.x-.3,5,a.x+.7,5,'#09142cdf','#151d377a','#17284300'))
+    rect(a.x-.32,5-s.field.half,1,2*s.field.half,fade(a.x-.3,5,a.x+.7,5,'#09142cdf','#151d377a','#17284300'))
    }else shadow(a,1.14,1.06,0)
   }
   if(s.hero.role)shadow(s.hero,.86,.64,0,.85)
@@ -503,7 +573,7 @@ const Orrery=(()=>{
  function light(s,t){
   g=ctx;g.save()
   g.globalCompositeOperation='lighter'
-  for(const [x,y,z] of lamps){
+  for(const [x,y,z] of lights(s)){
    const [u,v]=project(x,y,z)
    glow(u,v,S*(.41+sin(t*6+x)*.04),x<0?'#ff7a33':'#67e4e5',.47)
   }
@@ -533,5 +603,5 @@ const Orrery=(()=>{
   for(let k=0;k<t.l;k++)rect(x+(k-(t.l-1)*.5)*w/t.l-.86,y-2.5,1.72,5,col.shine)
   g.restore()
  }
- return {skin,paint,light,style,rank,reach}
+ return {skin,paint,light,style,rank,reach,clipDeck}
 })()

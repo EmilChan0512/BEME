@@ -68,9 +68,10 @@ const HeroArt=(()=>{
   const h=s.hero,c=def(s).color
   g.save()
   if(LabUI.heroTab()||LabInspect.current()===h||HeroDesk.aiming()){
-   g.lineWidth=.036;g.strokeStyle=c+'ac';g.setLineDash([.1,.13])
+   const reachColor=h.role==='smith'?cobalt:c
+   g.lineWidth=.036;g.strokeStyle=reachColor+'ac';g.setLineDash([.1,.13])
    g.beginPath();g.arc(h.x,h.y,Heroes.profile(s).reach,0,TAU);g.stroke()
-   g.fillStyle=c+'0b';g.fill()
+   g.fillStyle=reachColor+'0b';g.fill()
    if(h.role==='oath'&&!h.unsealed){
     const x=Heroes.profile(s).skills.verdict.line
     g.lineWidth=.08;g.beginPath();g.moveTo(x,3.35);g.lineTo(x,6.65);g.stroke()
@@ -361,7 +362,9 @@ const HeroArt=(()=>{
    }
   }
   if(h.boostEnd>t)for(const k of h.boosted){
-   const a=screenPt(Bridge.on(s,k),1.6)
+   const tower=Bridge.on(s,k)
+   if(!Heroes.overdriveBonus(s,tower))continue
+   const a=screenPt(tower,1.6)
    stroke2d([screenPt(h,1.3),a],c,2,[5,6]);star(a,S*.27,c,l,6,t)
   }
   if(h.shield>0){

@@ -41,7 +41,7 @@ const Heroes=(()=>{
    values:{hp:170,speed:4.5,revive:6,reach:5.5,rate:1.35,power:12,trait:60},
    skills:{
     repair:skill('铸补','修复范围内尚未倒塌的折墙',4.6,.32,{limit:88,heal:68,radius:5}),
-    overdrive:skill('超频','附近攻击塔接敌时加速',7.5,.26,{radius:5.5,boost:85,time:3.8}),
+    overdrive:skill('超频','圈内有攻击塔接敌时发动。出手时锁定圈内所有未停火的攻击塔，移出后仍持续到期。',7.5,.26,{radius:5.5,boost:85,time:3.8}),
     swarm:skill('鸣蜂','放出环绕驻点的自动机蜂',7,.38,{count:3,radius:5.5,power:11,gap:.63,time:4})
    }},
   shade:{name:'朔夜',title:'双刃手',color:'#b32051',light:'#ffccdb',tone:'violet',icon:'swap',
@@ -95,6 +95,7 @@ const Heroes=(()=>{
  }
  function arena(c){
   c.heroes.id='mage'
+  c.heroes.x=-.45
   c.guest='ram';c.every=5
   Object.assign(c.foes.bud,{bite:7})
   Object.assign(c.foes.ram,{hp:235,speed:4.6,bite:31})
@@ -103,9 +104,9 @@ const Heroes=(()=>{
   Pile.place(c,'rail',11)
   c.towers.wall[2].hp=430
  }
- function valid(c){
+ function valid(c,scene){
   const keys=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k))
-  if(!keys(c,['id','builds','x','y'])||!keys(c.builds,ids)||c.id!==''&&!ids.includes(c.id)||!inside(c))return false
+  if(!keys(c,['id','builds','x','y'])||!keys(c.builds,ids)||c.id!==''&&!ids.includes(c.id)||!inside(c,scene))return false
   for(const id of ids){
    const def=book[id],b=c.builds[id],order=Object.keys(def.skills)
    function check(obj,values,slot){
@@ -122,7 +123,11 @@ const Heroes=(()=>{
   }
   return true
  }
- const inside=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=-9.5&&p.x<=8&&p.y>=2&&p.y<=8
+ function inside({x,y},scene){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return false
+  const p=Pile.rally(scene,x,y)
+  return x===p.x&&y===p.y
+ }
  const ground=e=>!e.air&&!e.flight&&!e.support
  const within=(a,b,r)=>dist(a,b)<=r
  const here=e=>({x:e.x,y:e.y,z:e.k==='hero'?1.4:e.r?Dynamics.center(e):e.z||0})
@@ -154,7 +159,7 @@ const Heroes=(()=>{
  }
  function order(s,x,y){
   const h=s.hero
-  if(!h.role||!inside({x,y})||!['fight','plan'].includes(s.phase))return false
+  if(!h.role||!inside({x,y},s.lab.scene)||!['fight','plan'].includes(s.phase))return false
   h.home={x,y}
   if(s.phase==='plan'){Object.assign(s.lab.heroes,{x,y});Object.assign(h,{x,y});return true}
   if(h.state!=='down'){
@@ -253,14 +258,18 @@ const Heroes=(()=>{
   }
   return best&&{...here(best),n}
  }
- // The lab lane runs east. Commit the telegraph to a point at windup,
- // allowing subsequent knockback or a broken wall to foil the prediction.
+ // Follow the approach around the gallery, then commit the telegraph at
+ // windup. Later knockback or a broken wall can still foil the prediction.
  function predict(s,e,p){
   const q=here(e)
   if(e.held||e.iced||e.flight||e.support||e.jammed||e.stun>0||e.pinned>s.t||e.trapEnd>s.t)return q
   const w=wall(s)
-  const bound=!e.air&&w.hp&&e.run<=w.run?Math.max(q.x,w.x-e.r-.38):9
-  q.x=Math.min(bound,q.x+Dynamics.speed(e)*p.cast*p.lead/100)
+  const bound=!e.air&&w.hp&&e.run<=w.run?Math.max(q.x,w.x-e.r-.38):s.field.tracks[0][1][0]
+  const d=Dynamics.speed(e)*p.cast*p.lead/100
+  if(e.lane){
+   const dest=Pile.ahead(e,d)
+   q.x=Math.min(bound,dest.x);q.y=dest.y
+  }else q.x=Math.min(bound,q.x+d)
   return q
  }
  function area({s,list},p){
@@ -269,7 +278,16 @@ const Heroes=(()=>{
   const boss=list.find(e=>foe[e.k].boss)
   if(boss)return {...(p.lead?predict(s,boss,p):here(boss)),boss:true}
  }
- const allies=(s,r)=>s.towers.filter(t=>!t.silent&&!t.wall&&t.k!=='well'&&within(t,s.hero,r))
+ const allies=(s,r,center=s.hero)=>s.towers.filter(t=>!t.silent&&!t.wall&&t.k!=='well'&&within(t,center,r))
+ function overdriveTargets(s,center=s.hero){
+  const skill=profile(s)?.skills.overdrive
+  return skill?.on&&s.hero.hp?allies(s,skill.radius,center):[]
+ }
+ // The cast locks tower ids. Moving either end affects only the next cast.
+ function overdriveBonus(s,t){
+  const h=s.hero
+  return s.phase==='fight'&&h.boostEnd>s.t&&!t.silent&&h.boosted.includes(t.k)?profile(s).skills.overdrive.boost:0
+ }
  const injured=(e,p)=>e.hp<=p.limit/100*e.max
  const nearFront=(h,a,b)=>h.role==='ranger'?Number(!!(b.air||b.flight))-Number(!!(a.air||a.flight))||b.x-a.x:b.x-a.x
  // Each leaf returns a target, a ground point or a failed condition. The
@@ -301,7 +319,7 @@ const Heroes=(()=>{
   winter:area,
   lance:({s,list})=>strongest(list.filter(e=>!(e.frostUntil>s.t))),
   repair:({s,h},p)=>{const w=wall(s);return w.hp&&injured(w,p)&&within(w,h,p.radius)&&w},
-  overdrive:({s},p)=>allies(s,p.radius).find(t=>s.enemies.some(e=>e.hp&&Bridge.canHit(s,t,e))),
+  overdrive:({s})=>overdriveTargets(s).find(t=>s.enemies.some(e=>e.hp&&Bridge.canHit(s,t,e))),
   swarm:({h,list},p)=>list.some(e=>within(h,e,p.radius))&&h,
   cull:({floor},p)=>floor.find(e=>injured(e,p)),
   dance:({floor},p)=>crowd(floor,p),
@@ -319,7 +337,7 @@ const Heroes=(()=>{
    const w=wall(s)
    return !w.hp?'墙已破':!within(h,w,p.radius)?'墙太远':'墙 '+ratio(w)
   }
-  if(k==='overdrive')return allies(s,p.radius).length?'塔待敌':'无近塔'
+  if(k==='overdrive')return overdriveTargets(s).length?'塔待敌':'无近塔'
   if(!list.length)return '范围外'
   if(k==='shatter'){
    const ice=list.filter(e=>e.frostUntil>s.t+p.cast||e.iced)
@@ -333,6 +351,15 @@ const Heroes=(()=>{
   }
   return ({bash:'待冲锋',net:'待快敌',finish:'待残血',cull:'待残血',seal:'已标记',
    vow:'未越线',wound:floor.length?'已割伤':'无地敌',lance:'已冰封',swarm:'圈外'})[k]||'待接敌'
+ }
+ // Automatic decisions and player-directed casts use the same wind-up,
+ // interruption, release, cooldown and damage accounting.
+ function windUp(s,k,q,reason){
+  const h=s.hero,t=s.t,v=profile(s).skills[k]
+  h.reasons[k]='选中'
+  s.stats.heroStarts[k]++
+  h.state='cast';h.why=reason;h.wind={k,q,from:t,end:t+v.cast,reason,loc:here(q)}
+  h.aim=Math.atan2(q.x-h.x,q.y-h.y)
  }
  function choose(s){
   const h=s.hero,p=profile(s),t=s.t
@@ -348,10 +375,7 @@ const Heroes=(()=>{
    if(!q){h.reasons[k]=waiting(k,a,v);continue}
    const label=book[h.role].skills[k].name
    const reason=q.n?q.n+' 只':q.boss?'首领':q.wall?'墙 '+Math.ceil(q.hp/q.max*100)+'%':q.id&&typeof q.id==='number'?'#'+q.id:k==='verdict'?'誓约解除':label
-   h.reasons[k]='选中'
-   s.stats.heroStarts[k]++
-   h.state='cast';h.why=reason;h.wind={k,q,from:t,end:t+v.cast,reason,loc:here(q)}
-   h.aim=Math.atan2(q.x-h.x,q.y-h.y)
+   windUp(s,k,q,reason)
    return
   }
   if(basic&&t>=h.basicAt){
@@ -415,7 +439,7 @@ const Heroes=(()=>{
     hit(s,q,p.power,'arrow');break
    case 'finish':case 'cull':case 'dance':
     if(k!=='finish'){
-     h.x=clamp(q.x,-9.5,8);h.y=clamp(q.y,2,8)
+     Object.assign(h,Pile.rally(s.lab.scene,q.x,q.y))
      h.state='return';h.lock=t+.18
     }
     if(k==='dance'){
@@ -446,7 +470,7 @@ const Heroes=(()=>{
    }
    case 'overdrive':
     h.boostEnd=t+p.time
-    h.boosted=allies(s,p.radius).map(t=>t.k)
+    h.boosted=overdriveTargets(s).map(t=>t.k)
     break
    case 'wound':
     q.wounded=t+p.time;q.bleeding=p.bleed;q.woundSource=h.event;hit(s,q,p.power,'slice');break
@@ -508,9 +532,9 @@ const Heroes=(()=>{
    }
   }
   if(h.boostEnd>t)for(const k of h.boosted){
-   const tower=Bridge.on(s,k)
-   if(!tower.silent&&tower.strikes&&tower.cd>0){
-    const extra=Math.min(tower.cd,dt*p.skills.overdrive.boost/100)
+   const tower=Bridge.on(s,k),boost=overdriveBonus(s,tower)
+   if(boost&&tower.strikes&&tower.cd>0){
+    const extra=Math.min(tower.cd,dt*boost/100)
     tower.cd-=extra;s.stats.heroBoost+=extra
    }
   }
@@ -531,5 +555,5 @@ const Heroes=(()=>{
   if(t<h.lock||t<h.thinkAt)return
   choose(s)
  }
- return {book,ids,bounds,build,defaults,valid,arena,init,profile,strategy,order,tick,report,meteor,drone,aimPoint}
+ return {book,ids,bounds,build,defaults,valid,arena,init,profile,strategy,order,tick,report,meteor,drone,aimPoint,windUp,overdriveTargets,overdriveBonus}
 })()

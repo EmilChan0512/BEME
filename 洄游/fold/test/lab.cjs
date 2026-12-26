@@ -212,6 +212,58 @@ legacy.towers.wall.forEach(q=>delete q.height)
 legacy.towers.wall[0].hp=789
 const migrated=L.upgrade(legacy)
 assert(L.valid(migrated)&&migrated.towers.wall[0].hp===789)
+{
+ // A v1 export had a single duration for both ongoing effects.
+ const saved=L.pileDefaults('convoy')
+ for(const q of Object.values(saved.foes))delete q.motion
+ for(const [k,ids] of Object.entries(L.effects))for(const v of saved.towers[k])for(const id of ids)delete v[id]
+ Object.assign(saved.physics,{stride:1.8,tremor:4.5,quake:0,shove:3,ram:0,runup:5,recoil:1,
+  sway:1,bob:1,flutter:.5,arc:4,gust:5,burn:4,bleed:7,duration:3.3,chain:3,jolt:.2,pulse:22,lead:95,push:4,lift:12})
+ const c=L.upgrade(saved)
+ assert(L.valid(c)&&!('tremor' in c.physics)&&!('pulse' in c.physics))
+ assert(Object.values(c.foes).every(q=>q.motion.quake===0&&q.motion.tremor===4.5))
+ assert(c.towers.bell.every(v=>v.pulse===22))
+ c.foes.king.motion.tremor=2
+ c.towers.bell[1].pulse=7
+ c.towers.saw[0].duration=1
+ assert.equal(c.foes.bud.motion.tremor,4.5)
+ assert.equal(c.towers.bell[0].pulse,22)
+ assert.equal(c.towers.mortar[0].duration,3.3)
+ assert.deepEqual(L.upgrade(JSON.parse(JSON.stringify(c))),c)
+ c.foes.king.motion.runup=0
+ assert(!L.valid(c))
+ c.foes.king.motion.runup=5
+ c.towers.bell[1].pulse=-1
+ assert(!L.valid(c))
+}
+{
+ // Both enemies reach the same wall without breaking it. Each one's
+ // tremor radius should contribute independently, even during the same wave.
+ const c=L.pileDefaults('stomp')
+ Object.assign(c,{count:2,guest:'ram',every:2,spacing:1})
+ for(const k of ['king','ram'])Object.assign(c.foes[k],{speed:2,bite:0})
+ function quakes(a,b){
+  c.foes.king.motion.tremor=a;c.foes.ram.motion.tremor=b
+  const s=L.create(c)
+  B.start(s)
+  return advance(s,18).stats.quakes
+ }
+ const first=quakes(6,0),second=quakes(0,6)
+ assert(first>0&&second>0)
+ assert.equal(quakes(0,0),0)
+ assert.equal(quakes(6,6),first+second)
+}
+{
+ const c=L.pileDefaults('flight')
+ Object.assign(c,{count:2,guest:'dart',every:2,spacing:.2})
+ c.foes.dart.air=true;c.muted.rail=true
+ Object.assign(c.foes.wing.motion,{bob:0,sway:0})
+ const s=L.create(c)
+ B.start(s);advance(s,1)
+ const [a,b]=s.enemies
+ assert.equal(a.y,5);assert.equal(a.z,0)
+ assert(b.y!==5&&b.z!==0)
+}
 assert(!L.valid({...setup,physics:{...setup.physics,stackLimit:0}}))
 const compare=L.pileDefaults('ladder')
 assert(L.valid(compare))
@@ -239,7 +291,7 @@ while(crowded.phase==='fight'&&crowded.t<30){
 assert.equal(crowded.stats.scaled,0)
 // A fast saw crosses a small target between ticks, once per direction.
 const cut=L.pileDefaults('cut')
-cut.physics.bleed=0
+cut.towers.saw[0].bleed=0
 cut.muted.saw=true
 Object.assign(cut.towers.saw[0],{velocity:250,width:.02,range:8,damage:5})
 const sawStage=L.create(cut)
@@ -271,7 +323,7 @@ B.start(column)
 assert.equal(column.queue.filter(q=>q.k===escort.guest).length,Math.floor(escort.count/escort.every))
 const quake=L.measure(escort)
 assert(quake.tossed>0&&quake.slams>0&&quake.impactDamage>0)
-escort.physics.shove=0
+escort.foes.king.motion.shove=0
 assert.equal(L.measure(escort).tossed,0)
 const collision=L.pileDefaults('domino')
 assert(L.valid(collision))
@@ -279,7 +331,10 @@ const strike=L.measure(collision)
 assert(strike.collisions>=3&&strike.collisionDamage>0&&strike.series>=2)
 collision.physics.transfer=0
 assert.equal(L.measure(collision).collisions,0)
-const testGun=L.create(L.pileDefaults('charge'))
+const testConfig=L.pileDefaults('charge')
+testConfig.levels.bell=2
+testConfig.towers.bell[1].pulse=8
+const testGun=L.create(testConfig)
 B.start(testGun)
 for(let i=0;i<80;i++)B.tick(testGun)
 const gun=B.on(testGun,'bell')
@@ -287,6 +342,7 @@ assert(gun.silent)
 assert(B.single(testGun,gun))
 assert.equal(gun.strikes,1)
 assert(gun.silent&&testGun.shots.some(q=>q.kind==='wave'))
+assert.equal(testGun.shots.find(q=>q.kind==='wave').speed,8)
 assert(!B.single(B.create(),gun))
 assert(!B.single(testGun,B.on(testGun,'wall')))
 for(const scene of ['stomp','charge','flight','mortar','shock','cut']){
@@ -300,7 +356,7 @@ for(const scene of ['stomp','charge','flight','mortar','shock','cut']){
  if(scene==='stomp')assert(r.steps>3&&r.quakes>0)
  if(scene==='charge'){
   assert(r.breaches>0&&r.rams>0)
-  cfg.physics.ram=0
+  cfg.foes.ram.motion.ram=0
   assert.equal(L.measure(cfg).breaches,0)
  }
  if(scene==='flight'){
@@ -324,7 +380,10 @@ assert(!L.valid({...setup,physics:{...setup.physics,gravity:0}}))
 function trajectory(heavy=false,change={}){
  const c=L.pileDefaults()
  c.foes.bud.heavy=heavy
- Object.assign(c.physics,change)
+ for(const [key,value] of Object.entries(change)){
+  const target=key==='lift'?c.towers.bell[0]:key==='push'?c.towers.rail[0]:c.physics
+  target[key]=value
+ }
  const s=L.create(c)
  B.start(s);s.queue=[]
  s.towers.forEach(t=>t.silent=true)

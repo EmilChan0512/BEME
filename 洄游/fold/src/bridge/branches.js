@@ -257,7 +257,7 @@ const Branches=(()=>{
    const damage=t.spec.damage*2
    s.stats.arcnet++;s.stats.netDamage+=Math.min(e.hp,damage)
    flash(s,e,'arcnet')
-   e.shockUntil=s.t+s.lab.physics.jolt
+   e.shockUntil=s.t+t.spec.jolt
    Bridge.hurt(s,e,damage,t)
   }
  }

@@ -2,7 +2,9 @@
 
 [打开独立试玩版](../../../折阵·断桥-美术试作.html)　·　[布防](shots/watch.png)　·　[天穹星落](shots/nova.png)　·　[密集波](shots/swarm.png)　·　[竖屏白夜](shots/winter.png)
 
-直接用浏览器打开单文件，默认进入第 31 场「英雄演武」，选择大法师星纱。点「试打」从头开始，拖动英雄或点「移动」再选驻点。英雄自己决定何时出手。点「跳至天穹星落」会运行到技能释放并暂停，右上角可以继续、逐帧或收起调参面板。要复现密集波截图，先将敌群改为「密集」，跳至出手后收起面板。
+直接用浏览器打开单文件，默认进入第 31 场「英雄演武」，选择大法师星纱。点「试打」从头开始，拖动英雄或点「移动」再选驻点。英雄自己决定何时出手。点「跳至天穹星落」会运行到技能释放并暂停，右上角可以继续、逐帧或收起调参面板。密集波截图取自「密集」试打约 6.5 秒时。
+
+第 31 场的地面敌人会沿加宽的主桥和上方弧桥推进，在折墙前汇合。布防时金色箭头指示两路行进方向。可以把英雄移到弧桥上，也可以把塔拖到两路之间的驻点。换成「密集」并选择空位，能直接观察敌人绕过停滞的前排。七种美术场景共用这张演武地图，其他物理实验保留直道。
 
 ## 英雄大招与场景
 
@@ -14,13 +16,13 @@
 
 | 面板 | 可以试什么 |
 | --- | --- |
-| 声音 | 单听弩弦、脚步、撞墙、结冰、落星、钟鸣。拖动滑块分别调总音量、工事、魔法、碰撞和风声。点击试打后，音效跟随实际战斗。暂停、定位与测算时战斗音效静止。 |
+| 声音 | 「精选」可试听七个大招，「技能」按英雄列出 21 个技能。「战场」和「交互」另有 42 段。可分别调节总音量、技能、工事、碰撞、交互和风声。暂停、逐帧、定位与测算时战斗音效静止。 |
 | 身姿 | 布防时打开特写，切换七位英雄看各自的动作。点画面、点复位或开始试打返回战场。结束时英雄会行礼，受伤较重或有漏怪时会俯身喘息。 |
 | 地图 | 群青星仪、倒悬教堂、巨人遗骸、无尽书库、受难之海、巴别塔外壁、月球墓园共用路线与塔位。战中和暂停时可切换。 |
 
 声音和地图偏好单独保存在本机，实验室参数导出不包含这些偏好。用 `?realm=nave#heroes/oath` 可直达倒悬教堂与缄言。其余场景名依次为 `orrery`、`titan`、`library`、`sea`、`babel`、`moon`。
 
-- `studio.js` 与 `studio.css` 管理三个面板和特写取景。`chimes.js` 使用 Web Audio 现场合成短音效。示例 WAV 取自游戏音效总线，离线版无需加载音频文件。
+- `studio.js` 与 `studio.css` 管理三个面板和特写取景。两版实验室共用[音效播放器](../../src/bridge/chimes.js)和[录音素材](../../src/bridge/sfx/)，HTML 内含全部采样。[七位英雄大招试听](shots/英雄大招试听.wav)按上表前的介绍顺序播放。星纱实战示例取自游戏的混音输出。
 - `pageant.js` 读取吟唱、释放和技能区域，按战斗时间绘制天空演出。`realms.js` 缓存各处建筑与远景，逐帧绘制雨、飞鸟、书页等动态细节。
 
 ## 脚步与落地
@@ -67,6 +69,7 @@ node build.cjs --check
 $env:NODE_PATH = Join-Path $HOME '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules'
 node audit.cjs
 node sound-play.cjs
+node ../../test/lab-sound-play.cjs
 node poses-play.cjs
 node pageant-play.cjs
 node realms-play.cjs
@@ -88,7 +91,7 @@ node suite.cjs hero-cues 390 844
 
 ```powershell
 node look.cjs 1440 900 watch cue:nova nova
-node look.cjs 1550 990 wave:swarm cue:nova tap:labToggle swarm
+node look.cjs 1440 900 wave:swarm time:6.5:swarm
 $env:ART_DPR = '2'
 node look.cjs 390 844 hero:frost cue:winter winter
 ```
