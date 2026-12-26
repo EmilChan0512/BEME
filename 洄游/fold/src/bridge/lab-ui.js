@@ -1,6 +1,7 @@
 'use strict'
 const LabUI=(()=>{
- const key='fold.bridge.lab.v1',root=$('lab'),L=Lab,I=LabInspect
+ const key=typeof FoldProfile==='undefined'?'fold.bridge.lab.v1':FoldProfile+'lab'
+ const root=$('lab'),L=Lab,I=LabInspect
  const fmt=n=>Number(n.toFixed(3))
  let c=L.defaults(),side='tower',speed=2,previous=null,prior=null,storing=true,computing=false
  try{

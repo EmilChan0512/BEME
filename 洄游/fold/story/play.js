@@ -43,8 +43,9 @@ const LabUI={
  heroTab:()=>Game.selected==='mage'
 }
 const Game=(()=>{
- const key='fold.crossing.v1.save',seen='fold.crossing.v1.seen',guided='fold.crossing.v1.guided'
- const record='fold.crossing.v1.stars',memory=new Map()
+ const prefix=typeof FoldProfile==='undefined'?'fold.crossing.v1.':FoldProfile
+ const key=prefix+'save',seen=prefix+'seen',guided=prefix+'guided'
+ const record=prefix+'stars',memory=new Map()
  const parts=['cinema','home','battle'],screen=id=>!$(id).hidden
  const ui={selected:''}
  let blessing=null
@@ -311,7 +312,18 @@ const Game=(()=>{
   const sec=previous?Math.min(.15,(ms-previous)/1000):0
   previous=ms
   const preview=screen('cinema')
-  if(document.hidden||screen('home')||paused||blocked()||preview&&holdShot)return
+  if(document.hidden)return
+  if(screen('home')){
+   if(sceneRenderer?.home){
+    idle+=sec
+    if(lastDraw<0||ms-lastDraw>(sceneRenderer.idleMs??59)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     ctx.clearRect(0,0,W,H)
+     sceneRenderer.home(idle);lastDraw=ms
+    }
+   }
+   return
+  }
+  if(paused||blocked()||preview&&holdShot)return
   idle+=sec
   if(Interlude.active()){
    draw();Interlude.frame(sec);return
@@ -335,7 +347,7 @@ const Game=(()=>{
    stage.sounds.length=0
    if(!preview)Roster.tick(run)
   }
-  if(ms-lastDraw>(live||blessing||Orders.animating()?14:59)||stage.phase==='won'||stage.phase==='lost'){
+  if(ms-lastDraw>(live||blessing||Orders.animating()?14:sceneRenderer?.idleMs??59)||stage.phase==='won'||stage.phase==='lost'){
    draw();lastDraw=ms
   }
   if(!preview&&live&&stage.phase!=='fight')result()
@@ -343,6 +355,7 @@ const Game=(()=>{
  function fit(){
   Premiere.finish()
   resize()
+  if(screen('home'))lastDraw=-1e3
   if(!stage)return
   if(screen('cinema'))Premiere.movie(cinemaTime)
   else if(screen('battle')){Orders.cancel();Lens.fit(true);Roster.projectUI()}

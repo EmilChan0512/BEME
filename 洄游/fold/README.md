@@ -1,5 +1,13 @@
 # 折阵 · 断桥与第七日
 
+## 果冻 3D · 第三套画风
+
+[星环渡 · 玩家版](../折阵·星环渡-果冻3D.html)　[断桥 · 实验室与远征](../折阵·断桥-果冻3D.html#heroes/mage)　[实机预览](../折阵·星环渡-果冻3D-实机预览.mp4)　[草地战场](studies/jelly/shots/first.png)　[实验室](studies/jelly/shots/lab.png)
+
+两个 HTML 都能单独离线打开。草地和石路沿用原关卡坐标，模型、影子、技能和面板共用一套新画风。首关、实验室、原版之间各自保存进度。完整 3D 需要 WebGL 2。
+
+[构建、调试与录屏](studies/jelly/README.md)　[如何只换面板或接入整套画风](presentation/README.md)
+
 ## 第一关 · 星环渡
 
 [进入第一关](../折阵·星环渡.html)　[独立奖励演武](../折阵·奖励演武.html)　[36 秒实机预览](../折阵·星环渡-实机预览.mp4)　[三选一](story/shots/rewards.png)　[竖屏战斗](story/shots/mobile.png)

@@ -8,10 +8,11 @@ const bank=Object.fromEntries(ids.map(id=>{
  if(!masters[id])throw Error('Missing crossing effect '+id)
  return [id,masters[id]]
 }))
-module.exports='const Chimes=('+crossingMix.toString()+')('+JSON.stringify(bank)+')\n'
+module.exports='const Chimes=('+crossingMix.toString().replace(/\r\n/g,'\n')+')('+JSON.stringify(bank)+')\n'
 
 function crossingMix(pcm){
- const key='fold.crossing.v1.mix',settings={master:65,steel:72,magic:79,ground:68,air:32,mute:false}
+ const key=typeof FoldProfile==='undefined'?'fold.crossing.v1.mix':FoldProfile+'mix'
+ const settings={master:65,steel:72,magic:79,ground:68,air:32,mute:false}
  try{
   const saved=JSON.parse(localStorage.getItem(key))
   for(const k of ['master','steel','magic','ground','air'])if(Number.isFinite(saved?.[k]))settings[k]=clamp(saved[k],0,100)

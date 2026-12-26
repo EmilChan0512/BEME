@@ -7,8 +7,9 @@ const Lens=(()=>{
  function fit(clear=false){
   if(clear){zoom=1;x=y=0;settling=false}
   const short=H<500,tall=H>W*1.16
-  const theta=tall?1.228:W/H<1.18?.47:.277
-  A=cos(theta);B=sin(theta);C=tall?.792:short?.58:.644;V=Math.sqrt(1-C*C)
+  const camera=sceneRenderer?.camera
+  const theta=tall?1.228:W/H<1.18?.47:camera?.yaw??.277
+  A=cos(theta);B=sin(theta);C=tall?.792:short?.58:camera?.slope??.644;V=Math.sqrt(1-C*C)
   cx=cy=0;S=1
   const f=stage.field
   const pts=[...f.outline,...f.lamps,...stage.sites.flatMap(p=>[[p.x,p.y,2.85],[p.x,p.y,-.9]]),

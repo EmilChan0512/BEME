@@ -1,5 +1,6 @@
 'use strict'
-// macOS, local Chrome and Playwright. Run after building the game:
+// Local Chrome and Playwright. Uses AVFoundation on macOS, FFmpeg elsewhere.
+// FOLD_CAPTURE selects the built HTML. FOLD_FFMPEG accepts an executable path.
 //   node story/capture.cjs             1280 × 720, 30 fps, H.264 + game effects
 //   node story/capture.cjs --stills    inspect the cuts without encoding
 // QA_OUTPUT selects an existing parent directory for the new, unique take.
@@ -9,7 +10,9 @@ const {spawn,execFileSync}=require('node:child_process')
 const {once}=require('node:events')
 const {pathToFileURL}=require('node:url')
 const {launch,makeOutput}=require('../test/browser.cjs')
-const url=pathToFileURL(path.resolve(__dirname,'../../折阵·星环渡.html')).href+'#intro'
+const source=path.resolve(process.env.FOLD_CAPTURE||path.join(__dirname,'../../折阵·星环渡.html'))
+const url=pathToFileURL(source).href+'#intro'
+const ffmpeg=process.env.FOLD_FFMPEG||(process.platform==='darwin'?null:'ffmpeg')
 const width=1280,height=720,fps=30,stills=process.argv.includes('--stills')
 const out=makeOutput('crossing-reel'),file=path.join(out,'frames.mp4')
 const mix=path.join(out,'effects.wav'),final=path.join(out,'星环渡.mp4')
@@ -88,8 +91,11 @@ launch(async({p,c,pos})=>{
  await p.evaluate(()=>document.fonts.ready)
  let encoder,closed,failed
  if(!stills){
-  encoder=spawn('/usr/bin/swift',[...compiler,
-   path.join(__dirname,'capture.swift'),file,width,height,fps],{stdio:['pipe','inherit','inherit']})
+  const args=ffmpeg?['-v','error','-f','image2pipe','-framerate',fps,'-vcodec','mjpeg','-i','pipe:0',
+    '-c:v','libx264','-crf','20','-preset','medium','-maxrate','5500k','-bufsize','8500k','-pix_fmt','yuv420p',file]:
+   [...compiler,path.join(__dirname,'capture.swift'),file,width,height,fps]
+  encoder=spawn(ffmpeg||'/usr/bin/swift',args,{stdio:['pipe','inherit','inherit']})
+  await once(encoder,'spawn')
   encoder.stdin.on('error',e=>{failed=e})
   closed=once(encoder,'close')
  }
@@ -104,9 +110,12 @@ launch(async({p,c,pos})=>{
   const image=Buffer.from(data,'base64')
   if(stills)return fs.writeFileSync(path.join(out,String(i).padStart(4,'0')+'-'+shot+'.jpg'),image)
   if(failed)throw failed
-  const header=Buffer.alloc(4)
-  header.writeUInt32BE(image.length)
-  if(!encoder.stdin.write(Buffer.concat([header,image])))await once(encoder.stdin,'drain')
+  if(!ffmpeg){
+   const header=Buffer.alloc(4)
+   header.writeUInt32BE(image.length)
+   encoder.stdin.write(header)
+  }
+  if(!encoder.stdin.write(image))await once(encoder.stdin,'drain')
  }
  const hold=async seconds=>{for(let i=0;i<Math.round(seconds*fps);i++)await frame()}
  const center=selector=>p.evaluate(selector=>{
@@ -235,10 +244,12 @@ launch(async({p,c,pos})=>{
   assert(peak>.05)
   fs.writeFileSync(mix,Buffer.concat([header,pcm]))
   if(encoder){
-   encoder.stdin.end(Buffer.alloc(4))
+   encoder.stdin.end(ffmpeg?undefined:Buffer.alloc(4))
    const [code]=await closed
-   assert.equal(code,0,'AVFoundation encoding failed')
-   execFileSync('/usr/bin/swift',[...compiler,path.join(__dirname,'mix.swift'),file,mix,final],{stdio:'inherit'})
+   assert.equal(code,0,'Video encoding failed')
+   if(ffmpeg)execFileSync(ffmpeg,['-v','error','-i',file,'-i',mix,'-c:v','copy','-c:a','aac',
+    '-b:a','160k','-movflags','+faststart','-shortest',final],{stdio:'inherit'})
+   else execFileSync('/usr/bin/swift',[...compiler,path.join(__dirname,'mix.swift'),file,mix,final],{stdio:'inherit'})
    console.log(final)
   }
  }finally{

@@ -2,7 +2,11 @@
 // All meshes share a world-space Z axis. Orthographic camera, one hard planar shadow pass,
 // flat face colours and a separate depth-tested ink pass for creases and silhouettes.
 const $=id=>document.getElementById(id),canvas=$('world'), overlay=$('marks'),ctx=overlay.getContext('2d')
-const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
+// An optional presentation owns the world canvas. The host always owns the
+// overlay, projection, and pointer coordinates, including software fallback.
+const presentation=typeof FoldAppearance==='undefined'?{}:FoldAppearance
+const sceneRenderer=presentation.attach?.(canvas)
+const gl=sceneRenderer?.context||canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4),16)/255]
 let ground,shadow,ink,palette,softEdge,seam,markColors,materials
 function useMaterials(skin){
@@ -49,7 +53,8 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ const renderScale=sceneRenderer?.scale?.({width:W,height:H,native,low:view.low})??
+  (materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H))))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -57,7 +62,7 @@ function resize(){
 }
 const flat=gl?null:canvas.getContext('2d')
 let program,buffer,dim,vertexColor
-if(gl){
+if(gl&&!sceneRenderer){
  const shader=(type,source)=>{
   const o=gl.createShader(type);gl.shaderSource(o,source);gl.compileShader(o)
   if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o))

@@ -1,0 +1,28 @@
+/* A warm paper face, deeper green edges and two levels of elevation. */
+:root{
+ --pine:#234b44;--pine-dark:#143937;--mint:#008a72;--mint-dark:#08705f;
+ --faint:#607b72;--ice:#ddf4df;--rice:#fffef2;--lemon:#ffe483;--bark:#775125;
+ --round:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+ --paper:linear-gradient(165deg,#fffff9 16%,#fffbe9 100%);
+ --fern:linear-gradient(#36cea1,#08a485);--amber:linear-gradient(175deg,#fff5a3,#ffce52 58%,#ffb839);
+ --lift-shadow:0 3px 0 #285b4d54,0 6px 15px #194c4133;
+ --raised:0 4px 0 #c2842f,0 7px 14px #45441c40,inset 0 3px 0 #ffffff80,inset 0 -3px 0 #ffb73e72;
+ --line:#b1cfb7;--soft:0 2px 5px #27574236;
+ font-family:var(--round);color-scheme:light;
+}
+html,body{background:#82b564}
+button,a,select,summary,label{ -webkit-tap-highlight-color:transparent }
+button,summary,a,input,select{font-family:inherit}
+button,a,summary,select{
+ transition:background-color .15s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,scale .16s cubic-bezier(.17,.92,.4,1.38);
+}
+:focus-visible{outline:3px solid #005444;outline-offset:3px}
+button:not(:disabled):active,summary:active,a:active{scale:.961}
+input[type=checkbox],input[type=range]{accent-color:var(--mint)}
+[data-toy],body.orrery #lab .heroList [data-arg]::before{
+ display:block;background:var(--models) var(--toy) / 800% 500% no-repeat;aspect-ratio:1;
+}
+#depths{background:linear-gradient(#9cd785,#6fa658)}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}

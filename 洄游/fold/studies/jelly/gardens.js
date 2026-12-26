@@ -1,0 +1,12 @@
+// Realms affect the scenery and light only. Keep path vertices and build
+// positions in game coordinates even when the player switches the backdrop.
+//                 grass,   foliage,   flower,    key light, ground bounce
+const gardens={
+  orrery:['星环草甸',0x88ca6c,0x46ad62,0xff8a53,0xfff2da,0xc2e1c7],
+  nave:['杏花谷',0xa9d570,0xffadad,0xfa5873,0xffe8d4,0xe3cfbf],
+  titan:['琥珀林',0xd1c95b,0xf39434,0xf55b3b,0xffe6bf,0xf7d1b7],
+  library:['薄荷丘',0x78cda0,0x269576,0x92fcf1,0xfafbec,0xc1ecdf],
+  sea:['枫叶坡',0xb3b258,0xdf6140,0xffba49,0xffd3a6,0xffd0af],
+  babel:['云杉岭',0x76bc7b,0x298672,0xffef8d,0xffffee,0xd3e5f6],
+  moon:['暮星原',0x8199c3,0x947bcc,0xbca4ff,0xdbcaf2,0xa9a2e2]
+}

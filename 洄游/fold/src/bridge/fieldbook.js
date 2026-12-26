@@ -90,6 +90,7 @@ const FieldBook=(()=>{
   if(!book)return
   for(const c of book.querySelectorAll('details[open] canvas[data-figure]')){
    const id=c.dataset.figure
+   if(presentation.figure?.(c,id))continue
    if(!cache.has(id))cache.set(id,draw(id))
    c.getContext('2d').drawImage(cache.get(id),0,0)
    c.removeAttribute('data-figure')

@@ -12,10 +12,7 @@ function once(source, anchor, insert) {
   if(parts.length!==2) throw Error('Upstream integration point changed: '+anchor)
   return parts.join(insert)
 }
-const order = read(path.join(root,'bridge.cjs')).match(/const scripts=\[([\w\/,' -]+)\]/)
-if (!order) throw Error('Missing entry list')
-const scripts = [...order[1].matchAll(/'([\w\/\-]+)'/g)].map(m=>m[1])
-if(scripts.at(-1)!=='bridge/play'||scripts.join(',')!==order[1].replaceAll("'",'')) throw Error('Check upstream script order')
+const {scripts}=require('../../bridge.cjs')
 const prefix = 'fold.art.orrery.v1.'
 const replacements = {
   'bridge/chimes': [['fold.bridge.lab.mix',prefix+'mix']],
@@ -79,7 +76,7 @@ const replacements = {
   ],
   'bridge/draw': [
     ["function bridgeCamera(){","function bridgeCamera(){\n if(stage.pile)lastDraw=-1e3"],
-    ["const covered=s.enemies.some", "if(Studio.showing(s)){HeroArt.model(s,time);flush(0);return}\n const covered=s.enemies.some"],
+    ["const covered=s.enemies.some", "if(!sceneRenderer&&Studio.showing(s)){HeroArt.model(s,time);flush(0);return}\n const covered=s.enemies.some"],
     ["ctx.fillStyle='#f6f5f8';ctx.fillRect(u-w/2-1,v-1,w+2,5)",`if(stage.pile){
   ctx.fillStyle='#08122cf2';ctx.fillRect(u-w/2-1,v-1,w+2,5)
   ctx.fillStyle=hue===cobalt?'#74f0ff':hue===violet?'#ff826b':hue
@@ -137,29 +134,31 @@ const replacements = {
 }
 restoreStage(initialMap());resizeStage()`]]
 }
-// The standalone story has no lab DOM and keeps its own synthesized cues.
-const standalone = require.main!==module
-if(standalone)scripts.splice(scripts.indexOf('bridge/chimes'),1)
 const sources = scripts.map(name=>{
   let js = name==='bridge/hero-art'?art('invocations.js'):original(name+'.js')
   for(const [where,repl] of replacements[name]||[]) js = once(js,where,repl)
 
   return '// '+name+'.js\n'+js
 })
-const study = ['orrery','footing','order','foundry','enemies','sky','sigils','impacts',...(standalone?['chimes']:[]),'pageant','realms','studio']
+const study = ['orrery','footing','order','foundry','enemies','sky','sigils','impacts','pageant','realms','studio']
 sources.splice(scripts.indexOf('bridge/hero-art'),0,...study.map(name=>'// art/'+name+'\n'+art(name+'.js')))
 // The playable build shares the model passes, without the laboratory desk.
-module.exports = sources
+function page({illustrations=true}={}){
+ const js = require('../../sound-bank.cjs')(sources.join('\n\n'))
+ const css = ['style','bridge/stage','bridge/lab','bridge/hero','bridge/research']
+  .map(name=>original(name+'.css')).join('\n')
+  .replace('url("data:image/webp;base64,ANGEL_PLATES")',()=>illustrations?
+    'url("data:image/webp;base64,'+inline(path.join(root,'src/bridge/angels.webp'))+'")':'none')
+  +'\n'+art('studio.css')+'\n'+art('orrery.css').replaceAll(/@asset\(([\w-]+)\)/g,(_,id)=>illustrations?
+    'url("data:image/webp;base64,'+inline(path.join(__dirname,id+'.webp'))+'")':'none')
+ return {js,css,html:original('bridge/index.html')}
+}
+module.exports = {sources,page}
 if (require.main === module) {
-const js = require('../../sound-bank.cjs')(sources.join('\n\n'))
+const {js,css,html:template}=page()
 Function(js)
 if(/<\/script|fold\.bridge\.(?:lab|voyage|checkpoint)/i.test(js)) throw Error('Check script and local storage paths')
-const plates = inline(path.join(root,'src/bridge/angels.webp'))
-const css = ['style','bridge/stage','bridge/lab','bridge/hero','bridge/research']
-  .map(name=>original(name+'.css')).join('\n').replace('ANGEL_PLATES',plates)
-  +'\n'+art('studio.css')+'\n'+art('orrery.css').replaceAll(/@asset\(([\w-]+)\)/g,(_,id)=>
-    'url("data:image/webp;base64,'+inline(path.join(__dirname,id+'.webp'))+'")')
-let html = once(original('bridge/index.html'),'<title>折阵 · 断桥</title>','<title>折阵 · 断桥　群青星仪</title>')
+let html = once(template,'<title>折阵 · 断桥</title>','<title>折阵 · 断桥　群青星仪</title>')
 html = html.replace('#afadae','#071428')
 html = once(once(html,'/* styles */',css),'/* scripts */',js)+'\n'
 if(process.argv.includes('--check')) {

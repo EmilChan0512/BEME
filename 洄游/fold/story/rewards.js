@@ -4,6 +4,8 @@ const Rewards=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const value=(id,n)=>(n>0?'+':'')+n+C.prizes[id].unit
  const picture=id=>{
+  const custom=presentation.reward?.(id)
+  if(custom!=null)return custom
   const i=C.keys.indexOf(id)
   return '<span class="art" aria-hidden="true" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*94+'%"></span>'
  }

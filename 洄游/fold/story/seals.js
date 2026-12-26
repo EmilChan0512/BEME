@@ -75,6 +75,8 @@ const Seals=(()=>{
   }
  }
  function face(k){
+  const custom=presentation.face?.(k)
+  if(custom!=null)return custom
   if(k==='mage')return '<span class="seal" data-unit="mage" aria-hidden="true"></span>'
   return '<span class="seal" data-unit="'+k+'" aria-hidden="true"><img draggable="false" alt="" src="'+portrait(k)+'"></span>'
  }

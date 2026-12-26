@@ -180,6 +180,7 @@ const Impacts=(()=>{
  function marks(s){
   const records=arenas.get(s)
   if(!records||s.phase!=='fight')return
+  for(const [id,r] of records)if(s.t-r.at>.84)records.delete(id)
   const occupied=[],active=[]
   for(const r of records.values()){
    const age=s.t-r.at,e=r.e
@@ -200,5 +201,9 @@ const Impacts=(()=>{
    if(!r.dead)gauge(s,r,age,p,occupied)
   }
  }
- return {hit,pose,lit,screen,endpoint,shards,replaced,marks,shadow}
+ function response(s,e){
+  const r=current(s,e),v=r&&movement(s,r)
+  return v?{...v,pitch:-r.dy*v.turn,roll:-r.dx*v.turn}:null
+ }
+ return {hit,pose,lit,screen,endpoint,shards,replaced,marks,shadow,response}
 })()

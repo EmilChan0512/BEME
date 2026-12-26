@@ -7,7 +7,7 @@ const trialMaps=Object.keys(Bridge.maps).filter(id=>id!=='vault')
 const active=()=>stage.phase==='fight'&&!arenaUI.paused&&!popup.open&&!document.hidden
 const planMode=()=>stage.phase==='plan'
 const policies=['手动收桥','重甲到桥','桥下挤满']
-const paramKey='fold.bridge.checkpoint.v1'
+const paramKey=typeof FoldProfile==='undefined'?'fold.bridge.checkpoint.v1':FoldProfile+'checkpoint'
 const mapKey=map=>paramKey+'.'+map
 function readSave(map){
  try{

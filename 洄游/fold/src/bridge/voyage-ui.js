@@ -1,6 +1,6 @@
 'use strict'
 const VoyageUI=(()=>{
- const E=Voyage,G=Growth,key='fold.bridge.voyage.v1',archive=key+'.archive'
+ const E=Voyage,G=Growth,key=typeof FoldProfile==='undefined'?'fold.bridge.voyage.v1':FoldProfile+'voyage',archive=key+'.archive'
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
  let memory=null,unsaved=false
  const library=new Set((Array.isArray(read(archive))?read(archive):[]).filter(k=>Object.hasOwn(E.mods,k)&&!E.mods[k][3]))

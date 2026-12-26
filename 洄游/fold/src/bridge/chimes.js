@@ -2,7 +2,7 @@
 // The two editions share dry mono masters. The mix, space and dynamics are live.
 const Chimes=(()=>{
  const pcm=LAB_AUDIO_BANK
- const key='fold.bridge.lab.mix',root=$('lab')
+ const key=typeof FoldProfile==='undefined'?'fold.bridge.lab.mix':FoldProfile+'mix',root=$('lab')
  const settings={master:65,steel:72,magic:79,ground:68,ui:54,air:24,mute:false}
  const labels={master:'总音量',magic:'技能',steel:'工事',ground:'碰撞',ui:'交互',air:'风声'}
  try{

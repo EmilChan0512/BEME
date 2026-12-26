@@ -6,7 +6,7 @@ const HeroArt=(()=>{
  const g=ctx,PI=Math.PI,ice='#a5f5ff',white='#fffde7',gold='#ffce73',deep='#16153b'
  const range=(p,r,c,w,b)=>circ(p,S*r,c,w,b,C)
  const aim=q=>project(q.x,q.y,.111)
- const source=h=>Guardians.source()||screenPt(h,1.38)
+ const source=h=>sceneRenderer?.hand?.()||Guardians.source()||screenPt(h,1.38)
  function beam(path,c,w=3){
   const d=pixel()
   line(path,c+'3e',w*d*2.03);line(path,c,w*d*.88);line(path,white,Math.max(.68,w*d*.33))
@@ -64,7 +64,7 @@ const HeroArt=(()=>{
    }
   }
   if(k==='nova'){
-   Firmament.vault(s,q,r,f)
+   if(!sceneRenderer?.nova)Firmament.vault(s,q,r,f)
    // The first zone tick lands one simulation step after release.
    Firmament.shower(s,{...q,p},h.wind.end+dt,0)
   }
@@ -268,7 +268,7 @@ const HeroArt=(()=>{
   g.save();g.globalAlpha=clamp(1.43*(1-v))
   if(k==='nova'){
    g.globalAlpha=clamp((f.life-f.age)/.43)
-   Firmament.vault(s,f,f.r)
+   if(!sceneRenderer?.nova)Firmament.vault(s,f,f.r)
    const z=h.zones.find(z=>z.k==='nova'&&Math.abs(z.at-t+f.age)<dt*.5)
    if(z)Firmament.shower(s,z,z.next,z.index)
   }else if(k==='strike')Firmament.impact(s,f,v)
@@ -342,7 +342,7 @@ const HeroArt=(()=>{
    }
   }
   for(const f of s.fx)if(f.kind==='heroFX')spell(s,f,h,c)
-  Firmament.marks(s,base,0,c)
+  Firmament.marks(s,base,0,sceneRenderer?.effects?.target||c)
   if(ghost||HeroDesk.aiming()||dist(h,h.home)>.06)route(h,ghost,c)
   const above=screenPt(h,h.hp?({mage:3.46,oath:3.42,frost:3.31}[h.role]||3.18):1.41)
   if(s.phase==='fight')conditionBar(above,h.hp/h.max,h.hp/h.max<.31?'#ff866b':'#76efd2')

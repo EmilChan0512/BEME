@@ -2597,7 +2597,11 @@ function applySkin(key){
 // All meshes share a world-space Z axis. Orthographic camera, one hard planar shadow pass,
 // flat face colours and a separate depth-tested ink pass for creases and silhouettes.
 const $=id=>document.getElementById(id),canvas=$('world'), overlay=$('marks'),ctx=overlay.getContext('2d')
-const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
+// An optional presentation owns the world canvas. The host always owns the
+// overlay, projection, and pointer coordinates, including software fallback.
+const presentation=typeof FoldAppearance==='undefined'?{}:FoldAppearance
+const sceneRenderer=presentation.attach?.(canvas)
+const gl=sceneRenderer?.context||canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4),16)/255]
 let ground,shadow,ink,palette,softEdge,seam,markColors,materials
 function useMaterials(skin){
@@ -2644,7 +2648,8 @@ function resize(){
  // twice the display resolution when it fits. Keep HUD and input in CSS pixels.
  const native=Math.min(2,devicePixelRatio)
  const target=native<1.6?Math.max(1,2*native):native
- const renderScale=materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H)))
+ const renderScale=sceneRenderer?.scale?.({width:W,height:H,native,low:view.low})??
+  (materials.cloud?Math.min(view.low?1:D,(view.low?900:1730)/W,1800/H):view.low?Math.min(D,1.25):Math.min(target,Math.sqrt((gl?8294400:3538944)/(W*H))))
  canvas.width=Math.max(1,Math.round(W*renderScale))
  canvas.height=Math.max(1,Math.round(H*renderScale))
  overlay.width=Math.round(W*D);overlay.height=Math.round(H*D)
@@ -2652,7 +2657,7 @@ function resize(){
 }
 const flat=gl?null:canvas.getContext('2d')
 let program,buffer,dim,vertexColor
-if(gl){
+if(gl&&!sceneRenderer){
  const shader=(type,source)=>{
   const o=gl.createShader(type);gl.shaderSource(o,source);gl.compileShader(o)
   if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o))
@@ -7944,7 +7949,7 @@ const Lab=(()=>{
 // bridge/draw.js
 'use strict'
 const deck=Bridge.Z,bridgeY=Bridge.Y
-const cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'
+const {cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'}=presentation.palette||{}
 const screenPt=(p,extra=0)=>project(p.x,p.y,(p.z||0)+extra)
 const offset=(p,x,y)=>[p[0]+x,p[1]+y]
 function bridgeCamera(){
@@ -8111,6 +8116,7 @@ function raised(z,draw){
  try{draw()}finally{origin[2]=base;shadows.n=n}
 }
 function paintPad(p,hot){
+ if(sceneRenderer?.pad?.(p,hot))return
  const a=screenPt(p,.05),r=clamp(S*.47,stage.field?6:10,25),col=hot?cobalt:stage.map==='spire'&&!p.z&&!p.wall?milk:dark
  if(p.wall){
   const side=p.face==='left'
@@ -8236,13 +8242,19 @@ function bridgeFX(s){
  }
 }
 function bridgeScene(s,time,opt){
- Oddities.paint(s,time)
+ if(!sceneRenderer)Oddities.paint(s,time)
  ctx.clearRect(0,0,W,H)
  ctx.lineJoin='round';ctx.lineCap='round'
  const plan=s.phase==='plan'
- if(Studio.showing(s)){HeroArt.model(s,time);flush(0);return}
+ if(!sceneRenderer&&Studio.showing(s)){HeroArt.model(s,time);flush(0);return}
  const covered=s.enemies.some(e=>e.z<deck&&Math.abs(e.y-bridgeY)<1.8&&Math.abs(e.x)<2)
  const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
+ if(sceneRenderer){
+  if(sceneRenderer.frame(s,time,opt,glass))return
+ }else bridgeModels(s,time,opt,plan,glass)
+ bridgeOverlay(s,time,opt,plan,glass)
+}
+function bridgeModels(s,time,opt,plan,glass){
  if(s.field)fieldModel(s,time,opt)
  else causeway(s,glass)
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
@@ -8321,6 +8333,8 @@ function bridgeScene(s,time,opt){
  else if(s.hero.role)HeroArt.model(s,time)
  flush(n)
  if(s.pile)Orrery.light(s,time)
+}
+function bridgeOverlay(s,time,opt,plan,glass){
  if(s.field)fieldMarks(s,plan,opt)
  else if(plan||opt.peek||s.open){
   if(plan||opt.peek){
@@ -8409,7 +8423,6 @@ function bridgeScene(s,time,opt){
   if(t)targetLines(s,t)
  }
  if(plan&&s.map!=='bench'&&!s.pile)label2d(offset(project(0,0),0,S*.78+11),'浮核',dark)
- 
  speedRange(s,opt.ghost)
  bridgeFX(s)
  FortuneUI.marks(s,time)
@@ -11126,6 +11139,7 @@ const Firmament=(()=>{
  }
  function floor(s,c){
   const h=s.hero,color=Orrery.style(h.role).color,t=s.t,r=Heroes.profile(s).reach
+  const effects=sceneRenderer?.effects||{}
   c.save()
   const loop=(x,y,r,stroke,w,fill)=>{
    c.beginPath();c.arc(x,y,r,0,TAU)
@@ -11135,7 +11149,7 @@ const Firmament=(()=>{
   if(LabUI.heroTab()||LabInspect.current()===h||HeroDesk.aiming()){
    c.setLineDash([.107,.14]);c.lineWidth=.037
    const dim=s.phase==='fight'&&!HeroDesk.aiming()
-   const reachColor=h.role==='smith'?'#81e2e9':color
+   const reachColor=effects.reach||(h.role==='smith'?'#81e2e9':color)
    loop(h.x,h.y,r,reachColor+(dim?'8a':'cc'),Math.max(.031,1.06/S),reachColor+(dim?'04':'0b'))
    if(h.role==='oath'&&!h.unsealed){
     const x=Heroes.profile(s).skills.verdict.line
@@ -11144,8 +11158,8 @@ const Firmament=(()=>{
    c.setLineDash([])
   }
   const home=Math.max(.688,8/S)
-  loop(h.x,h.y,home,'#130f26',.105,color+'38')
-  loop(h.x,h.y,home,color,.068)
+  loop(h.x,h.y,home,effects.outline||'#130f26',effects.width??.105,effects.fill||color+'38')
+  loop(h.x,h.y,home,effects.rim||color,effects.rimWidth??.068)
   loop(h.x,h.y,home*.859,shine,.038)
   for(const z of h.zones){
    if(z.k==='swarm')continue
@@ -11153,7 +11167,7 @@ const Firmament=(()=>{
    const r=z.p.radius,vortex=z.k==='vortex',winter=z.k==='winter'
    c.save();c.translate(z.x,z.y)
    const tint=c.createRadialGradient(0,0,0,0,0,r)
-   tint.addColorStop(0,vortex?'#140727dd':winter?'#77dbffc5':'#452a97bb')
+   tint.addColorStop(0,effects[z.k]||(vortex?'#140727dd':winter?'#77dbffc5':'#452a97bb'))
    tint.addColorStop(.6,color+'26');tint.addColorStop(1,color+'67')
    loop(0,0,r,color,.039,tint)
    c.rotate((t-z.at)*(vortex?3:.41))
@@ -11403,6 +11417,7 @@ const Impacts=(()=>{
  function marks(s){
   const records=arenas.get(s)
   if(!records||s.phase!=='fight')return
+  for(const [id,r] of records)if(s.t-r.at>.84)records.delete(id)
   const occupied=[],active=[]
   for(const r of records.values()){
    const age=s.t-r.at,e=r.e
@@ -11423,7 +11438,11 @@ const Impacts=(()=>{
    if(!r.dead)gauge(s,r,age,p,occupied)
   }
  }
- return {hit,pose,lit,screen,endpoint,shards,replaced,marks,shadow}
+ function response(s,e){
+  const r=current(s,e),v=r&&movement(s,r)
+  return v?{...v,pitch:-r.dy*v.turn,roll:-r.dx*v.turn}:null
+ }
+ return {hit,pose,lit,screen,endpoint,shards,replaced,marks,shadow,response}
 })()
 
 // art/pageant
@@ -11723,7 +11742,7 @@ const Pageant=(()=>{
 // A common playable causeway, six illustrated horizons. Cache the masonry and
 // the distant architecture separately so panning the board never repaints a city.
 const Realms=(()=>{
- const labels={orrery:'群青星仪',nave:'倒悬教堂',titan:'巨人遗骸',library:'无尽书库',sea:'受难之海',babel:'巴别塔外壁',moon:'月球墓园'}
+ const labels=presentation.realms||{orrery:'群青星仪',nave:'倒悬教堂',titan:'巨人遗骸',library:'无尽书库',sea:'受难之海',babel:'巴别塔外壁',moon:'月球墓园'}
  const palette={
   nave:['#532236','#f8a24b','#ffdb83','#ae4459'],
   titan:['#354942','#e3c477','#aedbc4','#739377'],
@@ -11732,7 +11751,7 @@ const Realms=(()=>{
   babel:['#2e4954','#ffbc6c','#ffe699','#cb8760'],
   moon:['#37316a','#bca8ed','#abffff','#5783ca']
  }
- const key='fold.crossing.v1.realm',sky=document.createElement('canvas')
+ const key=typeof FoldProfile==='undefined'?'fold.crossing.v1.realm':FoldProfile+'realm',sky=document.createElement('canvas')
  let current='orrery',cache='',g,rand
  const requested=new URLSearchParams(location.search).get('realm')
  try{const id=localStorage.getItem(key);if(Object.hasOwn(labels,id))current=id}catch{}
@@ -12175,7 +12194,7 @@ const HeroArt=(()=>{
  const g=ctx,PI=Math.PI,ice='#a5f5ff',white='#fffde7',gold='#ffce73',deep='#16153b'
  const range=(p,r,c,w,b)=>circ(p,S*r,c,w,b,C)
  const aim=q=>project(q.x,q.y,.111)
- const source=h=>Guardians.source()||screenPt(h,1.38)
+ const source=h=>sceneRenderer?.hand?.()||Guardians.source()||screenPt(h,1.38)
  function beam(path,c,w=3){
   const d=pixel()
   line(path,c+'3e',w*d*2.03);line(path,c,w*d*.88);line(path,white,Math.max(.68,w*d*.33))
@@ -12233,7 +12252,7 @@ const HeroArt=(()=>{
    }
   }
   if(k==='nova'){
-   Firmament.vault(s,q,r,f)
+   if(!sceneRenderer?.nova)Firmament.vault(s,q,r,f)
    // The first zone tick lands one simulation step after release.
    Firmament.shower(s,{...q,p},h.wind.end+dt,0)
   }
@@ -12437,7 +12456,7 @@ const HeroArt=(()=>{
   g.save();g.globalAlpha=clamp(1.43*(1-v))
   if(k==='nova'){
    g.globalAlpha=clamp((f.life-f.age)/.43)
-   Firmament.vault(s,f,f.r)
+   if(!sceneRenderer?.nova)Firmament.vault(s,f,f.r)
    const z=h.zones.find(z=>z.k==='nova'&&Math.abs(z.at-t+f.age)<dt*.5)
    if(z)Firmament.shower(s,z,z.next,z.index)
   }else if(k==='strike')Firmament.impact(s,f,v)
@@ -12511,18 +12530,18 @@ const HeroArt=(()=>{
    }
   }
   for(const f of s.fx)if(f.kind==='heroFX')spell(s,f,h,c)
-  Firmament.marks(s,base,0,c)
+  Firmament.marks(s,base,0,sceneRenderer?.effects?.target||c)
   if(ghost||HeroDesk.aiming()||dist(h,h.home)>.06)route(h,ghost,c)
   const above=screenPt(h,h.hp?({mage:3.46,oath:3.42,frost:3.31}[h.role]||3.18):1.41)
   if(!s.preview&&s.phase==='fight'&&h.hp<h.max)conditionBar(above,h.hp/h.max,h.hp/h.max<.31?'#ff866b':'#76efd2')
-  
   g.restore()
  }
  return {floor:Firmament.floor,model:Guardians.model,marks}
 })()
 
 const Chimes=(function crossingMix(pcm){
- const key='fold.crossing.v1.mix',settings={master:65,steel:72,magic:79,ground:68,air:32,mute:false}
+ const key=typeof FoldProfile==='undefined'?'fold.crossing.v1.mix':FoldProfile+'mix'
+ const settings={master:65,steel:72,magic:79,ground:68,air:32,mute:false}
  try{
   const saved=JSON.parse(localStorage.getItem(key))
   for(const k of ['master','steel','magic','ground','air'])if(Number.isFinite(saved?.[k]))settings[k]=clamp(saved[k],0,100)
@@ -13093,6 +13112,8 @@ const Seals=(()=>{
   }
  }
  function face(k){
+  const custom=presentation.face?.(k)
+  if(custom!=null)return custom
   if(k==='mage')return '<span class="seal" data-unit="mage" aria-hidden="true"></span>'
   return '<span class="seal" data-unit="'+k+'" aria-hidden="true"><img draggable="false" alt="" src="'+portrait(k)+'"></span>'
  }
@@ -13105,6 +13126,8 @@ const Rewards=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const value=(id,n)=>(n>0?'+':'')+n+C.prizes[id].unit
  const picture=id=>{
+  const custom=presentation.reward?.(id)
+  if(custom!=null)return custom
   const i=C.keys.indexOf(id)
   return '<span class="art" aria-hidden="true" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*94+'%"></span>'
  }
@@ -13423,8 +13446,9 @@ const Lens=(()=>{
  function fit(clear=false){
   if(clear){zoom=1;x=y=0;settling=false}
   const short=H<500,tall=H>W*1.16
-  const theta=tall?1.228:W/H<1.18?.47:.277
-  A=cos(theta);B=sin(theta);C=tall?.792:short?.58:.644;V=Math.sqrt(1-C*C)
+  const camera=sceneRenderer?.camera
+  const theta=tall?1.228:W/H<1.18?.47:camera?.yaw??.277
+  A=cos(theta);B=sin(theta);C=tall?.792:short?.58:camera?.slope??.644;V=Math.sqrt(1-C*C)
   cx=cy=0;S=1
   const f=stage.field
   const pts=[...f.outline,...f.lamps,...stage.sites.flatMap(p=>[[p.x,p.y,2.85],[p.x,p.y,-.9]]),
@@ -14193,8 +14217,9 @@ const LabUI={
  heroTab:()=>Game.selected==='mage'
 }
 const Game=(()=>{
- const key='fold.crossing.v1.save',seen='fold.crossing.v1.seen',guided='fold.crossing.v1.guided'
- const record='fold.crossing.v1.stars',memory=new Map()
+ const prefix=typeof FoldProfile==='undefined'?'fold.crossing.v1.':FoldProfile
+ const key=prefix+'save',seen=prefix+'seen',guided=prefix+'guided'
+ const record=prefix+'stars',memory=new Map()
  const parts=['cinema','home','battle'],screen=id=>!$(id).hidden
  const ui={selected:''}
  let blessing=null
@@ -14461,7 +14486,18 @@ const Game=(()=>{
   const sec=previous?Math.min(.15,(ms-previous)/1000):0
   previous=ms
   const preview=screen('cinema')
-  if(document.hidden||screen('home')||paused||blocked()||preview&&holdShot)return
+  if(document.hidden)return
+  if(screen('home')){
+   if(sceneRenderer?.home){
+    idle+=sec
+    if(lastDraw<0||ms-lastDraw>(sceneRenderer.idleMs??59)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     ctx.clearRect(0,0,W,H)
+     sceneRenderer.home(idle);lastDraw=ms
+    }
+   }
+   return
+  }
+  if(paused||blocked()||preview&&holdShot)return
   idle+=sec
   if(Interlude.active()){
    draw();Interlude.frame(sec);return
@@ -14485,7 +14521,7 @@ const Game=(()=>{
    stage.sounds.length=0
    if(!preview)Roster.tick(run)
   }
-  if(ms-lastDraw>(live||blessing||Orders.animating()?14:59)||stage.phase==='won'||stage.phase==='lost'){
+  if(ms-lastDraw>(live||blessing||Orders.animating()?14:sceneRenderer?.idleMs??59)||stage.phase==='won'||stage.phase==='lost'){
    draw();lastDraw=ms
   }
   if(!preview&&live&&stage.phase!=='fight')result()
@@ -14493,6 +14529,7 @@ const Game=(()=>{
  function fit(){
   Premiere.finish()
   resize()
+  if(screen('home'))lastDraw=-1e3
   if(!stage)return
   if(screen('cinema'))Premiere.movie(cinemaTime)
   else if(screen('battle')){Orders.cancel();Lens.fit(true);Roster.projectUI()}

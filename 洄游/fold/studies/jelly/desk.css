@@ -1,0 +1,212 @@
+/* The laboratory shares the player's palette but keeps the full control desk. */
+:root{
+ --sheet:linear-gradient(143deg,#fffff9fa,#fffbedf5);--paper:#fffef4;
+ --blue:#087763;--light:#dbf3df;--violet:#945221;--ink:var(--pine-dark);
+ --quiet:#4f6d64;--grey:#d2e2d2;--floor:#80b465;
+}
+body,body.orrery{
+ --ivory:#21473d;--foil:#08715c;--brass:#bf8839;--gilt:#e8b444;
+ --pearl:#254b43;--haze:#516e63;--azure:#0b806b;--faint:#24554326;--ever:#0b8160;
+ --cell:#e8f2df;--page:#fffdf0;--book:var(--round);--crisp:none;
+ --rim:0 3px 0 #30634446,0 8px 22px #1b55313b,inset 0 0 0 2px #fffff3;
+ --facet:var(--sheet);font-family:var(--round);color-scheme:light;
+}
+body #lab{color:var(--pine);font-variant-numeric:tabular-nums}
+:is(#labDesk,#heroStrip,.labToolbar,#labReport,#labInspect,#options,#omen,#readout,#dialog,#phaseBar){
+ border-radius:19px;box-shadow:var(--rim);background:var(--sheet);color:var(--pine);
+}
+#lab button,#lab input,#lab select,#lab summary,#labInspect button,#lab button.line,#options button,#pane button{
+  border-radius:10px;min-width:0
+}
+#labDesk{overflow:hidden}
+body.orrery #labDesk{background:#fffdf1;box-shadow:var(--rim);border-radius:22px}
+body.orrery #lab #labDesk header,body #lab header{
+ background:linear-gradient(109deg,#ddf5dc,#f0f9dc);border-bottom:1px solid #ccdfbd;
+ color:var(--pine);box-shadow:none;gap:6px
+}
+body.orrery #lab header::before{
+ background:var(--models) calc(1 / 7 * 100%) 50%/800% 500% no-repeat;
+ box-shadow:none;border-radius:0;filter:drop-shadow(0 2px 2px #53703941)
+}
+body.orrery #lab header>b,body #lab header>b{font:850 clamp(15px,1.36vw,20px) var(--round);letter-spacing:.01em}
+body.orrery #lab header [data-act=labExit],body.orrery #lab header .labSwitch{color:#426356;background:none}
+body.orrery #lab header .heroOpen{font-weight:750}
+body.orrery #lab :is(select,input[type=number]),#lab :is(select,input[type=number]),#labInspect select{
+ color:var(--pine);background:#fffff9;border:1px solid #c0d8c6;box-shadow:inset 0 2px 3px #60855f10;
+ border-radius:9px;font-family:var(--round)
+}
+body.orrery #lab :is(select:hover,input[type=number]:hover){border-color:var(--mint)}
+body.orrery #lab option{background:#fffef6;color:var(--pine)}
+body.orrery #lab :is(.heroWave,.heroWave select,.heroSeek select,.scenePicker select,.labValue){
+ background:#fafced;color:var(--pine)
+}
+body.orrery #lab .scenePicker select{font-weight:800;letter-spacing:.01em;font-size:14px;text-shadow:none}
+body.orrery #lab .scenePicker button{background:#e0f2df;color:var(--mint-dark)}
+body.orrery #lab .labScroll,body.orrery #labInspect,#labDesk .labScroll,#labInspect{scrollbar-color:#91b8a2 transparent}
+body.orrery #lab .labFiles{background:none;border-color:#d4e2d7}
+#lab input[type=range],body.orrery #lab input{accent-color:#0d9e7f;cursor:pointer}
+body.orrery #lab .heroWave{border:0;background:#e2f0db;border-radius:12px}
+body.orrery #lab .heroWave select{background:#fffff5}
+body.orrery #lab .studio button,body.orrery #lab .labFiles button,#labDesk .labFiles button,
+body.orrery #lab :is(.labLevels,.pileStrip,.labBranches,.labChoice,.mounts,.mixSelect,.labExtras) button,
+body.orrery #lab .line,#lab .labToolbar button,.labChoice button,#lab .labActions button,#labInspect .inspectActions button{
+ color:var(--pine);background:#e3f2df;border-color:transparent;border-radius:9px;box-shadow:none
+}
+body.orrery #lab .studio button:is([aria-expanded=true],[aria-pressed=true]),body.orrery #lab .studio button:hover,
+body.orrery #lab .studio button:enabled:hover,body.orrery #lab #labDesk button[aria-pressed=true]:not([data-act=labHero]),
+body.orrery #lab .labToolbar button[aria-pressed=true],#lab .labToolbar button[aria-pressed=true],body #labInspect .inspectActions button[aria-pressed=true],
+#lab button[aria-pressed=true]{
+ background:#17846e;color:#fffef5;box-shadow:inset 0 -2px #09665963;border-color:transparent;text-shadow:none
+}
+body.orrery #lab #studioEdit:not([hidden]){
+ background:#eff6e8;border:0;border-radius:12px;color:var(--pine);margin-top:4px
+}
+#lab .studioGrid [data-land]::before{content:"";display:block;width:11px;height:11px;border-radius:50%;background:var(--tone,#71c265);
+ box-shadow:0 0 0 1px #fffdf3}
+[data-land=nave]{--tone:#ffadad}[data-land=titan]{--tone:#ee9a36}[data-land=library]{--tone:#52b696}
+[data-land=sea]{--tone:#fc715a}[data-land=babel]{--tone:#3a694a}[data-land=moon]{--tone:#a58cdd}
+body.orrery #lab nav{border-color:#c0d8be;background:#fffdf0;border-radius:10px}
+body.orrery #lab #labDesk nav button{color:var(--haze);box-shadow:none;font-weight:680;background:transparent;border-radius:8px}
+body.orrery #lab #labDesk nav button[aria-pressed=true]{color:var(--mint-dark);background:#d9f2de;box-shadow:none;border:0}
+body.orrery #lab .heroList{isolation:isolate;transform:translateZ(0);background:#fffdf1;gap:6px;margin:9px 0}
+body.orrery #lab #labDesk .heroList button{
+ background:color-mix(in srgb,var(--badge) 14%,#ffffef);
+ border:1px solid #d4ddbd;box-shadow:0 2px #dae4c6;color:var(--pine);border-radius:14px;
+ padding-bottom:3px;font:700 12px/1.3 var(--round);text-shadow:none;overflow:hidden;
+}
+body.orrery #lab .heroList button[data-arg]::before,body.orrery #lab .heroList button:hover::before,
+body.orrery #lab .heroList button[aria-pressed=true]::before{
+ width:auto;height:79%;top:2%;bottom:auto;left:0;right:0;margin-inline:auto;
+ transform:none;opacity:1;filter:none;transition:none;clip-path:inset(1%);
+ background:var(--models) var(--toy) / 800% 500% no-repeat;aspect-ratio:1;border-radius:20%
+}
+body.orrery #lab #labDesk .heroList button::after{
+ content:"";inset:72% 0 0;width:100%;height:auto;transform:none;
+ border:0;background:#fffdf0;box-shadow:none;clip-path:none;
+}
+body.orrery #lab #labDesk .heroList button[aria-pressed=true]{
+ background:#b6f0c2;border:1px solid #0c956f;box-shadow:0 3px 0 #158865;
+ color:white
+}
+body.orrery #lab #labDesk .heroList button[aria-pressed=true]::after{background:#158865;border:0;inset:74% 0 0}
+body.orrery #lab #labDesk .heroList button[data-arg=""]::before{
+ display:block;inset:36% auto auto 50%;margin:0;width:35%;height:0;padding-bottom:35%;border-radius:50%;border:2px dashed #77a687;
+ background:none;transform:translate(-50%,-50%)
+}
+body.orrery #lab #labDesk .heroList button:enabled:hover{border-color:var(--mint);transform:translateY(-2px)}
+body.orrery #lab .heroBio{color:var(--pine);background:none;text-shadow:none}
+body.orrery #lab .heroBio b{color:var(--mint-dark);font:840 14px var(--round)}
+body.orrery #lab :is(.heroLabels,.heroBase,.heroLog,.heroCompare,.physical,.branchTuning,.heroOutcome,.heroRule){
+ background:#e9f3df;border-color:transparent;color:var(--pine);border-radius:10px;
+}
+body.orrery #lab :is(.physical summary,.labChoice b,.branchTuning,.heroLabels b,.heroCompare tbody,.heroSkillRow details[open]){
+ color:var(--pine);text-shadow:none
+}
+body.orrery #lab .heroSkillRow{border-color:#d6e5cc;background:none}
+body.orrery #lab .heroSkillRow summary{color:var(--pine);font-weight:720}
+body.orrery #lab .heroSkillRow summary b:before{background:none;color:#427961}
+body.orrery #lab .heroSkillRow summary em{font-weight:850;color:#865414}
+body.orrery #lab .heroSkillRow .ultimate{background:#ffedbe;border:0;padding:2px 5px;color:#955b09;font-weight:800}
+body.orrery #lab .heroSkillRow .sigil{color:#0d8d6c}
+body.orrery #lab .heroPriority button{color:var(--mint);background:transparent}
+body.orrery #lab :is(.heroRule,.heroCompare caption,.heroCompare thead,.heroSkillRow summary span){color:#53736a}
+body.orrery #lab .heroCompare tr.active{background:#ccebd1}
+body.orrery #lab .labActions,#lab .labActions{background:#f8f9e8;border:0;border-top:1px solid #d8dfc8;padding-bottom:10px}
+body.orrery #lab .labActions button{border-radius:12px;background:#e6eede;color:#325746;border:1px solid #cedebe;box-shadow:0 2px #bcd4bd}
+body.orrery #lab .labActions button[data-act=labCue]{color:#087457;background:#d5f1d1;border:0;box-shadow:0 2px #abcaa6}
+body.orrery #lab .labActions button[data-act=labRun],#lab button.primary,#hud #go,#options button.primary,#pane button.primary{
+ background:var(--amber);color:#663f0d;border:1px solid #fff0b7;box-shadow:0 3px 0 #c38c3e,inset 0 2px 0 #fffffc54;
+ text-shadow:none;font-weight:790;border-radius:13px
+}
+body.orrery #lab .labActions button[data-act=labRun] .icon{color:inherit}
+body.orrery #lab #heroStrip{background:var(--sheet);border-top:0;border-radius:17px}
+body.orrery #lab #heroStrip .heroName{font-weight:850;color:var(--mint-dark)}
+body.orrery #lab .heroName:before{
+ background:var(--models) var(--toy) / 800% 500% no-repeat,#dcf3d6;border:2px solid #fffef2;
+ box-shadow:0 2px 7px #204f3333
+}
+body.orrery #lab #heroStrip .heroMove{color:var(--mint-dark);border-color:#7fb69a}
+body.orrery #lab #heroStrip .heroMove[aria-pressed=true]{color:white;background:#008a71}
+body.orrery #lab .heroHealth{color:var(--pine)}
+body.orrery #lab .heroHealth:before{background:#c8dfc2;border-radius:4px}
+body.orrery #lab .heroHealth i{background:var(--fern);border-radius:4px;box-shadow:none}
+body.orrery #lab .heroTimers>div{color:var(--pine);background:none}
+body.orrery #lab .heroTimers b,body.orrery #lab .heroTimers .casting{color:#985519}
+body.orrery #lab .heroTimers i{background:#edb03d;box-shadow:none}
+body.orrery #lab .labToolbar,body.orrery #lab:not(.folded) .labToolbar,body.orrery #lab.folded .labToolbar{
+ border:0;padding:4px;border-radius:16px;background:#fffef1;color:var(--pine);box-shadow:var(--rim)
+}
+body.orrery #lab.folded~#labInspect{background:#fffef1}
+@media(max-width:799px){
+ body.orrery #lab:not(.folded) .labToolbar,body.orrery #lab.folded .labToolbar{padding:1px 4px}
+ body.orrery #lab .labToolbar button,body.orrery #lab:not(.folded) .labToolbar button{min-height:32px;min-width:31px}
+}
+body.orrery #lab .labToolbar button{background:none;color:var(--pine);transition:none}
+#lab:has([data-act="labPause"][title="继续"]) :is(button,select,input,summary),
+#lab:has([data-act="labPause"][title="继续"]) button::before,
+#lab:has([data-act="labPause"][title="继续"]) button::after{transition:none;animation-play-state:paused}
+body.orrery #lab .labToolbar button[aria-pressed=true]{background:#0d866e;color:#ffffef}
+body.orrery #lab .labToolbar button[data-act=labPause]:enabled{color:#13826e}
+body.orrery #labTime{color:var(--pine);font-family:var(--round)}
+body.orrery #lab #labReport{border:0;background:var(--sheet);border-radius:18px;box-shadow:var(--rim)}
+body.orrery #lab .labTitle,body.orrery #lab .labTitle button{background:none;color:var(--pine)}
+body.orrery #lab .labTitle :is(span,.icon,i){color:var(--mint-dark)}
+body.orrery #lab .labFigures>div{border-color:#d8e3ce;color:#517063}
+body.orrery #lab .labFigures b,body.orrery #lab .labFigures :first-child b{color:var(--pine);font-family:var(--round)}
+body.orrery #lab .labFigures small,body.orrery #lab .lastLab{color:#557165}
+body.orrery #labInspect{border:1px solid #9fc6a8;color:var(--pine);background:var(--sheet)}
+body.orrery #labInspect.inspectFoe{border-color:#fbb699}
+body.orrery #labInspect .unitLife{background:#d3e7de}
+body.orrery #labInspect .unitLife i{background:#18b389}
+body.orrery #labInspect.inspectFoe .unitLife i{background:#f77c55}
+body.orrery #labInspect :is(.inspectHead,.inspectStats,.inspectStats b){color:var(--pine);border-color:#d3e4d2}
+body.orrery #labInspect .inspectActions button{color:var(--mint-dark);background:#e2f3d9;border:0}
+body.orrery :is(#overdriveInfo,.inspectBoost),body.orrery #labInspect .inspectBoost.rateUp{
+ background:#dff9d4;color:#006844;border-color:#84bf7f;border-radius:9px
+}
+body.orrery #lab button:enabled:hover:not([data-act=labHero]),body.orrery #labInspect button:enabled:hover{
+ background-color:#ccedcf;box-shadow:0 2px #659d7a;color:#095b48;filter:none
+}
+body.orrery #lab .labActions button[data-act=labRun]:enabled:hover{background:var(--amber);color:#72420c;box-shadow:0 3px #c38c3e;filter:brightness(1.06)}
+body.orrery #lab details summary:hover{background:#dbefcf;color:var(--mint-dark)}
+/* Ordinary maps, campaign dialogues and upgrade book. */
+#hud .tools,#bottomBar .tools,#readout,#phaseBar,#omen,#options,#devControls,#trigger,#dialog{
+ background:var(--sheet);color:var(--pine);border-radius:17px;border:0;
+ box-shadow:var(--lift-shadow),inset 0 0 0 2px #fffff4
+}
+#hud .tools,#bottomBar .tools{padding:4px 7px}
+#hud #mapName{padding-left:6px;font-weight:850}
+#hud #meter{font-weight:780}
+#hud button,#bottomBar button,#labEntry,#devControls button,#pane button,#options button{border-radius:12px}
+#phaseBar,#readout{padding:6px 13px;font-weight:650}
+#readout:empty{display:none}
+#hud #devControls{border-radius:15px;padding:4px}
+#devControls #labEntry{background:var(--blue);color:white}
+#devControls button{background:none;color:var(--pine)}
+#dialog{border-radius:24px;box-shadow:0 6px 0 #a5c096,0 22px 60px #103d2f45;scrollbar-color:#9ebe9d transparent}
+#dialog::backdrop{background:#123a32a8;backdrop-filter:blur(7px)}
+#pane .row button,#options .row button,#pane .pick,#pane .choice{border-radius:12px}
+#pane .blueprint{background:linear-gradient(165deg,#0a8069,#154842);border-radius:18px}
+#pane .fieldEntry canvas{width:70px;background-color:#e7f3d6;flex:none;border-radius:14px}
+#pane .angelPage{border-radius:17px;background:linear-gradient(120deg,#fff7dd,#edf6dc)}
+#pane .angelPaint,#pane .sealed{border-radius:17px;position:relative;background:#f2dfae;outline:0;box-shadow:none}
+#pane .angelPaint{background:radial-gradient(ellipse at 52% 46%,#fffddc 20%,#d8f4ee 53%,#91c8d5);box-shadow:inset 0 0 0 3px #fffffd,inset 0 0 0 5px #f5cd78}
+#pane .angelPaint.bell{background:radial-gradient(ellipse at 52% 46%,#ffffe9 20%,#ffe1b5 52%,#ecaa88)}
+#pane .angelPaint:after{content:"";position:absolute;inset:0;background:var(--archive) 0 0/200% 100% no-repeat;filter:drop-shadow(0 3px 2px #6b52233a)}
+#pane .angelPaint.bell:after{background-position:100% 0}
+#trigger{padding:8px 14px}
+@media(max-width:930px){
+ #hud .tools,#bottomBar .tools{padding:2px 4px}
+ #hud #devControls{padding:1px}
+ #phaseBar,#readout{padding:3px 7px}
+ body.orrery #lab #labDesk .heroList button{font-size:11px}
+ #hud .tools {gap:3px}
+}
+@media(max-width:680px){
+ #pane .fieldEntry canvas{width:52px}
+ #hud .tools,#bottomBar .tools,#phaseBar,#readout{border-radius:12px;padding:2px 4px}
+ #labDesk{border-radius:17px}
+ #hud #mapName{padding-left:1px}
+ body.orrery #lab #labDesk .heroList button::after{inset:67% 0 0}
+ body.orrery #lab #labDesk .heroList button[aria-pressed=true]::after{inset:69% 0 0}
+}

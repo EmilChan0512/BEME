@@ -2,7 +2,7 @@
 // A common playable causeway, six illustrated horizons. Cache the masonry and
 // the distant architecture separately so panning the board never repaints a city.
 const Realms=(()=>{
- const labels={orrery:'群青星仪',nave:'倒悬教堂',titan:'巨人遗骸',library:'无尽书库',sea:'受难之海',babel:'巴别塔外壁',moon:'月球墓园'}
+ const labels=presentation.realms||{orrery:'群青星仪',nave:'倒悬教堂',titan:'巨人遗骸',library:'无尽书库',sea:'受难之海',babel:'巴别塔外壁',moon:'月球墓园'}
  const palette={
   nave:['#532236','#f8a24b','#ffdb83','#ae4459'],
   titan:['#354942','#e3c477','#aedbc4','#739377'],
@@ -11,7 +11,7 @@ const Realms=(()=>{
   babel:['#2e4954','#ffbc6c','#ffe699','#cb8760'],
   moon:['#37316a','#bca8ed','#abffff','#5783ca']
  }
- const key='fold.art.orrery.v1.realm',sky=document.createElement('canvas')
+ const key=typeof FoldProfile==='undefined'?'fold.art.orrery.v1.realm':FoldProfile+'realm',sky=document.createElement('canvas')
  let current='orrery',cache='',g,rand
  const requested=new URLSearchParams(location.search).get('realm')
  try{const id=localStorage.getItem(key);if(Object.hasOwn(labels,id))current=id}catch{}

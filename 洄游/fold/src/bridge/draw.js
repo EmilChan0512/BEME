@@ -1,6 +1,6 @@
 'use strict'
 const deck=Bridge.Z,bridgeY=Bridge.Y
-const cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'
+const {cobalt='#102db4',violet='#622992',dark='#242633',milk='#fbfafc'}=presentation.palette||{}
 const screenPt=(p,extra=0)=>project(p.x,p.y,(p.z||0)+extra)
 const offset=(p,x,y)=>[p[0]+x,p[1]+y]
 function bridgeCamera(){
@@ -166,6 +166,7 @@ function raised(z,draw){
  try{draw()}finally{origin[2]=base;shadows.n=n}
 }
 function paintPad(p,hot){
+ if(sceneRenderer?.pad?.(p,hot))return
  const a=screenPt(p,.05),r=clamp(S*.47,stage.field?6:10,25),col=hot?cobalt:stage.map==='spire'&&!p.z&&!p.wall?milk:dark
  if(p.wall){
   const side=p.face==='left'
@@ -286,12 +287,18 @@ function bridgeFX(s){
  }
 }
 function bridgeScene(s,time,opt){
- Oddities.paint(s,time)
+ if(!sceneRenderer)Oddities.paint(s,time)
  ctx.clearRect(0,0,W,H)
  ctx.lineJoin='round';ctx.lineCap='round'
  const plan=s.phase==='plan'
  const covered=s.enemies.some(e=>e.z<deck&&Math.abs(e.y-bridgeY)<1.8&&Math.abs(e.x)<2)
  const glass=opt.peek||covered||(!s.hero.z&&Math.abs(s.hero.y-bridgeY)<1.5&&Math.abs(s.hero.x)<1.8)
+ if(sceneRenderer){
+  if(sceneRenderer.frame(s,time,opt,glass))return
+ }else bridgeModels(s,time,opt,plan,glass)
+ bridgeOverlay(s,time,opt,plan,glass)
+}
+function bridgeModels(s,time,opt,plan,glass){
  if(s.field)fieldModel(s,time,opt)
  else causeway(s,glass)
  if(s.map==='mine')raised(deck,()=>mineModel(s,time))
@@ -367,6 +374,8 @@ function bridgeScene(s,time,opt){
  if(!s.lab)raised(s.hero.z,()=>pilot(s,time,S>34,1.09))
  else if(s.hero.role)HeroArt.model(s,time)
  flush(n)
+}
+function bridgeOverlay(s,time,opt,plan,glass){
  if(s.field)fieldMarks(s,plan,opt)
  else if(plan||opt.peek||s.open){
   if(plan||opt.peek){

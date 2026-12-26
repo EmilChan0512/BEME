@@ -295,6 +295,7 @@ const Firmament=(()=>{
  }
  function floor(s,c){
   const h=s.hero,color=Orrery.style(h.role).color,t=s.t,r=Heroes.profile(s).reach
+  const effects=sceneRenderer?.effects||{}
   c.save()
   const loop=(x,y,r,stroke,w,fill)=>{
    c.beginPath();c.arc(x,y,r,0,TAU)
@@ -304,7 +305,7 @@ const Firmament=(()=>{
   if(LabUI.heroTab()||LabInspect.current()===h||HeroDesk.aiming()){
    c.setLineDash([.107,.14]);c.lineWidth=.037
    const dim=s.phase==='fight'&&!HeroDesk.aiming()
-   const reachColor=h.role==='smith'?'#81e2e9':color
+   const reachColor=effects.reach||(h.role==='smith'?'#81e2e9':color)
    loop(h.x,h.y,r,reachColor+(dim?'8a':'cc'),Math.max(.031,1.06/S),reachColor+(dim?'04':'0b'))
    if(h.role==='oath'&&!h.unsealed){
     const x=Heroes.profile(s).skills.verdict.line
@@ -313,8 +314,8 @@ const Firmament=(()=>{
    c.setLineDash([])
   }
   const home=Math.max(.688,8/S)
-  loop(h.x,h.y,home,'#130f26',.105,color+'38')
-  loop(h.x,h.y,home,color,.068)
+  loop(h.x,h.y,home,effects.outline||'#130f26',effects.width??.105,effects.fill||color+'38')
+  loop(h.x,h.y,home,effects.rim||color,effects.rimWidth??.068)
   loop(h.x,h.y,home*.859,shine,.038)
   for(const z of h.zones){
    if(z.k==='swarm')continue
@@ -322,7 +323,7 @@ const Firmament=(()=>{
    const r=z.p.radius,vortex=z.k==='vortex',winter=z.k==='winter'
    c.save();c.translate(z.x,z.y)
    const tint=c.createRadialGradient(0,0,0,0,0,r)
-   tint.addColorStop(0,vortex?'#140727dd':winter?'#77dbffc5':'#452a97bb')
+   tint.addColorStop(0,effects[z.k]||(vortex?'#140727dd':winter?'#77dbffc5':'#452a97bb'))
    tint.addColorStop(.6,color+'26');tint.addColorStop(1,color+'67')
    loop(0,0,r,color,.039,tint)
    c.rotate((t-z.at)*(vortex?3:.41))
