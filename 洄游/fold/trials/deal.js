@@ -10,6 +10,14 @@ const TrialDeal = (() => {
     $('explain').setAttribute('aria-expanded',String(open))
     $('explain').textContent=open?'收起效果':'查看效果'
   }
+  function cost(j) {
+    const r=TrialChoice.redraw(j)
+    if (!r) return ''
+    if (r.status==='earlier') return '换牌已在第一手用掉'
+    if (r.status==='spent') return '换牌已用 · 新换入 '+r.fresh+' 件'+(r.kept.length?' · 重复 '+r.kept.length+' 件':'')
+    if (r.step===1) return '换牌全局一次 · 可留到第二手'
+    return '现在换牌 · 新候选 '+r.fresh+' 件 · 重复 '+(3-r.fresh)+' 件'
+  }
   function draw(j,choose,swap) {
     busy=false
     const plan=G.plan(j), step=j.rounds.length, hand=G.hand(j), previous=j.rounds.at(-1).result
@@ -26,6 +34,9 @@ const TrialDeal = (() => {
     $('explain').onclick=()=>describe($('cardInfo').hidden)
     $('replace').hidden=!G.canSwapHand(j)
     $('replace').innerHTML=A.icon('shuffle')+'换牌 · 1'
+    $('redrawNote').textContent=cost(j)
+    $('redrawNote').hidden=!$('redrawNote').textContent
+    $('replace').setAttribute('aria-describedby','redrawNote')
     $('replace').onclick=()=>{ if (!busy) swap() }
     $('hand').onclick=e=>{
       const button=e.target.closest('button[data-card]')

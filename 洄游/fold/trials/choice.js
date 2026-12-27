@@ -20,6 +20,29 @@ const TrialChoice = (() => {
     f.options.course=D.course(j.options)==='charge'?'air':'charge'
     return G.restore(f)
   }
+  function redraw(j) {
+    if (G.phase(j)!=='pick') throw Error('需要待选的手牌')
+    if (j.options.supply!=='reroll') return null
+    const step=j.rounds.length
+    if (j.reroll && j.reroll!==step) return {status:'earlier',step:j.reroll}
+    // Predict only the size of the overlap. Do not deal the new hand.
+    if (!j.reroll) return {status:'ready',step,fresh:Math.min(3,D.eligible(j.options,j.picks).length-3)}
+    const current=G.hand(j), old=D.draw(j.options,j.picks)
+    const added=current.filter(k=>!old.includes(k))
+    return {status:'spent',step,old,current,fresh:added.length,added,
+      kept:old.filter(k=>current.includes(k)),removed:old.filter(k=>!current.includes(k))}
+  }
+  function previousTable(j,wave,delta=0) {
+    if (redraw(j)?.status!=='spent') throw Error('这一手未换牌')
+    return {...table({...j,reroll:0},wave,delta),live:false}
+  }
+  function revisit(source,step) {
+    if (source.reroll!==step || !source.rounds[step]) throw Error('请等换牌后的战斗结束再复试')
+    const j=snapshot(source,step)
+    if (redraw(j)?.status!=='spent') throw Error('无法回顾换牌')
+    const {rail,mortar}=j.rounds.at(-1).tape.plan
+    return G.restore({...G.file(j),reroll:0,rail,mortar})
+  }
   function best(rows) {
     const choices=rows.filter(row=>row.id)
     if (choices.some(row=>row.options.some(x=>x.result.status==='timeout'))) return []
@@ -55,5 +78,5 @@ const TrialChoice = (() => {
     if (!a.best.length || !b.best.length) return null
     return a.best.every(id=>!b.best.includes(id))
   }
-  return {offsets,threats,snapshot,other,simulate,table,best,disjoint}
+  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,simulate,table,best,disjoint}
 })()

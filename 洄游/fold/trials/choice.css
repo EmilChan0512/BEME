@@ -2,6 +2,18 @@
 #dealControls button { min-height:43px; font-size:14px; padding-inline:10px }
 #decision,#flipThreat { color:var(--gold) }
 #dealNote { color:var(--cyan); margin-top:8px; font-size:13px }
+#redrawNote { color:var(--pale); line-height:1.6; font-size:13px; margin-top:7px }
+#redrawPast { margin:10px 0 16px; border-block:1px solid var(--rule); padding:0 8px }
+#redrawPast summary { color:var(--gold); padding:12px 0; font-size:14px; line-height:1.4; cursor:pointer }
+#redrawPast dl { margin:0 0 10px; font-size:14px }
+#redrawPast dl div { display:grid; grid-template-columns:60px minmax(0,1fr); padding:4px 0; line-height:1.6 }
+#redrawPast dt { color:var(--pale) }
+#redrawPast dd { margin:0 }
+#redrawPast dl div:nth-child(3) dd { color:var(--cyan) }
+#redrawBack { margin-bottom:12px; font-size:14px }
+#handSwitch { display:flex; align-items:center; justify-content:center; margin-bottom:14px }
+#handSwitch button { flex:1; min-height:41px; color:var(--pale); border-bottom:2px solid #57769d }
+#handSwitch [aria-pressed=true] { color:var(--gold); border-color:currentColor; background:linear-gradient(transparent,#cd9a4a22) }
 #fromFinish { margin-bottom:18px }
 #sheet[data-view=choice] { width:min(94vw,660px) }
 #turns,#snapshotHand,#choiceActions { display:flex; align-items:center; justify-content:center; gap:12px }
@@ -32,6 +44,9 @@
 #trialResult small { font-size:13px; color:#c2daee }
 #trialResult small:empty { display:none }
 @media(max-width:600px) {
+  #redrawPast summary,#redrawPast dl { font-size:13px }
+  #redrawPast dl div { grid-template-columns:53px minmax(0,1fr) }
+  #redrawNote { font-size:12px }
   #trialFilters { gap:8px }
   #trialFilters .setting { grid-template-columns:1fr; font-size:13px }
   #turns button { font-size:14px }
@@ -44,6 +59,10 @@
   #dealControls button { font-size:13px; padding-inline:5px }
   #fromFinish { margin-bottom:12px }
   #pressures .buttons button { padding-inline:12px; font-size:14px }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #redrawNote { font-size:12px; margin-top:1px }
+  #reward:has(#redrawNote:not([hidden])) #dealControls button { min-height:34px }
 }
 #sheet[data-view=timing] { width:min(95vw,660px) }
 #sheet[data-view=timing] #sheetBody { --gutter:25px; padding-bottom:0; scroll-padding-bottom:92px }
