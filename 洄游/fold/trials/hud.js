@@ -118,6 +118,8 @@ const TrialHUD = (() => {
   function tick(app) {
     const r=app.run(), live=app.live(), wall=Bridge.on(stage,'wall')
     if (app.growth()) {
+      const j=app.journey()
+      if (j.options.trial) set('waveLine',TrialNextPanel.status(j,r))
       set('coreHP',stage.hp+' / '+G.capacity)
       $('coreFill').style.width=100*stage.hp/G.capacity+'%'
       $('coreVital').classList.toggle('critical',stage.hp<=6)

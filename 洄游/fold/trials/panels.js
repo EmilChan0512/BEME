@@ -59,8 +59,10 @@ const TrialPanels = (() => {
   }
   function setup(app,draft) {
     const j=app.journey(), o=structuredClone(draft || j.options)
+    if (o.trial) return TrialNextPanel.open(app)
     open('三潮组局',
-      '<p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
+      '<div class="setupIntro"><p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
+      '<button id="nextSetup" class="minor">局间成长</button></div>'+
       '<div class="settings">'+select('exercise','复试预设',presetLabels,identify(o))+
       '<p id="exerciseHint" role="status" hidden></p>'+
       '<label class="setting"><span>局号</span><span class="seedField"><input type="number" min="0" max="4294967295" step="1" inputmode="numeric" id="seed" value="'+o.seed+'">'+
@@ -83,6 +85,7 @@ const TrialPanels = (() => {
       $('poolInfo').textContent=!ok?'局号需为 0 至 4294967295 之间的整数。':!ready?'需要选带六件，已选 '+o.pack.length+' 件。':
         '疾刺先行　→　'+(D.course({...o,pack:o.profile==='packed'?o.pack:D.base})==='air'?'浮翼混编　→　撞角冲锋':'撞角冲锋　→　浮翼混编')
       $('create').disabled=!ready
+      $('nextSetup').disabled=!ok
       $('showOdds').disabled=!ready
     }
     function deck() {
@@ -117,6 +120,7 @@ const TrialPanels = (() => {
       deck()
     }
     $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
+    $('nextSetup').onclick=()=>TrialNextPanel.open(app,o)
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]

@@ -119,8 +119,9 @@ const TrialJournal = (() => {
     const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
     const parts=growth?j.picks:p.parts
     const run=record.scene.run
-    const hint=run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
-      growth?' · '+D.courses[D.course(j.options)]:' · 布防'
+    const hint=(run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
+      growth?' · '+D.courses[D.course(j.options)]:' · 布防')+
+      (growth && j.options.trial?' · '+TrialNextPanel.label(j.options):'')
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
     return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
       '</b><small>'+labels(parts)+hint+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
@@ -233,7 +234,9 @@ const TrialJournal = (() => {
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
       '<button class="minor" id="compareRecord">对照另一份</button>'+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
-      '<p>'+info+'</p><p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
+      '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
+        K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
+      '<p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
         '<details><summary>布防方案</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details>')+
       '<h3>人工意见 · '+L.decisions[notes.decision]+'</h3>'+
@@ -266,5 +269,6 @@ const TrialJournal = (() => {
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }
-  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null)}
+  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null),
+    trialHistory:()=>TrialNext.history(records)}
 })()

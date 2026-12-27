@@ -17,6 +17,8 @@ const TrialDeal = (() => {
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
     $('flipThreat').hidden=step!==1
     $('dealNote').hidden=true
+    $('trialDeal').hidden=!j.options.trial
+    $('trialDeal').textContent=TrialNextPanel.note(j,hand)
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -54,6 +56,9 @@ const TrialDeal = (() => {
         '</span><b>漏伤 '+r.leaks+'</b></li>').join('')+'</ol>':'')
     $('retry').textContent=j?'重布本潮':'返回布防'
     $('fromFinish').hidden=!j?.picks.length
+    $('nextFinish').hidden=!j
+    $('nextResult').hidden=!j?.options.trial
+    $('nextResult').textContent=j?TrialNextPanel.note(j):''
     $('restart').textContent=j?'同种子再来':'再次试打'
     if (!result.open) result.showModal()
   }

@@ -6,7 +6,13 @@ const entry = path.resolve(__dirname,'../trials/build.cjs')
 assert.ok(fs.existsSync(entry),'需要独立的折阵试炼场离线构建入口')
 const {page,output,html} = require(entry)
 const {scripts} = require('../trials/engine.cjs')
-const doc = html(),{js,css} = page()
+const doc = html(),{js,css,template} = page()
+// Dynamic sheets coexist with the permanent dialogs. A repeated literal id
+// would send querySelector and getElementById to whichever is mounted first.
+const ids=s=>Array.from(s.matchAll(/\sid="([a-zA-Z][\w-]*)"/g),m=>m[1])
+const permanent=ids(template)
+assert.equal(new Set(permanent).size,permanent.length,'固定页面标识重复')
+assert.deepEqual(ids(js).filter(id=>permanent.includes(id)),[],'弹窗与固定页面标识冲突')
 assert.ok(js.includes(scripts()),'浏览器与离线测算必须运行同一份战斗和试验脚本')
 assert.ok(js.includes("const FoldProfile='fold.trials.v1.'"))
 const forbidden = /const (?:Game|Letters|Crossing)\b|fold\.(?:crossing|art\.orrery|bridge\.lab)\./

@@ -320,6 +320,7 @@ const TrialsApp = (() => {
   $('settings').onclick=()=>{ if (live()) pause(true); TrialPanels.options(app) }
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
+  $('nextFinish').onclick=()=>TrialNextPanel.open(app)
   $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
   $('flipThreat').onclick=()=>{
     if (growth() && phase()==='pick' && journey().rounds.length===1) {

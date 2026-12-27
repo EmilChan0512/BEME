@@ -721,6 +721,78 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
   #timingEvents>* { min-height:44px; font-size:12px }
   #sheet[data-view=timing] .buttons { gap:9px }
   #sheet[data-view=timing] .buttons button { font-size:14px; padding:0 13px }
+}
+.setupIntro { display:flex; gap:14px; align-items:center }
+#sheetBody .setupIntro p { margin:0; flex:1 }
+#nextSetup { font-size:14px; padding-inline:13px }
+#sheet[data-view=next] { width:min(95vw,724px) }
+#sheet[data-view=next] #sheetBody { --pad:25px; padding-bottom:0; scroll-padding-bottom:93px }
+.nextChoice,.nextConfig { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.nextChoice button {
+  display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto auto; gap:2px 12px;
+  text-align:left; background:linear-gradient(105deg,#25325288,#10234266); color:var(--pale);
+  border:1px solid #7298be80; border-radius:6px; padding:14px 16px; font-weight:400; font-size:14px;
+}
+.nextChoice button[aria-pressed=true] {
+  border-color:var(--tint); color:var(--cream); box-shadow:inset 0 0 0 3px #0d1a35,inset 0 0 0 4px var(--tint);
+  background:radial-gradient(ellipse at 22% 50%,#3c4977,#172b51 65%,#0b1d3a)
+}
+.nextChoice strong { font:700 20px var(--serif); color:var(--tint); letter-spacing:.09em }
+.nextChoice .gem { width:56px; height:56px; grid-row:1/4 }
+.nextChoice small { color:var(--pale); font-size:12px; line-height:1.7 }
+#sheetBody #nextGoal { color:var(--cream); border-left:2px solid var(--gold); padding-left:12px; margin:16px 0 }
+.nextConfig { gap:10px 24px }
+.nextConfig>div { display:grid; gap:10px }
+.nextConfig .setting { grid-template-columns:72px minmax(0,1fr) }
+#sheetBody #nextHint { font-size:13px; margin:14px 0 10px }
+#nextOdds table { width:100%; border-collapse:collapse; text-align:center; font-size:14px }
+#nextOdds th { font-weight:400; color:var(--pale) }
+#nextOdds th,#nextOdds td { border-top:1px solid #7996b744; padding:7px }
+#nextOdds .current { background:#43859735; color:var(--cyan); font-weight:700 }
+#nextOdds .current th { color:var(--cyan); font-weight:700 }
+#nextRules summary { cursor:pointer; font-size:13px; color:var(--gold); line-height:1.6; padding:12px 0 }
+#sheetBody #nextRules p { font-size:13px }
+#sheet[data-view=next] footer {
+  display:flex; justify-content:center; align-items:center; gap:14px; position:sticky; z-index:1; bottom:0;
+  margin:4px calc(-1 * var(--pad)) 0; padding:12px var(--pad) max(16px,env(safe-area-inset-bottom));
+  border-top:1px solid var(--rule); background:linear-gradient(160deg,#112645,#0b1a34); box-shadow:0 -10px 16px #0715366e
+}
+#sheet[data-view=next] #tryNext { flex:1; max-width:255px }
+.trialNote { color:var(--cyan); max-width:min(94%,570px); margin:12px auto 0; line-height:1.65; font-size:14px }
+#nextResult { margin:-18px auto 18px }
+.again { display:flex; gap:12px; justify-content:center }
+.again:has(button:not([hidden])) { margin-bottom:17px }
+.again #fromFinish { margin-bottom:0 }
+#nextFinish { color:var(--cyan); border-color:#79d6d482 }
+@media(max-width:675px) {
+  .nextChoice { gap:10px }
+  .nextChoice button { display:flex; flex-direction:column; gap:3px; padding:12px 4px; font-size:13px }
+  .nextChoice strong { font-size:17px }
+  .nextChoice .gem { width:36px; height:36px }
+  .nextChoice small { white-space:normal; text-align:center }
+  .nextConfig { grid-template-columns:minmax(0,1fr) }
+  #nextOdds table { font-size:13px }
+  #nextOdds th,#nextOdds td { padding:6px 3px }
+  .trialNote { font-size:13px }
+  #sheet[data-view=next] footer { gap:9px }
+  #sheet[data-view=next] footer button { padding-inline:12px; font-size:14px }
+}
+@media(max-width:570px) {
+  #sheet[data-view=next] #sheetBody { --pad:16px }
+  #sheetBody .setupIntro p { font-size:13px }
+  #nextSetup { padding-inline:9px }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #sheet[data-view=next] footer { padding-block:6px }
+  #sheet[data-view=next] footer button { min-height:40px }
+  #sheet[data-view=next] #sheetBody { scroll-padding-bottom:66px }
+  .nextChoice button { display:grid; grid-template-columns:auto 1fr; column-gap:10px; padding:8px 12px }
+  .nextChoice small { text-align:left }
+  .nextConfig { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .nextConfig .setting { grid-template-columns:60px minmax(0,1fr); font-size:13px; gap:4px }
+  .trialNote { margin-top:5px; font-size:12px }
+  #nextResult { margin:-5px auto 8px }
+  .again:has(button:not([hidden])) { margin-bottom:9px }
 }</style>
 </head>
 <body id="lab">
@@ -821,6 +893,7 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
     <p id="waveClear"></p>
     <h2 id="giftTitle">择一强化</h2>
     <div id="nextFoes" aria-live="polite"></div>
+    <p class="trialNote" id="trialDeal" hidden></p>
     <div id="hand"></div>
     <div id="dealControls">
       <button id="explain" aria-expanded="false">查看效果</button>
@@ -838,7 +911,11 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
     <h2 id="outcomeTitle"></h2>
     <div id="outcomeArt"></div>
     <div id="score"></div>
-    <button class="minor" id="fromFinish" hidden>回看选牌</button>
+    <p class="trialNote" id="nextResult" hidden></p>
+    <div class="again">
+      <button class="minor" id="fromFinish" hidden>回看选牌</button>
+      <button class="minor" id="nextFinish" hidden>下局试用</button>
+    </div>
     <div class="buttons">
       <button id="review" class="minor">复盘</button>
       <button id="retry" class="minor">重布本潮</button>
@@ -13523,6 +13600,8 @@ const TrialHUD = (() => {
   function tick(app) {
     const r=app.run(), live=app.live(), wall=Bridge.on(stage,'wall')
     if (app.growth()) {
+      const j=app.journey()
+      if (j.options.trial) set('waveLine',TrialNextPanel.status(j,r))
       set('coreHP',stage.hp+' / '+G.capacity)
       $('coreFill').style.width=100*stage.hp/G.capacity+'%'
       $('coreVital').classList.toggle('critical',stage.hp<=6)
@@ -13577,6 +13656,8 @@ const TrialDeal = (() => {
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
     $('flipThreat').hidden=step!==1
     $('dealNote').hidden=true
+    $('trialDeal').hidden=!j.options.trial
+    $('trialDeal').textContent=TrialNextPanel.note(j,hand)
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -13614,6 +13695,9 @@ const TrialDeal = (() => {
         '</span><b>漏伤 '+r.leaks+'</b></li>').join('')+'</ol>':'')
     $('retry').textContent=j?'重布本潮':'返回布防'
     $('fromFinish').hidden=!j?.picks.length
+    $('nextFinish').hidden=!j
+    $('nextResult').hidden=!j?.options.trial
+    $('nextResult').textContent=j?TrialNextPanel.note(j):''
     $('restart').textContent=j?'同种子再来':'再次试打'
     if (!result.open) result.showModal()
   }
@@ -13685,8 +13769,10 @@ const TrialPanels = (() => {
   }
   function setup(app,draft) {
     const j=app.journey(), o=structuredClone(draft || j.options)
+    if (o.trial) return TrialNextPanel.open(app)
     open('三潮组局',
-      '<p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
+      '<div class="setupIntro"><p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
+      '<button id="nextSetup" class="minor">局间成长</button></div>'+
       '<div class="settings">'+select('exercise','复试预设',presetLabels,identify(o))+
       '<p id="exerciseHint" role="status" hidden></p>'+
       '<label class="setting"><span>局号</span><span class="seedField"><input type="number" min="0" max="4294967295" step="1" inputmode="numeric" id="seed" value="'+o.seed+'">'+
@@ -13709,6 +13795,7 @@ const TrialPanels = (() => {
       $('poolInfo').textContent=!ok?'局号需为 0 至 4294967295 之间的整数。':!ready?'需要选带六件，已选 '+o.pack.length+' 件。':
         '疾刺先行　→　'+(D.course({...o,pack:o.profile==='packed'?o.pack:D.base})==='air'?'浮翼混编　→　撞角冲锋':'撞角冲锋　→　浮翼混编')
       $('create').disabled=!ready
+      $('nextSetup').disabled=!ok
       $('showOdds').disabled=!ready
     }
     function deck() {
@@ -13743,6 +13830,7 @@ const TrialPanels = (() => {
       deck()
     }
     $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
+    $('nextSetup').onclick=()=>TrialNextPanel.open(app,o)
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]
@@ -14329,8 +14417,9 @@ const TrialJournal = (() => {
     const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
     const parts=growth?j.picks:p.parts
     const run=record.scene.run
-    const hint=run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
-      growth?' · '+D.courses[D.course(j.options)]:' · 布防'
+    const hint=(run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
+      growth?' · '+D.courses[D.course(j.options)]:' · 布防')+
+      (growth && j.options.trial?' · '+TrialNextPanel.label(j.options):'')
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
     return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
       '</b><small>'+labels(parts)+hint+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
@@ -14443,7 +14532,9 @@ const TrialJournal = (() => {
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
       '<button class="minor" id="compareRecord">对照另一份</button>'+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
-      '<p>'+info+'</p><p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
+      '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
+        K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
+      '<p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
         '<details><summary>布防方案</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details>')+
       '<h3>人工意见 · '+L.decisions[notes.decision]+'</h3>'+
@@ -14476,7 +14567,8 @@ const TrialJournal = (() => {
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }
-  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null)}
+  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null),
+    trialHistory:()=>TrialNext.history(records)}
 })()
 
 'use strict'
@@ -14976,6 +15068,120 @@ const TrialTimingPanel=(()=>{
     table()
   }
   return {open}
+})()
+
+'use strict'
+const TrialNextPanel=(()=>{
+  const K=TrialKit, D=TrialSupply, N=TrialNext, G=TrialGrowth, O=TrialOdds, A=TrialArt, P=TrialPanels
+  const parts=Object.fromEntries(D.base.map(k=>[k,K.parts[k].name]))
+  const goals={star:'主动落星',tether:'前排回拉'}
+  const levels=['暂无记录','见过','已领过','已触发','触发并守住']
+  const about={
+    star:'敌人升空后，在自然坠落前点「落星」或按 Q。试着守住这潮。',
+    tether:'让双弩先后命中两只不同的地面敌人。试着拉回前排并守住这潮。只有收索不算回拉。',
+  }
+  const label=o=>K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]
+  function note(j,hand=null) {
+    const p=N.progress(j)
+    if (!p) return ''
+    const name=K.parts[p.id].name
+    if (p.taken) {
+      const result=goals[p.id]+' '+p.count+' 次'
+      if (p.achieved) return result+' · '+A.waves[p.achieved-1]+'触发并守住'
+      if (p.count) return result+' · 触发当潮未守住'
+      if (j.rounds.length===p.taken) return '已领'+name+' · '+about[p.id]
+      return result+' · '+(p.id==='star'?'自然坠落不计入':'只收索不计入')
+    }
+    if (hand && hand.includes(p.id)) return name+'在本手，可选其他强化。'+about[p.id]
+    const locked=j.picks.find(k=>K.parts[k].slot===K.parts[p.id].slot)
+    if (hand && locked) return '已领'+K.parts[locked].name+'。'+name+'与它同槽，本手不会出现。'
+    return name+' · '+(p.seen?'见过，未领取':hand?'本手未出现':'尚未见到')
+  }
+  function status(j,r) {
+    const {id}=j.options.trial
+    const wave=A.waves[Math.min(j.rounds.length,2)]
+    let line=K.parts[id].name+'试用'
+    if (j.picks.includes(id)) {
+      const n=r?N.count(id,r,r.s.stats):0
+      line=goals[id]+(r?' '+n+' 次':'')
+    } else if (j.picks.length) {
+      line=K.parts[id].name+'未领'
+    }
+    return wave+'　◆　'+line
+  }
+  function open(app,draft) {
+    const j=app.journey(), source=draft||j.options
+    const history=TrialJournal.trialHistory()
+    let id=source.trial?.id||'star'
+    const out=source.trial?N.removed(source):'plate'
+    const pinned=source.trial?.offer||'random'
+    const course=D.course({...source,pack:source.profile==='packed'&&source.pack.length===6?source.pack:D.base})
+    const card=k=>'<button data-trial="'+k+'" aria-pressed="'+(k===id)+'" style="--tint:'+A.info[k][0]+'">'+
+      A.gem(k)+'<strong>'+K.parts[k].name+'</strong><span>'+goals[k]+'</span>'+
+      '<small>履历 · '+levels[history[k]]+'</small></button>'
+    P.open('下局试用',
+      '<p>想试哪种打法？从初始六件里换下一件。每局重新布防，星核回到 18 点。</p>'+
+      '<div class="nextChoice">'+D.extras.map(card).join('')+'</div>'+
+      '<p id="nextGoal" role="status"></p>'+
+      '<div class="nextConfig"><div>'+P.select('nextOut','暂时换下',parts,out)+
+      P.select('nextOffer','出现方式',D.offers,pinned)+'</div><div>'+
+      '<label class="setting"><span>局号</span><span class="seedField"><input type="number" min="0" max="4294967295" step="1" inputmode="numeric" id="nextSeed" value="'+source.seed+'">'+
+      '<button type="button" id="newNumber" class="icon" aria-label="新局号">'+A.icon('shuffle')+'</button></span></label>'+
+      P.select('nextCourse','来敌顺序',{charge:D.courses.charge,air:D.courses.air},course)+'</div></div>'+
+      '<p id="nextHint"></p><div id="nextOdds" role="status"></div>'+
+      '<details id="nextRules"><summary>机会怎么算？记录从哪里来？</summary>'+
+      '<p>每次选一件，排除已领和同槽。假设能选两次，先拿先看到的锚箭或霜棺，同时出现时优先锚箭。这里给出所有可能手牌的组合概率，未揭示这局的候选。</p>'+
+      '<p>试用仅限本局。卡片显示本地可复演的结算记录中走到的最远一步，含已导入的记录。它不增加属性，也不能说明玩家是否喜欢。</p></details>'+
+      '<footer><button class="minor" id="normalSetup">普通组局</button><button id="tryNext" class="primary"></button></footer>','next')
+    const choice=()=>N.make({...D.defaults($('nextSeed').valueAsNumber),course:$('nextCourse').value},id,
+      $('nextOut').value,$('nextOffer').value)
+    function validate() {
+      const seed=$('nextSeed').valueAsNumber
+      const ok=Number.isInteger(seed) && seed>=0 && seed<=0xffffffff
+      $('nextSeed').setAttribute('aria-invalid',String(!ok))
+      $('tryNext').disabled=!ok
+      $('tryNext').textContent=ok?'试用'+K.parts[id].name:'局号无效'
+      return ok
+    }
+    function update() {
+      for (const button of document.querySelectorAll('[data-trial]')) {
+        button.setAttribute('aria-pressed',String(button.dataset.trial===id))
+      }
+      const out=$('nextOut').value, offer=$('nextOffer').value
+      $('nextGoal').textContent=about[id]
+      const hint=offer==='reserve'?'首手缺少试用件时，随机替换一张。':'首手照常抽取，不保证出现。'
+      $('nextHint').innerHTML=hint+'可选其他强化。<br>本局不再出现「'+parts[out]+'」　'+K.parts[out].detail
+      const row=key=>{
+        const {first,old}=N.odds(N.make(D.defaults(),id,out,key))
+        return '<tr class="'+(key===offer?'current':'')+'"><th scope="row">'+D.offers[key]+'</th><td>'+O.percent(first)+
+          '</td><td>'+(old.reason?'缺牌':O.percent(old.complete))+'</td></tr>'
+      }
+      $('nextOdds').innerHTML='<table><thead><tr><th>发牌</th><th>首手见到'+(id==='star'?'星井':'牵索')+'</th><th>两手凑齐锚箭与霜棺</th></tr></thead><tbody>'+
+        row('random')+row('reserve')+'</tbody></table>'
+      validate()
+    }
+    for (const button of document.querySelectorAll('[data-trial]')) {
+      button.onclick=()=>{id=button.dataset.trial;update()}
+    }
+    $('nextOut').onchange=$('nextOffer').onchange=update
+    $('nextSeed').oninput=validate
+    $('newNumber').onclick=e=>{
+      e.preventDefault()
+      $('nextSeed').value=Math.floor(Math.random()*1000000)
+      validate()
+    }
+    $('normalSetup').onclick=()=>P.setup(app,draft||N.normal(source))
+    $('tryNext').onclick=()=>{
+      if (!validate()) return
+      const o=choice()
+      if (j.rounds.length || app.live()) {
+        P.confirm('开始下局试用','保留当前进度。新局换下'+parts[N.removed(o)]+'，试用'+label(o)+
+          '。首潮从头开始。','confirmNext','开始试用',()=>app.restart(o))
+      } else { P.close();app.restart(o) }
+    }
+    update()
+  }
+  return {open,label,note,status}
 })()
 
 'use strict'
@@ -15499,6 +15705,7 @@ const TrialsApp = (() => {
   $('settings').onclick=()=>{ if (live()) pause(true); TrialPanels.options(app) }
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
+  $('nextFinish').onclick=()=>TrialNextPanel.open(app)
   $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
   $('flipThreat').onclick=()=>{
     if (growth() && phase()==='pick' && journey().rounds.length===1) {

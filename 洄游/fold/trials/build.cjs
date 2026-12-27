@@ -36,11 +36,11 @@ function page() {
   const seals = once(read('../story/seals.js'),'Crossing.prepare(Crossing.fresh())','Lab.create(TrialKit.config(TrialKit.fresh()))')
   const labHelp = once(read('../src/bridge/lab-help.js'),"const root=$('lab')","const root=$('rangeDesk')")
   const layers = ['surface','insignia','controls','storage','hud','deal','panels','odds-view','parameters','range','compare',
-    'journal','reel','pair-panel','choice-panel','timing-panel','watch','app'].map(id=>read(id+'.js'))
+    'journal','reel','pair-panel','choice-panel','timing-panel','next-panel','watch','app'].map(id=>read(id+'.js'))
   const js = ["'use strict'","const FoldProfile='fold.trials.v1.'",scripts(),
     ...graphics.map(visual),sound(),seals,labHelp,...layers].join('\n\n')
   const sky = fs.readFileSync(path.join(__dirname,'../studies/art/vespers.webp')).toString('base64')
-  const css = once(['style','hud','dialog','range','journal','choice'].map(id=>read(id+'.css')).join('\n'),'@asset(vespers)','url("data:image/webp;base64,'+sky+'")')
+  const css = once(['style','hud','dialog','range','journal','choice','next'].map(id=>read(id+'.css')).join('\n'),'@asset(vespers)','url("data:image/webp;base64,'+sky+'")')
   return {js,css,template:read('index.html')}
 }
 function html() {
