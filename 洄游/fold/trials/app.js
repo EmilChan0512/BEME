@@ -342,7 +342,14 @@ const TrialsApp = (() => {
   }
   for (const button of document.querySelectorAll('[data-mode]')) button.onclick=()=>mode(button.dataset.mode)
   window.addEventListener('resize',fit)
-  window.addEventListener('hashchange',()=>mode(location.hash.slice(1)))
+  function invite() {
+    const code=location.hash.slice('#play='.length)
+    // Consume the invitation before showing it. Cancelling or refreshing
+    // should return to the original mode without asking to restart again.
+    updateHash()
+    TrialCodePanel.invite(app,code)
+  }
+  window.addEventListener('hashchange',()=>location.hash.startsWith('#play=')?invite():mode(location.hash.slice(1)))
   document.addEventListener('visibilitychange',()=>{
     previous=0
     if (document.hidden && TrialReel.active()) TrialReel.pause()
@@ -355,6 +362,7 @@ const TrialsApp = (() => {
   Hud.init()
   TrialRange.init(app)
   prepare()
+  if (requested.startsWith('play=')) invite()
   document.body.dataset.ready='yes'
   requestAnimationFrame(frame)
   return app

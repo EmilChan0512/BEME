@@ -10,6 +10,20 @@ const TrialCodePanel=(()=>{
     else if (o.profile==='packed') rules.push(D.pool(o).map(name).join('、'))
     return '局号 '+o.seed+'　'+rules.join(' · ')
   }
+  function confirm(app,next) {
+    P.confirm('按组局码开新局',description(next)+'。从第一潮重新布防，原有试玩进度会先留档。',
+      'confirmCode','开始新局',()=>app.restart(next))
+  }
+  function invite(app,text) {
+    if ($('sheet').open || $('rangeDesk').matches(':modal') || TrialReel.active()) return
+    if (app.live()) app.pause(true)
+    let next
+    try { next=C.decode(text) } catch {
+      P.open('无法打开这组试玩','<p>请核对组局码和试炼场版本。原有进度已保留。</p>')
+      return
+    }
+    confirm(app,next)
+  }
   function open(app,o=app.journey().options,back=null) {
     const code=C.encode(o)
     const current=back?'这份记录的开局':'本局开局'
@@ -18,7 +32,8 @@ const TrialCodePanel=(()=>{
       '<div class="codeRow"><input id="codeCurrent" class="field" readonly spellcheck="false">'+
       '<button id="copyCode" class="minor">复制</button></div>'+
       '<p id="copyStatus" role="status"></p><p id="codeOrigin"></p>'+
-      '<p>用同版试炼场打开。只分享组局条件，不含布防、成绩、履历和试玩反馈。</p></div>'+
+      '<p>请用同版试炼场打开。只分享组局条件，不含布防、成绩、履历和试玩反馈。</p>'+
+      '<p class="version">试炼场版本　'+TrialBuild+'</p></div>'+
       (back?'<footer><button id="backToRecord" class="minor">返回记录</button></footer>':
         '<div class="codeJoin"><label for="codeEntry">用组局码开局</label>'+
         '<input class="field" id="codeEntry" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入或粘贴组局码" aria-describedby="codePreview">'+
@@ -60,10 +75,9 @@ const TrialCodePanel=(()=>{
     start.onclick=()=>{
       const next=validate()
       if (!next) return
-      P.confirm('按组局码开新局',description(next)+'。从第一潮重新布防，原有试玩进度会先留档。',
-        'confirmCode','开始新局',()=>app.restart(next))
+      confirm(app,next)
     }
     validate()
   }
-  return {open}
+  return {open,invite}
 })()

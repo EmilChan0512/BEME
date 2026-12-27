@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08182f">
+<title>折阵 · 首次守桥试玩单</title>
+<style>{{style}}</style>
+</head>
+<body>
+<main id="host" aria-labelledby="hostTitle">
+  <header class="bar">
+    <a href="#player" class="brand">{{mark}}折阵</a>
+    <a class="back" href="#player">返回玩家页</a>
+    <button id="printSheet" onclick="window.print()">打印空白记录表</button>
+  </header>
+  <section class="brief">
+    <p class="rubric">主持人用表</p>
+    <h1 id="hostTitle">先听玩家怎么想</h1>
+    <p>{{lead}}</p>
+    <details><summary>首次试玩与记录交接</summary><ol>{{steps}}</ol></details>
+  </section>
+  <section id="routes">
+    <h2>选一组复试</h2>
+    <p>{{guide}}</p>
+    <p>点 A 或 B，在试炼场核对开局。浏览器返回键可回到这张表。</p>
+    <ol>{{routes}}</ol>
+  </section>
+  <aside class="privacy">{{foot}}</aside>
+  <section id="recordSheet">
+    <h2>折阵　·　首次守桥现场记录</h2>
+    <p>每局一份。先征得同意，用代号。来不及记下的事前预测留空。没有人工决定时填「待定」。</p>
+    <table><tbody>{{blanks}}</tbody></table>
+    <p>{{foot}}</p>
+  </section>
+</main>
+<main id="player" aria-labelledby="title">
+  <header class="bar">
+    <div class="brand">{{mark}}折阵</div>
+    <a id="openHost" href="#host">主持人用表　↗</a>
+  </header>
+  <section class="invitation">
+    <div class="intro">
+      <p class="rubric">三潮试炼</p>
+      <h1 id="title">第一次守桥</h1>
+      {{player}}
+      <div class="actions">
+        <a id="playerStart" href="折阵·试炼场.html#play=F1-4-CFS">开始守桥<span aria-hidden="true">　→</span></a>
+        <a href="折阵·试炼场.html#growth">继续上次试玩</a>
+      </div>
+    </div>
+    <svg class="bridge" viewBox="0 0 520 520" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="glow"><stop stop-color="#7ce5ff" stop-opacity=".5"/><stop offset=".47" stop-color="#358ce0" stop-opacity=".24"/><stop offset="1" stop-color="#0a2c5e" stop-opacity="0"/></radialGradient>
+        <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#23476a"/><stop offset="1" stop-color="#071429"/></linearGradient>
+        <g id="beacon" stroke-linejoin="round"><path d="M-18 96V14L-11 7V-14L0-37L11-14V7L18 14V96" fill="url(#stone)"/>
+        <path d="M-15 15H15M-11 8H11M-19 60H19M-23 64H23M0-46V-29M-12-13H12M-9 50V27L0 20L9 27V50"/>
+        <path d="M0 26L5 36L0 46L-5 36Z" fill="#bbf4ff" stroke="#85dbfa"/></g>
+        <g id="star"><path d="M0-8 1.8-1.7 8 0 1.8 1.7 0 8-1.8 1.7-8 0-1.8-1.7Z" fill="#f7e4b0"/></g>
+        <g id="pair"><use href="#beacon" x="117" y="244"/><use href="#beacon" x="403" y="244"/></g>
+      </defs>
+      <circle cx="260" cy="235" r="253" fill="url(#glow)"/>
+      <g stroke="#dcc18a">
+        <circle cx="260" cy="260" r="221" stroke-opacity=".52"/>
+        <circle cx="260" cy="260" r="204" stroke-opacity=".7" stroke-dasharray="1 7"/>
+        <circle cx="260" cy="260" r="197" stroke-opacity=".42"/>
+        <path d="M260 16V483M38 260H482M103 104 416 417M416 103 103 416" opacity=".32"/>
+        <path d="M260 39 481 260 260 481 39 260Z" opacity=".42"/>
+        <path d="M260 63 364 207 260 350 156 207Z" opacity=".6"/>
+        <circle cx="260" cy="207" r="85" stroke-opacity=".63"/>
+        <circle cx="260" cy="207" r="73" stroke-dasharray="2 5"/>
+        <path d="M260 95 274 187 339 207 274 224 260 301 246 224 181 207 246 187Z" fill="#ffeab4" fill-opacity=".14"/>
+        <path d="M260 141 268 199 306 207 268 215 260 266 252 215 214 207 252 199Z" fill="#ffedb9"/>
+        <use href="#pair"/>
+        <path d="M76 308H444L434 319H86ZM87 324H433"/>
+        <path d="M88 325H432V380H381C363 318 157 318 139 380H88Z" fill="url(#stone)"/>
+        <path d="M136 360C176 319 344 319 384 360M79 380H141M379 380H441"/>
+        <path d="M74 390H446M145 406H229M291 406H375M193 420H327M216 434H304M241 449H279" stroke="#82cded" opacity=".65"/>
+      </g>
+      <g><use href="#star" x="260" y="39"/><use href="#star" x="39" y="260"/><use href="#star" x="481" y="260"/><use href="#star" x="260" y="481"/><use href="#star" x="152" y="166"/><use href="#star" x="368" y="166"/><use href="#star" x="260" y="392"/></g>
+    </svg>
+  </section>
+  <footer>离线试玩　·　进度保存在当前浏览器　·　<span id="gameVersion">{{stamp}}</span></footer>
+</main>
+</body>
+</html>

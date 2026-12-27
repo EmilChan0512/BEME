@@ -1,0 +1,99 @@
+:root { color-scheme:dark; --gold:#f1cf8b; --paper:#fff2d3; --light:#c0d3ee; --rule:#99c4ee3a; --serif:STSong,SimSun,serif; font:16px/1.8 "Microsoft YaHei","PingFang SC",sans-serif; background:#071428; color:var(--light) }
+* { box-sizing:border-box }
+body,p,h1,h2,h3,ol { margin:0 }
+body { background:radial-gradient(ellipse at 78% 26%,#15355c88,transparent 49%),linear-gradient(140deg,#0e2341 0%,#08172e 63%,#061123); min-height:100dvh }
+main { width:min(91%,1160px); margin:auto }
+a,button,summary { color:var(--gold); cursor:pointer; touch-action:manipulation }
+a { text-decoration:none }
+a:hover,summary:hover { color:#fff5db; text-decoration:underline }
+a:focus-visible,button:focus-visible,summary:focus-visible { outline:3px solid #9bebff; outline-offset:5px }
+button { padding:9px 17px; border:1px solid #ccb37d80; border-radius:4px; font:inherit; background:#0b1d3a }
+.bar,.brand,.actions,.question,.variants { display:flex; align-items:center }
+.bar { min-height:90px; gap:28px; padding-block:12px; border-bottom:1px solid var(--rule); font-size:14px }
+.bar .brand { color:var(--paper); text-decoration:none; margin-right:auto; font:700 28px var(--serif); letter-spacing:.2em; gap:12px }
+.brand svg { color:var(--gold); width:40px; height:40px }
+#player { min-height:100dvh; display:flex; flex-direction:column }
+.invitation { flex:1; display:grid; align-items:center; grid-template-columns:1.02fr 1fr; gap:5vw; padding:45px 0 }
+.intro { padding-left:min(2.4vw,42px) }
+.rubric { color:var(--gold); letter-spacing:.26em; font-size:14px; font-weight:600 }
+.rubric::before { content:""; display:inline-block; width:32px; vertical-align:middle; border-top:1px solid; margin-right:14px }
+h1,h2,h3 { color:var(--paper); font-family:var(--serif); letter-spacing:.06em }
+h1 { font-size:clamp(40px,5.2vw,78px); line-height:1.28; margin:13px 0 28px }
+.intro p:not(.rubric) { font-size:clamp(16px,1.3vw,19px); line-height:1.95; margin-bottom:15px }
+.actions { margin-top:36px; gap:24px; flex-wrap:wrap }
+.actions a:last-child { font-size:15px; color:var(--light) }
+#playerStart { background:linear-gradient(#ffe6ad,#e2b56e); color:#241708; font-size:18px; letter-spacing:.08em; font-weight:700; padding:12px 28px; border-radius:4px; box-shadow:inset 0 0 0 3px #be8d4a,inset 0 0 0 4px #ffebba,0 6px 38px #e6b34221 }
+#playerStart:hover { text-decoration:none; filter:brightness(1.1) }
+.bridge { width:100%; height:auto; max-height:68dvh }
+footer { border-top:1px solid var(--rule); padding:20px 0 24px; font-size:13px; color:#99acc9; letter-spacing:.12em }
+#gameVersion,.version { font-variant-numeric:tabular-nums; white-space:nowrap }
+#host,#recordSheet { display:none }
+#host:target { display:block }
+#host:target ~ #player { display:none }
+#host { max-width:1030px; padding-bottom:48px }
+.brief { padding:42px 0 34px }
+#hostTitle { font-size:clamp(27px,4vw,46px); margin:10px 0 16px }
+.brief details { margin-top:16px }
+.brief summary { padding-block:8px }
+.brief ol { padding:12px 0 0 24px }
+.brief li { padding-left:6px; margin-bottom:14px }
+#routes>p { font-size:15px; margin-bottom:7px }
+#routes h2 { font-size:27px; margin-bottom:12px }
+#routes ol { list-style:none; padding:0; margin-top:24px; border-bottom:1px solid var(--rule) }
+#routes li { display:grid; grid-template-columns:1fr 240px; gap:26px; padding:20px 0; border-top:1px solid var(--rule) }
+.question { align-items:start; gap:22px }
+.question>span { color:var(--gold); font:italic 22px/1.6 Georgia,serif }
+.question h3 { font-size:21px; margin-bottom:7px }
+.question p,.privacy { font-size:15px }
+.variants { flex-direction:column; align-items:stretch; gap:8px }
+.variants a { min-height:43px; display:flex; align-items:center; font:15px Consolas,monospace; border:1px solid #87b4da77; background:#0d2542; border-radius:4px; color:#ddf6ff; padding-right:10px }
+.variants a:hover,button:hover { border-color:var(--gold); text-decoration:none; background:#163355 }
+.variants a b { color:var(--gold); font:600 16px Georgia; padding-inline:13px; border-right:1px solid var(--rule); margin-right:11px }
+.privacy { margin-top:22px; color:var(--gold) }
+@media(max-width:760px) {
+  main { width:89% }
+  .bar { gap:15px; min-height:65px; font-size:13px }
+  .bar .brand { font-size:22px; gap:6px }
+  .brand svg { width:31px; height:31px }
+  .invitation { position:relative; display:flex; flex-direction:column-reverse; gap:6px; justify-content:center; padding:26px 0 }
+  .intro { padding:0 }
+  .bridge { width:min(48vw,24dvh); min-width:106px }
+  .intro p:not(.rubric) { line-height:1.74; font-size:15px; margin-bottom:12px }
+  .rubric { font-size:12px }
+  h1 { font-size:clamp(32px,9vw,48px); margin:5px 0 16px }
+  .actions { gap:14px; margin-top:23px }
+  #playerStart { font-size:16px; padding:10px 18px }
+  .actions a:last-child { font-size:14px }
+  footer { padding:14px 0; letter-spacing:.04em; font-size:12px }
+  #host .bar { gap:7px; font-size:12px }
+  #host .brand { font-size:18px; letter-spacing:0 }
+  #host .brand svg { width:24px }
+  #printSheet { padding:8px 6px }
+  .brief { padding-top:28px }
+  .brief p,.brief li,#routes>p,.question p { font-size:14px }
+  #routes li { grid-template-columns:1fr; gap:14px }
+  .question { gap:11px }
+  .question h3 { font-size:18px }
+  .question>span { font-size:17px }
+  .variants a { min-height:45px }
+}
+@media(orientation:landscape) and (max-height:560px) {
+  .invitation { display:grid; grid-template-columns:1.4fr 1fr; padding:22px 0 }
+  .bridge { width:100%; max-height:64vh }
+  h1 { font-size:30px }
+  .intro p:not(.rubric) { font-size:14px }
+  .actions { margin-top:14px }
+}
+@page { size:A4; margin:15mm }
+@media print {
+  :root,body { background:white; color:#141922; color-scheme:light; font-size:10.5pt }
+  body { min-height:auto }
+  #player,#host> :not(#recordSheet) { display:none!important }
+  #host,#recordSheet { display:block; padding:0; width:100%; max-width:none }
+  #recordSheet h2 { color:#162136; font-size:20pt }
+  #recordSheet p { margin:2mm 0; font-size:9.5pt; line-height:1.6 }
+  table { width:100%; table-layout:fixed; border-collapse:collapse; margin:3mm 0 }
+  th,td { border:1px solid #536272; text-align:left; font-weight:400; height:20mm; padding:2.5mm; line-height:1.5 }
+  th { width:32% }
+  tr { break-inside:avoid }
+}

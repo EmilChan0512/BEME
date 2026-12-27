@@ -182,7 +182,8 @@ const TrialPanels = (() => {
       '<h3>快捷键</h3><dl class="keys">'+
       [['空格','迎战或暂停'],['1 / 2','选择双弩或抛石台'],['1 / 2 / 3','领取对应位置的强化'],['Q','集火、施法、破冰或落星'],['E / ⇧E','依次集火下一个或上一个敌人'],['A','切换自动施法'],['X','切换倍速'],['.','暂停时推进一帧'],['F','重置视角'],['Esc','取消工事选择、解除集火或暂停']].map(([key,action])=>
         '<div><dt><kbd>'+key+'</kbd></dt><dd>'+action+'</dd></div>').join('')+
-      '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>','options')
+      '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>'+
+      '<p class="version">试炼场版本　'+TrialBuild+'</p>','options')
     $('theme').onchange=()=>{Realms.choose($('theme').value);app.draw()}
     $('guideSetting').onchange=()=>showHints(app,$('guideSetting').value==='on')
     if ($('codeSettings')) $('codeSettings').onclick=()=>TrialCodePanel.open(app)

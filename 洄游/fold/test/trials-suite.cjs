@@ -12,7 +12,7 @@ assert.deepEqual(all,keys(plan(['--list','--all'])))
 assert.deepEqual([...new Set([...quick,...ui,...base])],all)
 assert.equal(all.length,new Set(all).size)
 assert.equal(quick[0],'trials/build.cjs --check')
-for (const build of ['trials/build.cjs','bridge.cjs','story/build.cjs','studies/art/build.cjs']) {
+for (const build of ['trials/build.cjs','trials/handout.cjs','bridge.cjs','story/build.cjs','studies/art/build.cjs']) {
   assert.ok(all.includes(build+' --check'))
   assert.ok(!all.includes(build))
 }

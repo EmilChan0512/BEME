@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08182f">
+<title>折阵 · 首次守桥试玩单</title>
+<style>:root { color-scheme:dark; --gold:#f1cf8b; --paper:#fff2d3; --light:#c0d3ee; --rule:#99c4ee3a; --serif:STSong,SimSun,serif; font:16px/1.8 "Microsoft YaHei","PingFang SC",sans-serif; background:#071428; color:var(--light) }
+* { box-sizing:border-box }
+body,p,h1,h2,h3,ol { margin:0 }
+body { background:radial-gradient(ellipse at 78% 26%,#15355c88,transparent 49%),linear-gradient(140deg,#0e2341 0%,#08172e 63%,#061123); min-height:100dvh }
+main { width:min(91%,1160px); margin:auto }
+a,button,summary { color:var(--gold); cursor:pointer; touch-action:manipulation }
+a { text-decoration:none }
+a:hover,summary:hover { color:#fff5db; text-decoration:underline }
+a:focus-visible,button:focus-visible,summary:focus-visible { outline:3px solid #9bebff; outline-offset:5px }
+button { padding:9px 17px; border:1px solid #ccb37d80; border-radius:4px; font:inherit; background:#0b1d3a }
+.bar,.brand,.actions,.question,.variants { display:flex; align-items:center }
+.bar { min-height:90px; gap:28px; padding-block:12px; border-bottom:1px solid var(--rule); font-size:14px }
+.bar .brand { color:var(--paper); text-decoration:none; margin-right:auto; font:700 28px var(--serif); letter-spacing:.2em; gap:12px }
+.brand svg { color:var(--gold); width:40px; height:40px }
+#player { min-height:100dvh; display:flex; flex-direction:column }
+.invitation { flex:1; display:grid; align-items:center; grid-template-columns:1.02fr 1fr; gap:5vw; padding:45px 0 }
+.intro { padding-left:min(2.4vw,42px) }
+.rubric { color:var(--gold); letter-spacing:.26em; font-size:14px; font-weight:600 }
+.rubric::before { content:""; display:inline-block; width:32px; vertical-align:middle; border-top:1px solid; margin-right:14px }
+h1,h2,h3 { color:var(--paper); font-family:var(--serif); letter-spacing:.06em }
+h1 { font-size:clamp(40px,5.2vw,78px); line-height:1.28; margin:13px 0 28px }
+.intro p:not(.rubric) { font-size:clamp(16px,1.3vw,19px); line-height:1.95; margin-bottom:15px }
+.actions { margin-top:36px; gap:24px; flex-wrap:wrap }
+.actions a:last-child { font-size:15px; color:var(--light) }
+#playerStart { background:linear-gradient(#ffe6ad,#e2b56e); color:#241708; font-size:18px; letter-spacing:.08em; font-weight:700; padding:12px 28px; border-radius:4px; box-shadow:inset 0 0 0 3px #be8d4a,inset 0 0 0 4px #ffebba,0 6px 38px #e6b34221 }
+#playerStart:hover { text-decoration:none; filter:brightness(1.1) }
+.bridge { width:100%; height:auto; max-height:68dvh }
+footer { border-top:1px solid var(--rule); padding:20px 0 24px; font-size:13px; color:#99acc9; letter-spacing:.12em }
+#gameVersion,.version { font-variant-numeric:tabular-nums; white-space:nowrap }
+#host,#recordSheet { display:none }
+#host:target { display:block }
+#host:target ~ #player { display:none }
+#host { max-width:1030px; padding-bottom:48px }
+.brief { padding:42px 0 34px }
+#hostTitle { font-size:clamp(27px,4vw,46px); margin:10px 0 16px }
+.brief details { margin-top:16px }
+.brief summary { padding-block:8px }
+.brief ol { padding:12px 0 0 24px }
+.brief li { padding-left:6px; margin-bottom:14px }
+#routes>p { font-size:15px; margin-bottom:7px }
+#routes h2 { font-size:27px; margin-bottom:12px }
+#routes ol { list-style:none; padding:0; margin-top:24px; border-bottom:1px solid var(--rule) }
+#routes li { display:grid; grid-template-columns:1fr 240px; gap:26px; padding:20px 0; border-top:1px solid var(--rule) }
+.question { align-items:start; gap:22px }
+.question>span { color:var(--gold); font:italic 22px/1.6 Georgia,serif }
+.question h3 { font-size:21px; margin-bottom:7px }
+.question p,.privacy { font-size:15px }
+.variants { flex-direction:column; align-items:stretch; gap:8px }
+.variants a { min-height:43px; display:flex; align-items:center; font:15px Consolas,monospace; border:1px solid #87b4da77; background:#0d2542; border-radius:4px; color:#ddf6ff; padding-right:10px }
+.variants a:hover,button:hover { border-color:var(--gold); text-decoration:none; background:#163355 }
+.variants a b { color:var(--gold); font:600 16px Georgia; padding-inline:13px; border-right:1px solid var(--rule); margin-right:11px }
+.privacy { margin-top:22px; color:var(--gold) }
+@media(max-width:760px) {
+  main { width:89% }
+  .bar { gap:15px; min-height:65px; font-size:13px }
+  .bar .brand { font-size:22px; gap:6px }
+  .brand svg { width:31px; height:31px }
+  .invitation { position:relative; display:flex; flex-direction:column-reverse; gap:6px; justify-content:center; padding:26px 0 }
+  .intro { padding:0 }
+  .bridge { width:min(48vw,24dvh); min-width:106px }
+  .intro p:not(.rubric) { line-height:1.74; font-size:15px; margin-bottom:12px }
+  .rubric { font-size:12px }
+  h1 { font-size:clamp(32px,9vw,48px); margin:5px 0 16px }
+  .actions { gap:14px; margin-top:23px }
+  #playerStart { font-size:16px; padding:10px 18px }
+  .actions a:last-child { font-size:14px }
+  footer { padding:14px 0; letter-spacing:.04em; font-size:12px }
+  #host .bar { gap:7px; font-size:12px }
+  #host .brand { font-size:18px; letter-spacing:0 }
+  #host .brand svg { width:24px }
+  #printSheet { padding:8px 6px }
+  .brief { padding-top:28px }
+  .brief p,.brief li,#routes>p,.question p { font-size:14px }
+  #routes li { grid-template-columns:1fr; gap:14px }
+  .question { gap:11px }
+  .question h3 { font-size:18px }
+  .question>span { font-size:17px }
+  .variants a { min-height:45px }
+}
+@media(orientation:landscape) and (max-height:560px) {
+  .invitation { display:grid; grid-template-columns:1.4fr 1fr; padding:22px 0 }
+  .bridge { width:100%; max-height:64vh }
+  h1 { font-size:30px }
+  .intro p:not(.rubric) { font-size:14px }
+  .actions { margin-top:14px }
+}
+@page { size:A4; margin:15mm }
+@media print {
+  :root,body { background:white; color:#141922; color-scheme:light; font-size:10.5pt }
+  body { min-height:auto }
+  #player,#host> :not(#recordSheet) { display:none!important }
+  #host,#recordSheet { display:block; padding:0; width:100%; max-width:none }
+  #recordSheet h2 { color:#162136; font-size:20pt }
+  #recordSheet p { margin:2mm 0; font-size:9.5pt; line-height:1.6 }
+  table { width:100%; table-layout:fixed; border-collapse:collapse; margin:3mm 0 }
+  th,td { border:1px solid #536272; text-align:left; font-weight:400; height:20mm; padding:2.5mm; line-height:1.5 }
+  th { width:32% }
+  tr { break-inside:avoid }
+}</style>
+</head>
+<body>
+<main id="host" aria-labelledby="hostTitle">
+  <header class="bar">
+    <a href="#player" class="brand"><svg aria-hidden="true" viewBox="0 0 44 44"><g stroke="currentColor" stroke-width="1.3" fill="none"><circle cx="22" cy="22" r="15"/><path d="M22 1 36 22 22 43 8 22Z M2 22h40 M6 12l32 20M6 32l32-20"/></g><path fill="currentColor" d="m22 6 3 13 8 3-8 3-3 13-3-13-8-3 8-3Z"/></svg>折阵</a>
+    <a class="back" href="#player">返回玩家页</a>
+    <button id="printSheet" onclick="window.print()">打印空白记录表</button>
+  </header>
+  <section class="brief">
+    <p class="rubric">主持人用表</p>
+    <h1 id="hostTitle">先听玩家怎么想</h1>
+    <p>只把「给试玩者」的两段说明交给玩家。开始前征得同意，记录用代号。没有同意就不记录身份或原话。让玩家自己操作。可以请对方指一下画面中正在看的位置。先听原话，再问原因。不要用“这件是不是更强”“为什么没换位”之类的问题提示答案。</p>
+    <details><summary>首次试玩与记录交接</summary><ol><li>每位玩家用干净的独立浏览器环境。保留旧档时先导出，别清空共用浏览器的数据。确认打开的是同一版 折阵·试炼场.html，选择「三潮成长」。点底部局号或「试炼设置 → 三潮组局码」，填入主持人准备的码。核对条件，确认开局。从原位和 18 点星核开始。</li>
+<li>首次试玩用 F1-4-CFS。第一人从「试炼设置 → 布防提示」选显示，第二人选隐藏，后续交替。留在原速，先由玩家自己决定何时迎战。只记录看到了什么、做了什么、何时停住或求助。若需要解释，记录原问题、帮助内容和时刻，再让玩家继续。</li>
+<li>第一手出现时，请玩家在操作前说出准备怎么做。主持人可以在纸面原样记下。要留在游戏内，可从「成长对照 → 写预测」填写，别展开测算。若玩家已操作，保留当时事实，事后回忆单列。前两潮各自结算留档，整局失败、主动退出也保留。</li>
+<li>结算后先听玩家描述，再由玩家决定是否看「强化实录」。看完再次询问，分开记录最初判断和看过回放后的说法。在「复盘 → 记录反馈」填实际行动、原话和解释。中途停下用「记录 → 保存当前」。找不到现场预测时不要补造。</li>
+<li>若玩家愿意继续，再试 F1-4-WFS，交换提示状态。熟悉度、敌序和提示都已改变，结果单独记，不能用第二局成绩判断提示效果。要单独测敌序，保持提示不变，在首次选牌时使用「同牌换敌」。</li>
+<li>结束时按代号或局号搜索，点「记录 → 勾选导出」，确认要交接的预测、中途退出、重试和结算。核对所选战局，再下载记录包。默认只带战局和保存时刻。获许可后才勾选保留完整反馈。单份「导出 JSON」和对照文本也含代号和原话。</li>
+<li>在主持人的浏览器点「记录 → 导入」，核对新增和重复份数，再点「追加记录」。任选一份点「对照另一份」。先核对相同潮次、开局差异和当时的实际指令。同一人可能有多份记录，不能按份数统计试玩人数。组局码只分享配置。</li></ol></details>
+  </section>
+  <section id="routes">
+    <h2>选一组复试</h2>
+    <p>首次试玩结束后，再按问题挑一组。每人可以只测一组。第二位玩家交换 A、B，保留拒绝、放弃和不变的决定。每组都可用局号按钮复原开局。在「记录」载入旧档能回到原方案。</p>
+    <p>点 A 或 B，在试炼场核对开局。浏览器返回键可回到这张表。</p>
+    <ol><li><div class="question"><span>01</span><div><h3>来敌改变时会不会改选</h3><p>首次领取之前。分别问看到什么、准备怎么守</p></div></div><div class="variants"><a data-code="F1-4-CFS" href="折阵·试炼场.html#play=F1-4-CFS"><b>A</b>F1-4-CFS</a><a data-code="F1-4-WFS" href="折阵·试炼场.html#play=F1-4-WFS"><b>B</b>F1-4-WFS</a></div></li>
+<li><div class="question"><span>02</span><div><h3>一次换牌留到何时</h3><p>每次领取之后。询问放弃了什么，有没有想等的牌</p></div></div><div class="variants"><a data-code="F1-4-WFS" href="折阵·试炼场.html#play=F1-4-WFS"><b>A</b>F1-4-WFS</a><a data-code="F1-4-WRS" href="折阵·试炼场.html#play=F1-4-WRS"><b>B</b>F1-4-WRS</a></div></li>
+<li><div class="question"><span>03</span><div><h3>何时值得放弃原手</h3><p>两局分别询问换或不换的理由。需要同条件复试时，每局单独从「换牌记录 → 从换牌前另试」重选</p></div></div><div class="variants"><a data-code="F1-0-CRS" href="折阵·试炼场.html#play=F1-0-CRS"><b>A</b>F1-0-CRS</a><a data-code="F1-1-CRS" href="折阵·试炼场.html#play=F1-1-CRS"><b>B</b>F1-1-CRS</a></div></li>
+<li><div class="question"><span>04</span><div><h3>眼前拿什么，下手留什么</h3><p>先听首手决定，第二手再问是否改变主意。打完第三潮后，从「回看选牌 → 留牌记录」看差异或另试</p></div></div><div class="variants"><a data-code="F1-4-CFS" href="折阵·试炼场.html#play=F1-4-CFS"><b>A</b>F1-4-CFS</a><a data-code="F1-4-CKS" href="折阵·试炼场.html#play=F1-4-CKS"><b>B</b>F1-4-CKS</a></div></li>
+<li><div class="question"><span>05</span><div><h3>试用星井是否愿意再开局</h3><p>首手后问选择原因，结算再问是否想继续</p></div></div><div class="variants"><a data-code="F1-21-CFP-123467-N" href="折阵·试炼场.html#play=F1-21-CFP-123467-N"><b>A</b>F1-21-CFP-123467-N</a><a data-code="F1-21-CFP-123467-R" href="折阵·试炼场.html#play=F1-21-CFP-123467-R"><b>B</b>F1-21-CFP-123467-R</a></div></li>
+<li><div class="question"><span>06</span><div><h3>试用牵索是否愿意改打法</h3><p>战后先问哪一刻看出了变化，再让玩家指认实录</p></div></div><div class="variants"><a data-code="F1-21-CFP-123468-N" href="折阵·试炼场.html#play=F1-21-CFP-123468-N"><b>A</b>F1-21-CFP-123468-N</a><a data-code="F1-21-CFP-123468-R" href="折阵·试炼场.html#play=F1-21-CFP-123468-R"><b>B</b>F1-21-CFP-123468-R</a></div></li></ol>
+  </section>
+  <aside class="privacy">观察数据和人工意见分开记录。脚本通过、守住三潮或解锁履历都不能替代体验验收。</aside>
+  <section id="recordSheet">
+    <h2>折阵　·　首次守桥现场记录</h2>
+    <p>每局一份。先征得同意，用代号。来不及记下的事前预测留空。没有人工决定时填「待定」。</p>
+    <table><tbody><tr><th scope="row">代号、日期、设备、版本、局号或组局码</th><td></td></tr>
+<tr><th scope="row">首次或重试、顺序、提示开关、有无点开说明</th><td></td></tr>
+<tr><th scope="row">体验目标、假设、能推翻它的例子</th><td></td></tr>
+<tr><th scope="row">事前的原话、预测、当时所见</th><td></td></tr>
+<tr><th scope="row">玩家操作、选择或保持不变的原因</th><td></td></tr>
+<tr><th scope="row">求助、提示、暂停、倍速、机器分析介入时刻</th><td></td></tr>
+<tr><th scope="row">结束方式、玩家原话、是否愿意继续</th><td></td></tr>
+<tr><th scope="row">对应存档、观测帧、与口述相符或冲突的地方</th><td></td></tr>
+<tr><th scope="row">人工决定、依据、下一次复查或回滚</th><td></td></tr>
+<tr><th scope="row">正式集成与复核</th><td></td></tr></tbody></table>
+    <p>观察数据和人工意见分开记录。脚本通过、守住三潮或解锁履历都不能替代体验验收。</p>
+  </section>
+</main>
+<main id="player" aria-labelledby="title">
+  <header class="bar">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 44 44"><g stroke="currentColor" stroke-width="1.3" fill="none"><circle cx="22" cy="22" r="15"/><path d="M22 1 36 22 22 43 8 22Z M2 22h40 M6 12l32 20M6 32l32-20"/></g><path fill="currentColor" d="m22 6 3 13 8 3-8 3-3 13-3-13-8-3 8-3Z"/></svg>折阵</div>
+    <a id="openHost" href="#host">主持人用表　↗</a>
+  </header>
+  <section class="invitation">
+    <div class="intro">
+      <p class="rubric">三潮试炼</p>
+      <h1 id="title">第一次守桥</h1>
+      <p>按你自己的想法玩一局。你可以试任何想法，可以求助，也可以随时停下。暂时先别看机器试算或别人的记录。</p>
+<p>做决定之前，说一下你觉得接下来会发生什么。打完以后，说说哪一刻跟想象的不一样。要是愿意再来一局，你会想试什么？不想再来也可以说说原因。</p>
+      <div class="actions">
+        <a id="playerStart" href="折阵·试炼场.html#play=F1-4-CFS">开始守桥<span aria-hidden="true">　→</span></a>
+        <a href="折阵·试炼场.html#growth">继续上次试玩</a>
+      </div>
+    </div>
+    <svg class="bridge" viewBox="0 0 520 520" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="glow"><stop stop-color="#7ce5ff" stop-opacity=".5"/><stop offset=".47" stop-color="#358ce0" stop-opacity=".24"/><stop offset="1" stop-color="#0a2c5e" stop-opacity="0"/></radialGradient>
+        <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#23476a"/><stop offset="1" stop-color="#071429"/></linearGradient>
+        <g id="beacon" stroke-linejoin="round"><path d="M-18 96V14L-11 7V-14L0-37L11-14V7L18 14V96" fill="url(#stone)"/>
+        <path d="M-15 15H15M-11 8H11M-19 60H19M-23 64H23M0-46V-29M-12-13H12M-9 50V27L0 20L9 27V50"/>
+        <path d="M0 26L5 36L0 46L-5 36Z" fill="#bbf4ff" stroke="#85dbfa"/></g>
+        <g id="star"><path d="M0-8 1.8-1.7 8 0 1.8 1.7 0 8-1.8 1.7-8 0-1.8-1.7Z" fill="#f7e4b0"/></g>
+        <g id="pair"><use href="#beacon" x="117" y="244"/><use href="#beacon" x="403" y="244"/></g>
+      </defs>
+      <circle cx="260" cy="235" r="253" fill="url(#glow)"/>
+      <g stroke="#dcc18a">
+        <circle cx="260" cy="260" r="221" stroke-opacity=".52"/>
+        <circle cx="260" cy="260" r="204" stroke-opacity=".7" stroke-dasharray="1 7"/>
+        <circle cx="260" cy="260" r="197" stroke-opacity=".42"/>
+        <path d="M260 16V483M38 260H482M103 104 416 417M416 103 103 416" opacity=".32"/>
+        <path d="M260 39 481 260 260 481 39 260Z" opacity=".42"/>
+        <path d="M260 63 364 207 260 350 156 207Z" opacity=".6"/>
+        <circle cx="260" cy="207" r="85" stroke-opacity=".63"/>
+        <circle cx="260" cy="207" r="73" stroke-dasharray="2 5"/>
+        <path d="M260 95 274 187 339 207 274 224 260 301 246 224 181 207 246 187Z" fill="#ffeab4" fill-opacity=".14"/>
+        <path d="M260 141 268 199 306 207 268 215 260 266 252 215 214 207 252 199Z" fill="#ffedb9"/>
+        <use href="#pair"/>
+        <path d="M76 308H444L434 319H86ZM87 324H433"/>
+        <path d="M88 325H432V380H381C363 318 157 318 139 380H88Z" fill="url(#stone)"/>
+        <path d="M136 360C176 319 344 319 384 360M79 380H141M379 380H441"/>
+        <path d="M74 390H446M145 406H229M291 406H375M193 420H327M216 434H304M241 449H279" stroke="#82cded" opacity=".65"/>
+      </g>
+      <g><use href="#star" x="260" y="39"/><use href="#star" x="39" y="260"/><use href="#star" x="481" y="260"/><use href="#star" x="260" y="481"/><use href="#star" x="152" y="166"/><use href="#star" x="368" y="166"/><use href="#star" x="260" y="392"/></g>
+    </svg>
+  </section>
+  <footer>离线试玩　·　进度保存在当前浏览器　·　<span id="gameVersion">d8527d3733</span></footer>
+</main>
+</body>
+</html>
