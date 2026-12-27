@@ -13507,8 +13507,14 @@ const TrialControls = (() => {
   const enemyAt = p=>unitAt(p,stage.enemies.filter(e=>e.hp),
     e=>[Impacts.screen(stage,e,e.air?1.72:e.r)],.77)
   function bind(app) {
+    function abandon(start) {
+      if (start?.canDrag && start.moved && field.target.tower===start.unit.k && !app.live()) {
+        app.select(start.previous)
+      }
+    }
     function cancel() {
       pointers.clear()
+      abandon(hold)
       hold=null
       canvas.style.cursor=''
     }
@@ -13517,10 +13523,10 @@ const TrialControls = (() => {
       const p=screen(e)
       pointers.set(e.pointerId,p)
       canvas.setPointerCapture(e.pointerId)
-      if (pointers.size===2) { hold=null; return }
+      if (pointers.size===2) { abandon(hold); hold=null; return }
       const enemy=app.live()?enemyAt(p):null
       const unit=enemy?null:towerAt(p)
-      hold={from:p,unit,enemy,moved:false,canDrag:!!unit && !app.live()}
+      hold={from:p,unit,enemy,previous:field.target.tower,moved:false,canDrag:!!unit && !app.live()}
     }
     function drag(e) {
       const p=screen(e), prev=pointers.get(e.pointerId)
@@ -13550,10 +13556,11 @@ const TrialControls = (() => {
       const start=hold, p=screen(e)
       hold=null
       canvas.style.cursor=''
-      if (!start || !app.onField() || e.type==='pointercancel') return
+      if (!start || !app.onField() || e.type==='pointercancel') { abandon(start); return }
       if (start.moved) {
         const at=tileAt(p)
         if (start.canDrag && at>=0 && !app.live()) app.move(start.unit.k,at)
+        else abandon(start)
         return
       }
       if (start.enemy) {
