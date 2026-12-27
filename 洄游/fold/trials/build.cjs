@@ -34,7 +34,7 @@ function sound() {
 }
 function page() {
   const seals = once(read('../story/seals.js'),'Crossing.prepare(Crossing.fresh())','Lab.create(TrialKit.config(TrialKit.fresh()))')
-  const layers = ['surface','insignia','controls','storage','hud','deal','panels','range','compare','journal','reel','app'].map(id=>read(id+'.js'))
+  const layers = ['surface','insignia','controls','storage','hud','deal','panels','odds-view','range','compare','journal','reel','app'].map(id=>read(id+'.js'))
   const js = ["'use strict'","const FoldProfile='fold.trials.v1.'",scripts(),
     ...graphics.map(visual),sound(),seals,...layers].join('\n\n')
   const sky = fs.readFileSync(path.join(__dirname,'../studies/art/vespers.webp')).toString('base64')

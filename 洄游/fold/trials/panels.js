@@ -34,8 +34,8 @@ const TrialPanels = (() => {
     guided:'第二次尽量保留一个关联选项。组合没有额外伤害加成。',
     reroll:'两次选择共用一次换牌机会。优先换出未出现过的部件，不足三件时从原手牌中补足。',
   }
-  function setup(app) {
-    const j=app.journey(), o=structuredClone(j.options)
+  function setup(app,draft) {
+    const j=app.journey(), o=structuredClone(draft || j.options)
     open('三潮组局',
       '<p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
       '<div class="settings">'+
@@ -44,7 +44,8 @@ const TrialPanels = (() => {
       select('course','来敌顺序',D.courses,o.course)+
       select('supply','供给方式',D.supplies,o.supply)+
       select('profile','解锁对照',D.profiles,o.profile)+
-      '</div><p id="supplyHint"></p><h3 id="poolTitle"></h3><div id="pool"></div>'+
+      '</div><p id="supplyHint"></p><div class="poolHead"><h3 id="poolTitle"></h3>'+
+      '<button class="minor" id="showOdds">供给推演</button></div><div id="pool"></div>'+
       '<p id="poolInfo" role="status"></p><footer><button id="create" class="primary">按此配置开局</button></footer>','setup')
     function validate() {
       const ok=Number.isInteger(o.seed) && o.seed>=0 && o.seed<=0xffffffff
@@ -54,6 +55,7 @@ const TrialPanels = (() => {
       $('poolInfo').textContent=!ok?'局号需为 0 至 4294967295 之间的整数。':!ready?'需要选带六件，已选 '+o.pack.length+' 件。':
         '疾刺先行　→　'+(D.course({...o,pack:o.profile==='packed'?o.pack:D.base})==='air'?'浮翼混编　→　撞角冲锋':'撞角冲锋　→　浮翼混编')
       $('create').disabled=!ready
+      $('showOdds').disabled=!ready
     }
     function deck() {
       const edit=o.profile==='packed', pool=edit?o.pack:o.profile==='starter'?D.base:D.all
@@ -78,6 +80,7 @@ const TrialPanels = (() => {
       validate()
     }
     $('seed').oninput=()=>{ o.seed=$('seed').valueAsNumber;validate() }
+    $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]

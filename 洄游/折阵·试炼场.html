@@ -260,6 +260,9 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .seedField { display:flex; align-items:center; gap:10px; min-width:0 }
 .seedField button { flex:none }
 .seedField output { min-width:24px; text-align:right }
+.poolHead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 10px }
+#sheetBody .poolHead h3 { margin:0 }
+#showOdds { min-height:36px; padding:6px 13px; font-size:13px }
 #pool { display:grid; gap:8px; grid-template-columns:1fr 1fr }
 .poolCard { background:#05132b77; padding:10px 14px; min-height:56px; gap:16px; font-size:14px; color:#a5b5cb; border:1px solid #4e617b; justify-content:flex-start; border-radius:5px }
 .poolCard[aria-pressed=true] { color:#fff1d0; background:#29446660; border-color:#b8975f9c }
@@ -271,7 +274,33 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .keys dt { width:82px; flex:none }
 .keys dd { margin:0 }
 kbd { background:#0a1731; padding:3px 8px; border:1px solid #596d8e; border-radius:4px; color:var(--cream); font-size:13px }
+.pairChoice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 10px }
+#sheet[data-view=odds] .setting { grid-template-columns:54px minmax(0,1fr) }
+#oddsBoard { width:100%; border-collapse:separate; border-spacing:5px; table-layout:fixed; font-size:14px; font-variant-numeric:tabular-nums }
+#oddsBoard caption { color:var(--gold); font-weight:650; margin:21px 0 5px; text-align:left }
+#oddsBoard th { color:var(--pale); height:24px; font-weight:500; font-size:13px }
+#oddsBoard th:first-child { text-align:left }
+#oddsBoard td { padding:0 }
+#oddsBoard button { background:#07172d; border:1px solid #597797; border-radius:4px; font-weight:650; color:#e3f4fa; width:100%; min-height:43px; position:relative }
+#oddsBoard button::after { content:""; position:absolute; inset:auto auto 0 0; width:var(--amount); height:3px; background:#6ad6e9 }
+#oddsBoard button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#302b29 }
+#oddsBoard button[aria-pressed=true]::after { background:var(--gold) }
+#oddsDetail { margin:14px 0; padding:13px 16px; background:#06162d99; border-block:1px solid var(--rule); font-size:14px }
+#oddsDetail strong { font-weight:650; color:var(--gold) }
+#oddsDetail dl { display:grid; grid-template-columns:1fr 1.35fr 1fr; text-align:center; margin:12px 0 }
+#oddsDetail dt { font-size:12px; color:var(--pale) }
+#oddsDetail dd { margin:5px 0 0; font-size:18px; color:var(--cream) }
+#oddsDetail dl div+div { border-left:1px solid var(--rule) }
+#sheetBody #oddsDetail p { font-size:13px; margin:10px 0 0 }
+#oddsRule summary { color:var(--pale); font-size:13px; cursor:pointer; padding:7px 0 }
 @media(max-width:570px) {
+  #sheet[data-view=odds] .setting { grid-template-columns:1fr; gap:5px; font-size:13px }
+  #oddsBoard { font-size:13px; border-spacing:3px }
+  #oddsBoard th:first-child { width:58px }
+  #oddsDetail { padding:10px 6px }
+  #oddsDetail dd { font-size:16px }
+  #oddsBoard button { padding:4px 0 }
+  #oddsRule summary { min-height:38px }
   #sheet { width:95vw; max-height:95dvh }
   #sheet>header { padding:11px 16px }
   #sheet>header h2 { font-size:20px }
@@ -5460,6 +5489,89 @@ const TrialSupply = (() => {
     return hand
   }
   return {base,all,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,draw}
+})()
+
+// odds.js
+'use strict'
+// Count choices, not seed values or combat wins. Equal-weight shuffles and
+// independent deals are explicit assumptions. The seed sweep is kept separate.
+const TrialOdds = (() => {
+  const D=TrialSupply, K=TrialKit
+  function hands(deck,count) {
+    if (!Number.isInteger(count) || count<0) throw Error('候选数量无效')
+    if (count===0) return [[]]
+    const list=[]
+    for (let i=0;i<=deck.length-count;i++) {
+      for (const rest of hands(deck.slice(i+1),count-1)) list.push([deck[i],...rest])
+    }
+    return list
+  }
+  function distribution(o,owned=[],old=null) {
+    const deck=D.eligible(o,owned)
+    if (old!==null) {
+      if (o.supply!=='reroll' || !Array.isArray(old) || old.length!==3 || new Set(old).size!==3 ||
+        ![...old].every(id=>deck.includes(id))) throw Error('换牌配置无效')
+      const fresh=deck.filter(id=>!old.includes(id)), keep=Math.min(3,fresh.length)
+      const fromFresh=hands(fresh,keep), rest=hands(old,3-keep)
+      const weight=1/(fromFresh.length*rest.length)
+      return fromFresh.flatMap(a=>rest.map(b=>({hand:a.concat(b),weight})))
+    }
+    const all=hands(deck,3), weight=1/all.length
+    const link=o.supply==='guided' && owned.length && D.companion(o,owned[0])
+    // Every existing hand keeps its mass. If the companion is absent, the
+    // replaced slot has three possibilities. Identical outcomes can recur.
+    return all.flatMap(hand=>!link || hand.includes(link) ? [{hand,weight}] :
+      hand.map((_,index)=>({hand:hand.map((id,i)=>i===index?link:id),weight:weight/3})))
+  }
+  function measure(o,pair,ordered=false) {
+    const deck=D.pool(o)
+    if (!Array.isArray(pair) || pair.length!==2 || new Set(pair).size!==2 ||
+      ![...pair].every(id=>D.all.includes(id)) || typeof ordered!=='boolean') throw Error('请选择两件不同的目标')
+    const reason=pair.some(id=>!deck.includes(id))?'missing':!K.legal(pair)?'conflict':''
+    if (reason) return {reason,complete:0}
+    const start=ordered?[pair[0]]:pair
+    let first=0, complete=0, rerollFirst=0, rerollSecond=0
+    // The second deck depends on the chosen part and whether a swap was spent.
+    const next=new Map()
+    function secondCard(id,canSwap) {
+      const cache=id+canSwap
+      if (next.has(cache)) return next.get(cache)
+      const other=pair.find(k=>k!==id)
+      let found=0, swap=0
+      for (const {hand,weight} of distribution(o,[id])) {
+        if (hand.includes(other)) found+=weight
+        else if (canSwap) {
+          swap+=weight
+          for (const again of distribution(o,[id],hand)) {
+            if (again.hand.includes(other)) found+=weight*again.weight
+          }
+        }
+      }
+      const branch={found,swap}
+      next.set(cache,branch)
+      return branch
+    }
+    function visit(hand,weight,canSwap) {
+      const id=start.find(k=>hand.includes(k))
+      if (id) {
+        first+=weight
+        const {found,swap}=secondCard(id,canSwap)
+        complete+=weight*found
+        rerollSecond+=weight*swap
+      } else if (canSwap) {
+        rerollFirst+=weight
+        for (const again of distribution(o,[],hand)) visit(again.hand,weight*again.weight,false)
+      }
+    }
+    for (const {hand,weight} of distribution(o)) visit(hand,weight,o.supply==='reroll')
+    first=Math.min(first,1)
+    complete=Math.min(first,complete)
+    return {reason,first,second:complete/first,complete,rerollFirst,rerollSecond,
+      noStart:1-first,lateMiss:first-complete}
+  }
+  // Collapse round-off from summed branch weights before one-decimal display.
+  const percent=v=>(Math.round(v*1000+1e-9)/10).toFixed(1)+'%'
+  return {hands,distribution,measure,percent}
 })()
 
 // journey.js
@@ -12892,8 +13004,8 @@ const TrialPanels = (() => {
     guided:'第二次尽量保留一个关联选项。组合没有额外伤害加成。',
     reroll:'两次选择共用一次换牌机会。优先换出未出现过的部件，不足三件时从原手牌中补足。',
   }
-  function setup(app) {
-    const j=app.journey(), o=structuredClone(j.options)
+  function setup(app,draft) {
+    const j=app.journey(), o=structuredClone(draft || j.options)
     open('三潮组局',
       '<p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
       '<div class="settings">'+
@@ -12902,7 +13014,8 @@ const TrialPanels = (() => {
       select('course','来敌顺序',D.courses,o.course)+
       select('supply','供给方式',D.supplies,o.supply)+
       select('profile','解锁对照',D.profiles,o.profile)+
-      '</div><p id="supplyHint"></p><h3 id="poolTitle"></h3><div id="pool"></div>'+
+      '</div><p id="supplyHint"></p><div class="poolHead"><h3 id="poolTitle"></h3>'+
+      '<button class="minor" id="showOdds">供给推演</button></div><div id="pool"></div>'+
       '<p id="poolInfo" role="status"></p><footer><button id="create" class="primary">按此配置开局</button></footer>','setup')
     function validate() {
       const ok=Number.isInteger(o.seed) && o.seed>=0 && o.seed<=0xffffffff
@@ -12912,6 +13025,7 @@ const TrialPanels = (() => {
       $('poolInfo').textContent=!ok?'局号需为 0 至 4294967295 之间的整数。':!ready?'需要选带六件，已选 '+o.pack.length+' 件。':
         '疾刺先行　→　'+(D.course({...o,pack:o.profile==='packed'?o.pack:D.base})==='air'?'浮翼混编　→　撞角冲锋':'撞角冲锋　→　浮翼混编')
       $('create').disabled=!ready
+      $('showOdds').disabled=!ready
     }
     function deck() {
       const edit=o.profile==='packed', pool=edit?o.pack:o.profile==='starter'?D.base:D.all
@@ -12936,6 +13050,7 @@ const TrialPanels = (() => {
       validate()
     }
     $('seed').oninput=()=>{ o.seed=$('seed').valueAsNumber;validate() }
+    $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]
@@ -12970,6 +13085,97 @@ const TrialPanels = (() => {
   return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,
     range:app=>TrialRange.open(app),compare:app=>TrialRange.compare(app),
     records:app=>TrialJournal.open(app),review:app=>TrialJournal.review(app)}
+})()
+
+'use strict'
+// Opt-in review only. Looking at the odds never reveals the seeded hands.
+const TrialOddsView = (() => {
+  const K=TrialKit, D=TrialSupply, O=TrialOdds, P=TrialPanels
+  const names=Object.fromEntries(D.all.map(id=>[id,K.parts[id].name]))
+  const short={free:'自由',guided:'关联',reroll:'换牌'}
+  const percent=O.percent
+  function open(draft,back) {
+    const pool=draft.pack.length===6?draft.pack:[...D.base]
+    const current={...draft,pack:pool}
+    const pair=['anchor','frost']
+    let ordered=false, values=new Map()
+    P.open('供给推演',
+      '<p>假设守到两次选牌。看同一对部件在不同牌池里有多少机会拿齐。</p>'+
+      '<div class="pairChoice">'+P.select('oddsA','目标一',names,pair[0])+
+      P.select('oddsB','目标二',names,pair[1])+'</div>'+
+      P.select('oddsOrder','顺序',{either:'先见先拿，同时出现优先目标一',strict:'必须先拿目标一'},'either')+
+      '<table id="oddsBoard"><caption>两次拿齐的机会 · 点选格子看依据</caption></table>'+
+      '<section id="oddsDetail" role="status"></section>'+
+      '<details id="oddsRule"><summary>查看计算规则与选带清单</summary><p>枚举每轮的三张不同候选，假设各次洗牌均匀且独立。已选和同槽项不再发。有换牌机会时，仅在当前手没有需要的目标时用掉，优先换出未见项。</p>'+
+      '<p>关联模式在第二次保留首个合法关联项，可能挤掉其他牌。计算不依赖局号，不计战斗结果。</p>'+
+      '<p>选带六件 · '+pool.map(id=>names[id]).join('、')+'</p></details>'+
+      '<div class="buttons"><button class="minor" id="backSetup">返回组局</button>'+
+      '<button class="primary" id="useOdds">选用此方案</button></div>','odds')
+    function focus() {
+      const {profile,supply}=current
+      const key=profile+'-'+supply, x=values.get(key)
+      for (const el of $('oddsBoard').querySelectorAll('button')) {
+        el.setAttribute('aria-pressed',String(el.dataset.odds===key))
+      }
+      let text
+      if (x.reason) {
+        const missing=pair.filter(id=>!D.pool(current).includes(id))
+        text='<p>'+(x.reason==='missing'?'缺牌 · '+missing.map(id=>names[id]).join('、')+'不在该池中。':
+          '两件占用同槽。拿到一件后，另一件会从候选里移除。')+'</p>'
+      } else {
+        const roots=ordered?[pair[0]]:pair
+        const explain=roots.map(id=>{
+          const available=D.eligible(current,[id])
+          const partner=D.companion(current,id)
+          const link=supply!=='guided'?'':partner?'，保留'+names[partner]:'，无关联项'
+          return '先拿'+names[id]+'后有 '+available.length+' 件可发'+link
+        }).join('。')
+        text='<dl>'+[['取得首件',x.first],['已有首件后补齐',x.second],['两次拿齐',x.complete]].map(([label,n])=>
+          '<div><dt>'+label+'</dt><dd>'+percent(n)+'</dd></div>').join('')+'</dl><p>'+explain+'。</p>'
+      }
+      $('oddsDetail').innerHTML='<strong>'+D.profiles[profile]+' · '+D.supplies[supply]+'</strong>'+text
+    }
+    function render() {
+      values=new Map()
+      const supplies=Object.keys(short)
+      const body=Object.entries(D.profiles).map(([profile,label])=>'<tr><th scope="row">'+label+'</th>'+
+        supplies.map(supply=>{
+          const key=profile+'-'+supply
+          const result=O.measure({...current,profile,supply},pair,ordered)
+          values.set(key,result)
+          const error={missing:'缺牌',conflict:'同槽'}[result.reason]
+          const labelText=error||percent(result.complete)
+          return '<td><button data-odds="'+key+'" aria-label="'+label+' '+D.supplies[supply]+' '+labelText+
+            '" style="--amount:'+percent(result.complete)+'">'+labelText+'</button></td>'
+        }).join('')+'</tr>').join('')
+      $('oddsBoard').innerHTML='<caption>两次拿齐的机会 · 点选格子看依据</caption>'+
+        '<thead><tr><th scope="col">牌池</th>'+supplies.map(id=>'<th scope="col">'+short[id]+'</th>').join('')+
+        '</tr></thead><tbody>'+body+'</tbody>'
+      focus()
+    }
+    $('oddsBoard').onclick=e=>{
+      const key=e.target.closest('button')?.dataset.odds
+      if (!key) return
+      ;[current.profile,current.supply]=key.split('-')
+      focus()
+    }
+    const selectors=[$('oddsA'),$('oddsB')]
+    selectors.forEach((input,i)=>{
+      input.onchange=()=>{
+        if (input.value===pair[1-i]) {
+          pair[1-i]=pair[i]
+          selectors[1-i].value=pair[i]
+        }
+        pair[i]=input.value
+        render()
+      }
+    })
+    $('oddsOrder').onchange=()=>{ ordered=$('oddsOrder').value==='strict';render() }
+    $('backSetup').onclick=()=>back(draft)
+    $('useOdds').onclick=()=>back(current)
+    render()
+  }
+  return {open}
 })()
 
 'use strict'

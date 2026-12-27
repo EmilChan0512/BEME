@@ -19,6 +19,9 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .seedField { display:flex; align-items:center; gap:10px; min-width:0 }
 .seedField button { flex:none }
 .seedField output { min-width:24px; text-align:right }
+.poolHead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 10px }
+#sheetBody .poolHead h3 { margin:0 }
+#showOdds { min-height:36px; padding:6px 13px; font-size:13px }
 #pool { display:grid; gap:8px; grid-template-columns:1fr 1fr }
 .poolCard { background:#05132b77; padding:10px 14px; min-height:56px; gap:16px; font-size:14px; color:#a5b5cb; border:1px solid #4e617b; justify-content:flex-start; border-radius:5px }
 .poolCard[aria-pressed=true] { color:#fff1d0; background:#29446660; border-color:#b8975f9c }
@@ -30,7 +33,33 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .keys dt { width:82px; flex:none }
 .keys dd { margin:0 }
 kbd { background:#0a1731; padding:3px 8px; border:1px solid #596d8e; border-radius:4px; color:var(--cream); font-size:13px }
+.pairChoice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 10px }
+#sheet[data-view=odds] .setting { grid-template-columns:54px minmax(0,1fr) }
+#oddsBoard { width:100%; border-collapse:separate; border-spacing:5px; table-layout:fixed; font-size:14px; font-variant-numeric:tabular-nums }
+#oddsBoard caption { color:var(--gold); font-weight:650; margin:21px 0 5px; text-align:left }
+#oddsBoard th { color:var(--pale); height:24px; font-weight:500; font-size:13px }
+#oddsBoard th:first-child { text-align:left }
+#oddsBoard td { padding:0 }
+#oddsBoard button { background:#07172d; border:1px solid #597797; border-radius:4px; font-weight:650; color:#e3f4fa; width:100%; min-height:43px; position:relative }
+#oddsBoard button::after { content:""; position:absolute; inset:auto auto 0 0; width:var(--amount); height:3px; background:#6ad6e9 }
+#oddsBoard button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#302b29 }
+#oddsBoard button[aria-pressed=true]::after { background:var(--gold) }
+#oddsDetail { margin:14px 0; padding:13px 16px; background:#06162d99; border-block:1px solid var(--rule); font-size:14px }
+#oddsDetail strong { font-weight:650; color:var(--gold) }
+#oddsDetail dl { display:grid; grid-template-columns:1fr 1.35fr 1fr; text-align:center; margin:12px 0 }
+#oddsDetail dt { font-size:12px; color:var(--pale) }
+#oddsDetail dd { margin:5px 0 0; font-size:18px; color:var(--cream) }
+#oddsDetail dl div+div { border-left:1px solid var(--rule) }
+#sheetBody #oddsDetail p { font-size:13px; margin:10px 0 0 }
+#oddsRule summary { color:var(--pale); font-size:13px; cursor:pointer; padding:7px 0 }
 @media(max-width:570px) {
+  #sheet[data-view=odds] .setting { grid-template-columns:1fr; gap:5px; font-size:13px }
+  #oddsBoard { font-size:13px; border-spacing:3px }
+  #oddsBoard th:first-child { width:58px }
+  #oddsDetail { padding:10px 6px }
+  #oddsDetail dd { font-size:16px }
+  #oddsBoard button { padding:4px 0 }
+  #oddsRule summary { min-height:38px }
   #sheet { width:95vw; max-height:95dvh }
   #sheet>header { padding:11px 16px }
   #sheet>header h2 { font-size:20px }
