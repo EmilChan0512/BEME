@@ -1,0 +1,120 @@
+'use strict'
+// A plan only describes player choices. Rebuild effect values from the untouched
+// range every time so removing a card cannot leave a modifier behind.
+const TrialKit = (() => {
+  const routes = {
+    ice: ['anchor','frost'],
+    impact: ['sticky','spring'],
+  }
+  const parts = {
+    anchor: {slot:'rail', name:'锚箭', detail:'单发钉住地面前锋。命中冰棺会护冰，放弃这次直击和贯穿。'},
+    frost: {slot:'rune', name:'霜棺连爆', detail:'冻住阵内来敌。重击破冰，碎片可以引爆相邻冰棺。'},
+    sticky: {slot:'mortar', name:'寄雷', detail:'石弹改为附着。碰墙或落地时引爆，目标先死或超时会损失本次炮击。'},
+    spring: {slot:'wall', name:'弹墙', detail:'折墙扛住冲锋，借力把来敌弹向后队。墙若破裂就不会反弹。'},
+  }
+  const dense = {enemy:'dart', count:24, spacing:.25, hp:93, speed:4.4}
+  const waves = {
+    dense: {...dense, name:'疾刺密集', note:'三列逼近，注意叠起的后队与翻墙位置。'},
+    sparse: {...dense, spacing:.45, name:'疾刺散阵', note:'只拉开出兵间隔，检验碎冰是否还能波及后队。'},
+    charge: {enemy:'ram', count:12, spacing:.48, hp:175, speed:4.7, name:'撞角冲锋', note:'折墙先受冲击，注意雷在接触前能否挂上。'},
+    air: {enemy:'dart', count:32, spacing:.24, hp:120, speed:3.7, guest:'wing', every:5,
+      name:'浮翼混编', note:'浮翼能越墙。抛石台只打地面，给双弩留出对空时间。'},
+  }
+
+  // Keys are an allow-list for the controls, file imports and input recordings.
+  // Values are scoped to the active level, never every level of a tower.
+  const controls = {
+    count: ['来敌数量','count',1,120,1],
+    spacing: ['出兵间隔 · 秒','spacing',.05,4,.01],
+    hp: ['主力生命','foes.main.hp',1,1600,1],
+    speed: ['主力移速','foes.main.speed',.1,12,.05],
+    bite: ['攻墙 · 每秒','foes.main.bite',0,160,1],
+    every: ['混编周期','every',2,20,1],
+    railRate: ['双弩攻速','towers.rail.0.rate',.1,6,.01],
+    railRange: ['双弩射程','towers.rail.0.range',1,20,.1],
+    railDelay: ['双弩首发 · 秒','delays.rail',0,15,.05],
+    mortarRate: ['抛石攻速','towers.mortar.0.rate',.1,3,.01],
+    mortarRange: ['抛石射程','towers.mortar.0.range',1,24,.1],
+    mortarBlind: ['抛石盲区','towers.mortar.0.blind',0,12,.1],
+    mortarDelay: ['抛石首发 · 秒','delays.mortar',0,15,.05],
+    mortarVelocity: ['抛石弹速','towers.mortar.0.velocity',1,50,.5],
+    blast: ['抛石爆炸半径','towers.mortar.0.blast',.2,6,.05],
+    wallHP: ['折墙耐久','towers.wall.1.hp',1,1200,1],
+    stackLimit: ['堆叠上限','physics.stackLimit',1,6,1],
+    drag: ['滑动阻力','physics.drag',.1,20,.1],
+    ...Object.fromEntries(['anchor','sticky','spring'].map(id=>
+      [id,[parts[id].name+' · '+Lab.fields[id][0], 'tuning.'+id, ...Lab.fields[id].slice(1)]])),
+    ...Object.fromEntries(['site','area','holdTime','threshold','breakPower','shardRadius','period'].map(id=>
+      [id,[Lab.fields[id][0],'magic.'+id,...Lab.fields[id].slice(1)]])),
+  }
+  const object = x => x !== null && typeof x === 'object' && !Array.isArray(x)
+  const known = (table,id) => typeof id === 'string' && Object.hasOwn(table,id)
+  const pad = index => Number.isInteger(index) && index >= 0 && index < Pile.pads.length
+  function legal(items) {
+    return Array.isArray(items) && items.length <= 2 && items.every(id=>known(parts,id)) &&
+      new Set(items.map(id=>parts[id].slot)).size === items.length
+  }
+  function inRange(key,n) {
+    if (!known(controls,key)) return false
+    const [,,min,max,step] = controls[key]
+    return Number.isFinite(n) && n >= min && n <= max && (step !== 1 || Number.isInteger(n))
+  }
+  function valid(p) {
+    return object(p) && Object.keys(p).length === 6 && p.v === 1 && known(waves,p.wave) &&
+      pad(p.rail) && pad(p.mortar) && p.rail !== p.mortar && legal(p.parts) &&
+      object(p.tune) && Object.entries(p.tune).every(([key,n])=>inRange(key,n))
+  }
+  function fresh(wave='dense', items=[]) {
+    return {v:1, wave, rail:4, mortar:9, parts:[...items], tune:{}}
+  }
+  function swap(p) {
+    return {...structuredClone(p),rail:p.mortar,mortar:p.rail}
+  }
+  function move(p,tower,index) {
+    if (!['mortar','rail'].includes(tower) || !pad(index)) throw Error('塔位无效')
+    const other = tower === 'rail' ? 'mortar' : 'rail'
+    return p[other] === index ? swap(p) : {...structuredClone(p),[tower]:index}
+  }
+  function split(p,route) {
+    if (!known(routes,route)) throw Error('未知构筑')
+    const [a,b] = routes[route]
+    return [[],[a],[b],[a,b]].map(items=>({...structuredClone(p),parts:items}))
+  }
+  function field(c,key) {
+    const path = controls[key][1].split('.')
+    const id = path.pop()
+    return [path.reduce((obj,k)=>obj[k==='main'?c.enemy:k],c),id]
+  }
+  function value(c,key) {
+    const [target,id] = field(c,key)
+    return target[id]
+  }
+  function configure(c,key,n) {
+    if (!inRange(key,n)) throw Error('参数超出范围')
+    const [target,id] = field(c,key)
+    target[id] = n
+  }
+  function config(plan) {
+    if (!valid(plan)) throw Error('试炼配置无效')
+    const c = Lab.pileDefaults('pile')
+    const {enemy,count,spacing,hp,speed,guest='',every=4} = waves[plan.wave]
+    Object.assign(c,{enemy,count,spacing,guest,every,tower:'rail',slot:'rail'})
+    Object.assign(c.foes[enemy],{hp,speed})
+    for (const k of Pile.kinds) c.muted[k] = !['rail','wall','mortar'].includes(k)
+    c.physics.drag = 4
+    c.magic = Magic.defaults('frost')
+    // Assign the occupied pair in canonical order before swapping it. This
+    // prevents an apparently unrelated change to the unused pads in A/B data.
+    Pile.place(c,'mortar',Math.min(plan.rail,plan.mortar))
+    Pile.place(c,'rail',Math.max(plan.rail,plan.mortar))
+    if (plan.rail < plan.mortar) Pile.place(c,'rail',plan.rail)
+    for (const [key,n] of Object.entries(plan.tune)) configure(c,key,n)
+    for (const id of plan.parts) {
+      const slot = parts[id].slot
+      if (slot === 'rune') c.rune = id
+      else c.branches[slot] = id
+    }
+    return c
+  }
+  return {routes,parts,waves,controls,fresh,valid,legal,config,move,swap,split,value,configure,inRange}
+})()
