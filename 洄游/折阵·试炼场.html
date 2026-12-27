@@ -536,6 +536,53 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
   .reelActions #eventJump { width:auto; flex:1; min-height:32px; font-size:12px }
   #reelEvent { font-size:12px; min-height:14px }
   .seekRow button { min-height:28px }
+}
+#dealControls { flex-wrap:wrap; gap:6px 20px }
+#dealControls button { min-height:43px; font-size:14px; padding-inline:10px }
+#decision,#flipThreat { color:var(--gold) }
+#dealNote { color:var(--cyan); margin-top:8px; font-size:13px }
+#fromFinish { margin-bottom:18px }
+#sheet[data-view=choice] { width:min(94vw,660px) }
+#turns,#snapshotHand,#choiceActions { display:flex; align-items:center; justify-content:center; gap:12px }
+#turns { border-bottom:1px solid var(--rule); margin-bottom:14px }
+#turns button { flex:auto; border-bottom:3px solid transparent; color:var(--pale); padding-block:8px }
+#turns [aria-pressed=true] { color:var(--gold); border-color:currentColor }
+#turnMeta { color:var(--pale); font-size:14px; line-height:1.8; text-align:center }
+#snapshotHand { gap:7px; margin:12px 0 }
+#snapshotHand span:not(.gem) { display:flex; gap:10px; align-items:center; justify-content:center; font-size:14px; font-weight:600; flex:1; min-height:54px; background:#081b38; border-radius:4px }
+#snapshotHand .gem { width:30px; height:30px }
+#choiceActions { margin-bottom:14px }
+#choiceActions .minor { font-size:13px; padding:7px 14px }
+#beforeMeasure { text-align:center; border-top:1px solid var(--rule); margin-top:20px; padding-top:16px }
+#beforeMeasure #peekOptions { margin-bottom:4px }
+#pressures { border-top:1px solid var(--rule); padding-top:15px }
+#trialFilters { display:grid; grid-template-columns:1.2fr 1fr; gap:18px }
+#trialFilters .setting { grid-template-columns:36px minmax(0,1fr); gap:4px }
+#sheetBody #choiceContext,#sheetBody .machineNote { font-size:13px; text-align:center; line-height:1.6 }
+#choiceRows { width:100%; border-spacing:5px 3px; font-size:14px; table-layout:fixed; text-align:center }
+#choiceRows th { color:var(--pale); font-weight:500 }
+#choiceRows th:first-child { text-align:left; width:32% }
+#choiceRows td { padding:0 }
+#choiceRows button { width:100%; color:var(--cyan); min-height:42px; border:1px solid #496692; border-radius:4px; background:#071835; font-size:16px }
+#choiceRows button[data-condition=lost] { color:#ffb092; font-size:14px }
+#choiceRows button[aria-pressed=true] { color:#ffe3a6; border-color:currentColor; background:#49392766 }
+#trialResult { display:grid; padding:12px 16px; margin:12px 0; gap:6px; color:var(--pale); background:#091832; border-block:1px solid var(--rule); font-size:14px; line-height:1.65 }
+#trialResult strong { color:var(--gold) }
+#trialResult small { font-size:13px; color:#c2daee }
+#trialResult small:empty { display:none }
+@media(max-width:600px) {
+  #trialFilters { gap:8px }
+  #trialFilters .setting { grid-template-columns:1fr; font-size:13px }
+  #turns button { font-size:14px }
+  #snapshotHand span:not(.gem) { flex-direction:column; gap:4px; padding:8px 0; font-size:13px }
+  #snapshotHand .gem { width:22px; height:22px }
+  #trialResult { padding:9px; font-size:13px }
+  #choiceRows { font-size:13px; border-spacing:3px }
+  #choiceRows th:first-child { width:73px }
+  #dealControls { gap:5px 8px }
+  #dealControls button { font-size:13px; padding-inline:5px }
+  #fromFinish { margin-bottom:12px }
+  #pressures .buttons button { padding-inline:12px; font-size:14px }
 }</style>
 </head>
 <body id="lab">
@@ -633,12 +680,15 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
   <div class="deal">
     <p id="waveClear"></p>
     <h2 id="giftTitle">择一强化</h2>
-    <div id="nextFoes"></div>
+    <div id="nextFoes" aria-live="polite"></div>
     <div id="hand"></div>
     <div id="dealControls">
       <button id="explain" aria-expanded="false">查看效果</button>
+      <button id="decision">成长对照</button>
+      <button id="flipThreat">同牌换敌</button>
       <button id="replace" class="minor" hidden>换牌</button>
     </div>
+    <p id="dealNote" role="status" hidden></p>
     <div id="cardInfo" hidden></div>
   </div>
 </dialog>
@@ -648,6 +698,7 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
     <h2 id="outcomeTitle"></h2>
     <div id="outcomeArt"></div>
     <div id="score"></div>
+    <button class="minor" id="fromFinish" hidden>回看选牌</button>
     <div class="buttons">
       <button id="review" class="minor">复盘</button>
       <button id="retry" class="minor">重布本潮</button>
@@ -12738,6 +12789,7 @@ const TrialControls = (() => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing ||
         e.target.closest?.('input,textarea,select,[contenteditable]')) return
       const key=e.key.toLowerCase()
+      if ($('sheet').open || $('rangeDesk').matches(':modal')) return
       if ($('reward').open) {
         if (['1','2','3'].includes(key)) {
           e.preventDefault()
@@ -12983,6 +13035,8 @@ const TrialDeal = (() => {
     const plan=G.plan(j), step=j.rounds.length, hand=G.hand(j), previous=j.rounds.at(-1).result
     $('waveClear').textContent=A.waves[step-1]+'守住　·　'+(previous.leaks?'星核 −'+previous.leaks:'未漏敌')
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
+    $('flipThreat').hidden=step!==1
+    $('dealNote').hidden=true
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -13019,6 +13073,7 @@ const TrialDeal = (() => {
       (j?'<ol>'+j.rounds.map(({result:r,tape:t},i)=>'<li><span>'+A.waves[i]+' · '+K.waves[t.plan.wave].name+
         '</span><b>漏伤 '+r.leaks+'</b></li>').join('')+'</ol>':'')
     $('retry').textContent=j?'重布本潮':'返回布防'
+    $('fromFinish').hidden=!j?.picks.length
     $('restart').textContent=j?'同种子再来':'再次试打'
     if (!result.open) result.showModal()
   }
@@ -13566,7 +13621,8 @@ const TrialJournal = (() => {
           drafts[scope(app)]=L.review(n)
           Store.write('drafts',drafts)
           P.close()
-          app.notice('预测已保存，将随下一场结算留档')
+          if ($('reward').open) revealNote()
+          else app.notice('预测已保存，将随下一场结算留档')
         } else {
           n.decision=$('note-decision').value
           records[index]=L.annotate(records[index],n)
@@ -13669,7 +13725,12 @@ const TrialJournal = (() => {
     const found=records.findIndex(r=>r.mode===log.mode && JSON.stringify(r.scene)===key)
     detail(app,found<0?add(log):found)
   }
-  return {capture,open,review}
+  function revealNote() {
+    const active=['goal','hypothesis','counter','prediction'].some(k=>drafts.growth[k].trim())
+    $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
+    $('dealNote').hidden=!active
+  }
+  return {capture,open,review,revealNote,predict:app=>edit(app,null)}
 })()
 
 'use strict'
@@ -13837,6 +13898,128 @@ const TrialReel = (() => {
 })()
 
 'use strict'
+const TrialChoicePanel=(()=>{
+  const K=TrialKit, G=TrialGrowth, C=TrialChoice, A=TrialArt, P=TrialPanels
+  const title=id=>id?K.parts[id].name:'不添新件'
+  const name=wave=>K.waves[wave].name
+  const stages=['','起步 · 第一手','成形 · 第二手']
+  const count=j=>Math.min(2,j.rounds.filter(r=>r.result.status==='finished').length)
+  function open(app,step=count(app.journey()),show=false) {
+    const source=app.journey(), j=C.snapshot(source,step), plan=G.plan(j), hand=G.hand(j)
+    const active=G.phase(source)==='pick' && step===count(source)
+    const tabs=Array.from({length:count(source)},(_,i)=>'<button data-turn="'+(i+1)+
+      '" aria-pressed="'+(i+1===step)+'">'+stages[i+1]+'</button>').join('')
+    const taken=source.picks[step-1], b=source.rounds[step]?.result
+    const past=taken?'<p>原选择 · '+title(taken)+(b?'　星核 '+b.coreStart+' → '+b.coreLeft:'')+'</p>':''
+    const belt=hand.map(id=>'<span>'+A.gem(id)+title(id)+'</span>').join('')
+    P.open('成长对照',
+      '<div id="turns">'+tabs+'</div>'+
+      '<div id="turnMeta">局号 '+j.options.seed+'　·　星核 '+G.core(j)+' / '+G.capacity+'　·　'+
+      name(plan.wave)+(j.picks.length?'　·　已带'+title(j.picks[0]):'')+'</div>'+
+      '<div id="snapshotHand">'+belt+'</div>'+past+
+      '<div id="choiceActions">'+(active?'<button class="minor" id="choiceNote">写预测</button>':
+        '<button class="minor" id="returnTurn">回到这手牌</button>')+
+      '<button class="minor" id="choiceRecords">实验记录</button></div>'+
+      '<div id="beforeMeasure"><p>看到这手牌，想守哪一段桥？准备换位置、等一次施法，还是保留现在的布防？</p>'+
+      '<button class="minor" id="peekOptions">展开机器对照</button>'+
+      '<p>对照会显示不同选法的结果。可先关闭此窗，自行试玩。</p></div>'+
+      '<div id="pressures" hidden></div>','choice')
+    for (const btn of $('turns').querySelectorAll('button')) {
+      btn.onclick=()=>open(app,Number(btn.dataset.turn),!$('pressures').hidden)
+    }
+    $('choiceRecords').onclick=()=>TrialJournal.open(app)
+    function apply(next) {
+      if (app.journey()!==source) return
+      if (active) {
+        P.close()
+        app.resumeChoice(next,true)
+      } else P.confirm('回到'+stages[step],'将先存下原来的三潮进度。回退后保留此前的战斗、耐久和已使用的换牌机会。',
+        'confirmTurn','回到此处',()=>{if (app.journey()===source) app.resumeChoice(next)})
+    }
+    if (active) $('choiceNote').onclick=()=>TrialJournal.predict(app)
+    else $('returnTurn').onclick=()=>apply(j)
+    function evaluate() {
+      $('beforeMeasure').hidden=true
+      const view=$('pressures')
+      view.hidden=false
+      const threats=Object.fromEntries(C.threats.map(k=>[k,name(k)+(k===plan.wave?' · 本潮':'')]))
+      const offsets=Object.fromEntries(C.offsets.map(n=>[n,n?(n>0?'+':'')+n.toFixed(2)+' 秒':'原间隔']))
+      view.innerHTML='<div id="trialFilters">'+P.select('choiceThreat','来敌',threats,plan.wave)+
+        P.select('choiceOffset','间隔',offsets,0)+'</div><p id="choiceContext"></p>'+
+        '<table id="choiceRows"></table><section id="trialResult" aria-live="polite"></section>'+
+        '<div class="buttons"><button class="minor" id="viewOption">测算回放</button>'+
+        '<button class="primary" id="takeOption">按此布防</button></div>'+
+        '<p class="machineNote">只测下一潮 · 自动施法，无手动输入。点剩余星核查看详情。测算不会写入战斗记录。</p>'
+      let table, selected
+      const resolve=(id,side)=>table.rows.find(r=>r.id===id).options[side==='a'?0:1]
+      function choose(id,side) {
+        selected={id,side}
+        const option=resolve(id,side)
+        const {result:r,first}=option
+        const key=(id||'none')+'-'+side
+        for (const el of view.querySelectorAll('[data-option]')) {
+          el.setAttribute('aria-pressed',String(el.dataset.option===key))
+        }
+        const lead=['leak','breach','cast','pin','tether','spring','crack','drop'].map(k=>first[k]).filter(Boolean)
+        const describe=e=>(e.frame/60).toFixed(2)+' 秒 · '+TrialReel.describe(e)
+        const points=[first.leak,first.breach,lead.find(e=>e!==first.leak && e!==first.breach)].filter(Boolean)
+        const state=r.status==='lost'?'星核失守':r.status==='timeout'?'超时':'守住'
+        $('trialResult').innerHTML='<strong>'+title(id)+' · '+(side==='a'?'甲':'乙')+'　'+state+'</strong>'+
+          '<span>漏伤 '+r.leaks+'　逃脱 '+r.escaped+'　剩余墙 '+Math.ceil(r.wall)+'　'+r.seconds.toFixed(2)+' 秒</span>'+
+          (r.status==='timeout'?'<span>在场 '+r.alive+'　待出 '+r.queued+'　不计胜负</span>':'')+
+          '<small>'+points.sort((a,b)=>a.frame-b.frame).map(describe).join('　')+'</small>'
+        $('takeOption').hidden=!id || !table.live
+        $('takeOption').textContent=active?'领牌并布防':'回退并布防'
+        $('takeOption').onclick=()=>{
+          if (!id || !table.live) return
+          const next=G.pick(j,id)
+          apply(side==='a'?next:G.swap(next))
+        }
+        $('viewOption').onclick=()=>{
+          P.close()
+          TrialReel.open(app,option.tape,()=>{
+            open(app,step,true)
+            $('choiceThreat').value=table.wave
+            $('choiceOffset').value=String(table.delta)
+            $('choiceOffset').onchange()
+            const el=document.querySelector('[data-option="'+key+'"]')
+            el.click()
+            el.focus()
+          })
+        }
+      }
+      function render() {
+        table=C.table(j,$('choiceThreat').value,Number($('choiceOffset').value))
+        const setup=K.config(table.rows[0].options[0].plan)
+        $('choiceContext').textContent=(table.live?'本潮 · 可领牌':'假设 · 仅供回放')+'　'+setup.count+' 只　间隔 '+setup.spacing+
+          ' 秒　甲为双弩 '+(table.rail+1)+' / 抛石 '+(table.mortar+1)+'，乙对调'
+        const rows=table.rows.map(row=>{
+          const id=row.id
+          const cells=row.options.map(({result:r},i)=>{
+            const value=r.status==='lost'?'失守':r.status==='timeout'?'超时':String(r.coreLeft)
+            return '<td><button data-option="'+(id||'none')+'-'+(i?'b':'a')+'" data-condition="'+r.status+
+              '" aria-label="'+title(id)+' 布防'+(i?'乙':'甲')+' 星核 '+value+'">'+value+'</button></td>'
+          }).join('')
+          return '<tr><th scope="row">'+title(id)+'</th>'+cells+'</tr>'
+        }).join('')
+        $('choiceRows').innerHTML='<thead><tr><th scope="col">强化</th><th scope="col">甲 · 剩星核</th>'+
+          '<th scope="col">乙 · 剩星核</th></tr></thead><tbody>'+rows+'</tbody>'
+        for (const el of $('choiceRows').querySelectorAll('button')) el.onclick=()=>{
+          const [id,side]=el.dataset.option.split('-')
+          choose(id==='none'?null:id,side)
+        }
+        choose(selected?selected.id:taken||null,selected?.side||'a')
+      }
+      $('choiceThreat').onchange=$('choiceOffset').onchange=render
+      render()
+    }
+    $('peekOptions').onclick=evaluate
+    if (show) evaluate()
+  }
+  return {open}
+})()
+
+'use strict'
 const TrialsApp = (() => {
   const K=TrialKit, R=TrialRun, G=TrialGrowth, Store=TrialStorage
   const Field=TrialSurface, Hud=TrialHUD, Deal=TrialDeal
@@ -13895,6 +14078,15 @@ const TrialsApp = (() => {
       Chimes.interact('flip')
       deal()
     })
+    TrialJournal.revealNote()
+  }
+  function resumeChoice(j,sameHand=false) {
+    if (!growth() || live() || !['pick','deploy'].includes(G.phase(j))) return
+    if (!sameHand) TrialJournal.capture(app,true)
+    state.growth.journey=j
+    save()
+    prepare()
+    Chimes.interact('flip')
   }
   function prepare() {
     cancelDrag()
@@ -14093,7 +14285,7 @@ const TrialsApp = (() => {
     requestAnimationFrame(frame)
   }
   const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,
-    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune}
+    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
   $('launch').onclick=perform
   $('exchange').onclick=()=>move('rail',plan().mortar)
@@ -14126,6 +14318,13 @@ const TrialsApp = (() => {
   $('settings').onclick=()=>{ if (live()) pause(true); TrialPanels.options(app) }
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
+  $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
+  $('flipThreat').onclick=()=>{
+    if (growth() && phase()==='pick' && journey().rounds.length===1) {
+      resumeChoice(TrialChoice.other(journey()))
+      $('flipThreat').focus({preventScroll:true})
+    }
+  }
   $('belt').onclick=e=>{
     const id=e.target.closest('[data-info]')?.dataset.info
     if (id) notice(K.parts[id].detail)

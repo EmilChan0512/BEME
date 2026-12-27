@@ -15,6 +15,8 @@ const TrialDeal = (() => {
     const plan=G.plan(j), step=j.rounds.length, hand=G.hand(j), previous=j.rounds.at(-1).result
     $('waveClear').textContent=A.waves[step-1]+'守住　·　'+(previous.leaks?'星核 −'+previous.leaks:'未漏敌')
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
+    $('flipThreat').hidden=step!==1
+    $('dealNote').hidden=true
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -51,6 +53,7 @@ const TrialDeal = (() => {
       (j?'<ol>'+j.rounds.map(({result:r,tape:t},i)=>'<li><span>'+A.waves[i]+' · '+K.waves[t.plan.wave].name+
         '</span><b>漏伤 '+r.leaks+'</b></li>').join('')+'</ol>':'')
     $('retry').textContent=j?'重布本潮':'返回布防'
+    $('fromFinish').hidden=!j?.picks.length
     $('restart').textContent=j?'同种子再来':'再次试打'
     if (!result.open) result.showModal()
   }

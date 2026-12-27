@@ -64,7 +64,8 @@ const TrialJournal = (() => {
           drafts[scope(app)]=L.review(n)
           Store.write('drafts',drafts)
           P.close()
-          app.notice('预测已保存，将随下一场结算留档')
+          if ($('reward').open) revealNote()
+          else app.notice('预测已保存，将随下一场结算留档')
         } else {
           n.decision=$('note-decision').value
           records[index]=L.annotate(records[index],n)
@@ -167,5 +168,10 @@ const TrialJournal = (() => {
     const found=records.findIndex(r=>r.mode===log.mode && JSON.stringify(r.scene)===key)
     detail(app,found<0?add(log):found)
   }
-  return {capture,open,review}
+  function revealNote() {
+    const active=['goal','hypothesis','counter','prediction'].some(k=>drafts.growth[k].trim())
+    $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
+    $('dealNote').hidden=!active
+  }
+  return {capture,open,review,revealNote,predict:app=>edit(app,null)}
 })()

@@ -102,12 +102,15 @@
   <div class="deal">
     <p id="waveClear"></p>
     <h2 id="giftTitle">择一强化</h2>
-    <div id="nextFoes"></div>
+    <div id="nextFoes" aria-live="polite"></div>
     <div id="hand"></div>
     <div id="dealControls">
       <button id="explain" aria-expanded="false">查看效果</button>
+      <button id="decision">成长对照</button>
+      <button id="flipThreat">同牌换敌</button>
       <button id="replace" class="minor" hidden>换牌</button>
     </div>
+    <p id="dealNote" role="status" hidden></p>
     <div id="cardInfo" hidden></div>
   </div>
 </dialog>
@@ -117,6 +120,7 @@
     <h2 id="outcomeTitle"></h2>
     <div id="outcomeArt"></div>
     <div id="score"></div>
+    <button class="minor" id="fromFinish" hidden>回看选牌</button>
     <div class="buttons">
       <button id="review" class="minor">复盘</button>
       <button id="retry" class="minor">重布本潮</button>

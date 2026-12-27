@@ -105,6 +105,7 @@ const TrialControls = (() => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing ||
         e.target.closest?.('input,textarea,select,[contenteditable]')) return
       const key=e.key.toLowerCase()
+      if ($('sheet').open || $('rangeDesk').matches(':modal')) return
       if ($('reward').open) {
         if (['1','2','3'].includes(key)) {
           e.preventDefault()

@@ -57,6 +57,15 @@ const TrialsApp = (() => {
       Chimes.interact('flip')
       deal()
     })
+    TrialJournal.revealNote()
+  }
+  function resumeChoice(j,sameHand=false) {
+    if (!growth() || live() || !['pick','deploy'].includes(G.phase(j))) return
+    if (!sameHand) TrialJournal.capture(app,true)
+    state.growth.journey=j
+    save()
+    prepare()
+    Chimes.interact('flip')
   }
   function prepare() {
     cancelDrag()
@@ -255,7 +264,7 @@ const TrialsApp = (() => {
     requestAnimationFrame(frame)
   }
   const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,
-    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune}
+    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
   $('launch').onclick=perform
   $('exchange').onclick=()=>move('rail',plan().mortar)
@@ -288,6 +297,13 @@ const TrialsApp = (() => {
   $('settings').onclick=()=>{ if (live()) pause(true); TrialPanels.options(app) }
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
+  $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
+  $('flipThreat').onclick=()=>{
+    if (growth() && phase()==='pick' && journey().rounds.length===1) {
+      resumeChoice(TrialChoice.other(journey()))
+      $('flipThreat').focus({preventScroll:true})
+    }
+  }
   $('belt').onclick=e=>{
     const id=e.target.closest('[data-info]')?.dataset.info
     if (id) notice(K.parts[id].detail)
