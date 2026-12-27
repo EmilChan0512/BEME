@@ -9,6 +9,21 @@ const TrialNextPanel=(()=>{
     tether:'让双弩先后命中两只不同的地面敌人。试着拉回前排并守住这潮。只有收索不算回拉。',
   }
   const label=o=>K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]
+  function checkHistory() {
+    const deck=document.querySelector('.nextChoice'), history=TrialJournal.trialHistory()
+    function step() {
+      if (!deck.isConnected || !$('sheet').open) return
+      const {value,done}=history.next()
+      for (const k of D.extras) {
+        const mark=deck.querySelector('[data-trial="'+k+'"] small')
+        const text=done || value[k]===4?levels[value[k]]:'核对中'
+        if (mark.textContent!=='履历 · '+text) mark.textContent='履历 · '+text
+      }
+      if (done) deck.setAttribute('aria-busy','false')
+      else requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
   function note(j,hand=null) {
     const p=N.progress(j)
     if (!p) return ''
@@ -39,17 +54,16 @@ const TrialNextPanel=(()=>{
   }
   function open(app,draft) {
     const j=app.journey(), source=draft||j.options
-    const history=TrialJournal.trialHistory()
     let id=source.trial?.id||'star'
     const out=source.trial?N.removed(source):'plate'
     const pinned=source.trial?.offer||'random'
     const course=D.course({...source,pack:source.profile==='packed'&&source.pack.length===6?source.pack:D.base})
     const card=k=>'<button data-trial="'+k+'" aria-pressed="'+(k===id)+'" style="--tint:'+A.info[k][0]+'">'+
       A.gem(k)+'<strong>'+K.parts[k].name+'</strong><span>'+goals[k]+'</span>'+
-      '<small>履历 · '+levels[history[k]]+'</small></button>'
+      '<small>履历 · 核对中</small></button>'
     P.open('下局试用',
       '<p>想试哪种打法？从初始六件里换下一件。每局重新布防，星核回到 18 点。</p>'+
-      '<div class="nextChoice">'+D.extras.map(card).join('')+'</div>'+
+      '<div class="nextChoice" aria-busy="true">'+D.extras.map(card).join('')+'</div>'+
       '<p id="nextGoal" role="status"></p>'+
       '<div class="nextConfig"><div>'+P.select('nextOut','暂时换下',parts,out)+
       P.select('nextOffer','出现方式',D.offers,pinned)+'</div><div>'+
@@ -108,6 +122,7 @@ const TrialNextPanel=(()=>{
       } else { P.close();app.restart(o) }
     }
     update()
+    checkHistory()
   }
   return {open,label,note,status}
 })()

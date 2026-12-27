@@ -6409,19 +6409,50 @@ const TrialNext=(()=>{
     p.level=p.achieved?4:p.triggered?3:p.taken?2:p.seen?1:0
     return p
   }
-  function history(records) {
+  // Raw inputs can rule out a higher milestone but can never grant one.
+  // In particular a star trial with no drop command cannot pass "taken".
+  function ceiling(file,id) {
+    const {rounds,picks}=file
+    if (!Array.isArray(rounds) || !Array.isArray(picks) || rounds.length<2 ||
+      rounds.length>3 || rounds.length!==picks.length+1) return 0
+    if (!picks.includes(id)) return 1
+    if (id==='star' && !rounds.some(t=>Array.isArray(t?.inputs) &&
+      t.inputs.some(e=>e?.command?.type==='drop'))) return 2
+    return rounds.length===2?3:4
+  }
+  function verify(log) {
+    try {
+      const j=L.load(log).growth.journey
+      if (['won','lost','timeout'].includes(G.phase(j))) return progress(j).level
+    } catch {}
+    return 0
+  }
+  // The journal owns immutable record objects. Cache per record, never a
+  // score for the whole list. Yield between full validations for the UI.
+  function* scan(records,cache) {
     const best={star:0,tether:0}
     for (const log of records) {
-      if (log?.mode!=='growth' || !log.scene?.journey?.options?.trial || log.scene.run!==null) continue
-      let j
-      try { j=L.load(log).growth.journey } catch { continue }
-      if (!['won','lost','timeout'].includes(G.phase(j))) continue
-      const p=progress(j)
-      best[p.id]=Math.max(best[p.id],p.level)
+      if (best.star===4 && best.tether===4) break
+      if (log?.mode!=='growth' || log.scene?.run!==null) continue
+      const file=log.scene.journey, id=file?.options?.trial?.id
+      if (!D.extras.includes(id) || best[id]>=ceiling(file,id)) continue
+      const known=cache?.has(log)
+      const level=known?cache.get(log):verify(log)
+      best[id]=Math.max(best[id],level)
+      if (!known) {
+        cache?.set(log,level)
+        yield {...best}
+      }
     }
     return best
   }
-  return {make,removed,normal,odds,count,progress,history}
+  function history(records) {
+    const scanAll=scan(records)
+    let result
+    do { result=scanAll.next() } while (!result.done)
+    return result.value
+  }
+  return {make,removed,normal,odds,count,progress,history,scan}
 })()
 
 // pair.js
@@ -14430,6 +14461,7 @@ const TrialJournal = (() => {
   const L=TrialArchive, R=TrialRun, G=TrialGrowth, D=TrialSupply, K=TrialKit
   const Store=TrialStorage, P=TrialPanels, A=TrialArt
   const names={growth:'三潮成长',build:'构筑',encounter:'遭遇'}
+  const checkedTrials=new WeakMap()
   const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',won:'守住三潮',lost:'失守',timeout:'超时'}
   const records=Store.read('records',list=>{
     if (!Array.isArray(list)) throw Error('无效记录')
@@ -14702,7 +14734,7 @@ const TrialJournal = (() => {
     $('dealNote').hidden=!active
   }
   return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null),
-    trialHistory:()=>TrialNext.history(records)}
+    trialHistory:()=>TrialNext.scan(records,checkedTrials)}
 })()
 
 'use strict'
@@ -15264,6 +15296,21 @@ const TrialNextPanel=(()=>{
     tether:'让双弩先后命中两只不同的地面敌人。试着拉回前排并守住这潮。只有收索不算回拉。',
   }
   const label=o=>K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]
+  function checkHistory() {
+    const deck=document.querySelector('.nextChoice'), history=TrialJournal.trialHistory()
+    function step() {
+      if (!deck.isConnected || !$('sheet').open) return
+      const {value,done}=history.next()
+      for (const k of D.extras) {
+        const mark=deck.querySelector('[data-trial="'+k+'"] small')
+        const text=done || value[k]===4?levels[value[k]]:'核对中'
+        if (mark.textContent!=='履历 · '+text) mark.textContent='履历 · '+text
+      }
+      if (done) deck.setAttribute('aria-busy','false')
+      else requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
   function note(j,hand=null) {
     const p=N.progress(j)
     if (!p) return ''
@@ -15294,17 +15341,16 @@ const TrialNextPanel=(()=>{
   }
   function open(app,draft) {
     const j=app.journey(), source=draft||j.options
-    const history=TrialJournal.trialHistory()
     let id=source.trial?.id||'star'
     const out=source.trial?N.removed(source):'plate'
     const pinned=source.trial?.offer||'random'
     const course=D.course({...source,pack:source.profile==='packed'&&source.pack.length===6?source.pack:D.base})
     const card=k=>'<button data-trial="'+k+'" aria-pressed="'+(k===id)+'" style="--tint:'+A.info[k][0]+'">'+
       A.gem(k)+'<strong>'+K.parts[k].name+'</strong><span>'+goals[k]+'</span>'+
-      '<small>履历 · '+levels[history[k]]+'</small></button>'
+      '<small>履历 · 核对中</small></button>'
     P.open('下局试用',
       '<p>想试哪种打法？从初始六件里换下一件。每局重新布防，星核回到 18 点。</p>'+
-      '<div class="nextChoice">'+D.extras.map(card).join('')+'</div>'+
+      '<div class="nextChoice" aria-busy="true">'+D.extras.map(card).join('')+'</div>'+
       '<p id="nextGoal" role="status"></p>'+
       '<div class="nextConfig"><div>'+P.select('nextOut','暂时换下',parts,out)+
       P.select('nextOffer','出现方式',D.offers,pinned)+'</div><div>'+
@@ -15363,6 +15409,7 @@ const TrialNextPanel=(()=>{
       } else { P.close();app.restart(o) }
     }
     update()
+    checkHistory()
   }
   return {open,label,note,status}
 })()

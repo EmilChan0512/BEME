@@ -3,6 +3,7 @@ const TrialJournal = (() => {
   const L=TrialArchive, R=TrialRun, G=TrialGrowth, D=TrialSupply, K=TrialKit
   const Store=TrialStorage, P=TrialPanels, A=TrialArt
   const names={growth:'三潮成长',build:'构筑',encounter:'遭遇'}
+  const checkedTrials=new WeakMap()
   const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',won:'守住三潮',lost:'失守',timeout:'超时'}
   const records=Store.read('records',list=>{
     if (!Array.isArray(list)) throw Error('无效记录')
@@ -275,5 +276,5 @@ const TrialJournal = (() => {
     $('dealNote').hidden=!active
   }
   return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null),
-    trialHistory:()=>TrialNext.history(records)}
+    trialHistory:()=>TrialNext.scan(records,checkedTrials)}
 })()

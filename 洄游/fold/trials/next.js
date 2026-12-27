@@ -45,17 +45,48 @@ const TrialNext=(()=>{
     p.level=p.achieved?4:p.triggered?3:p.taken?2:p.seen?1:0
     return p
   }
-  function history(records) {
+  // Raw inputs can rule out a higher milestone but can never grant one.
+  // In particular a star trial with no drop command cannot pass "taken".
+  function ceiling(file,id) {
+    const {rounds,picks}=file
+    if (!Array.isArray(rounds) || !Array.isArray(picks) || rounds.length<2 ||
+      rounds.length>3 || rounds.length!==picks.length+1) return 0
+    if (!picks.includes(id)) return 1
+    if (id==='star' && !rounds.some(t=>Array.isArray(t?.inputs) &&
+      t.inputs.some(e=>e?.command?.type==='drop'))) return 2
+    return rounds.length===2?3:4
+  }
+  function verify(log) {
+    try {
+      const j=L.load(log).growth.journey
+      if (['won','lost','timeout'].includes(G.phase(j))) return progress(j).level
+    } catch {}
+    return 0
+  }
+  // The journal owns immutable record objects. Cache per record, never a
+  // score for the whole list. Yield between full validations for the UI.
+  function* scan(records,cache) {
     const best={star:0,tether:0}
     for (const log of records) {
-      if (log?.mode!=='growth' || !log.scene?.journey?.options?.trial || log.scene.run!==null) continue
-      let j
-      try { j=L.load(log).growth.journey } catch { continue }
-      if (!['won','lost','timeout'].includes(G.phase(j))) continue
-      const p=progress(j)
-      best[p.id]=Math.max(best[p.id],p.level)
+      if (best.star===4 && best.tether===4) break
+      if (log?.mode!=='growth' || log.scene?.run!==null) continue
+      const file=log.scene.journey, id=file?.options?.trial?.id
+      if (!D.extras.includes(id) || best[id]>=ceiling(file,id)) continue
+      const known=cache?.has(log)
+      const level=known?cache.get(log):verify(log)
+      best[id]=Math.max(best[id],level)
+      if (!known) {
+        cache?.set(log,level)
+        yield {...best}
+      }
     }
     return best
   }
-  return {make,removed,normal,odds,count,progress,history}
+  function history(records) {
+    const scanAll=scan(records)
+    let result
+    do { result=scanAll.next() } while (!result.done)
+    return result.value
+  }
+  return {make,removed,normal,odds,count,progress,history,scan}
 })()
