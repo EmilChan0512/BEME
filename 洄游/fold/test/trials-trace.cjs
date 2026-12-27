@@ -27,6 +27,8 @@ function check(r) {
       assert.equal(m.n,list.length,m.key)
       assert.equal(m.at,list.at(0)?.frame??null)
       assert.equal(m.last,list.at(-1)?.frame??null)
+      assert.deepEqual(m.n?r.events[m.firstEvent]:null,list[0]??null)
+      assert.deepEqual(m.n?r.events[m.lastEvent]:null,list.at(-1)??null)
       if (m.n) {
         const first=R.replay(tape,m.at)
         assert.ok(count(first,m.key)>0)
@@ -112,4 +114,22 @@ for (const e of shell.events.filter(e=>e.type==='fringe')) {
   assert.ok(e.radius===prev || Math.abs(e.radius-.65)<1e-8)
 }
 check(shell)
+const fs=require('node:fs'),path=require('node:path')
+const study=path.resolve(__dirname,'../trials/trace-study.cjs')
+assert.ok(fs.existsSync(study),'强化实录需要可复跑的逐件记录')
+const {results,report,output}=require(study)
+const groups=results()
+assert.equal(groups.length,43)
+for (const {id,wave,variants} of groups) {
+  assert.deepEqual(variants.map(v=>v.side),['甲','乙'])
+  for (const {plan,result,rows} of variants) {
+    assert.equal(plan.wave,wave)
+    assert.deepEqual(plan.parts,id?[id]:[])
+    assert.deepEqual(rows.map(r=>r.id),plan.parts)
+    assert.equal(result.status,'finished')
+  }
+}
+const doc=report(groups)
+assert.equal(fs.readFileSync(output,'utf8').replace(/\r\n/g,'\n'),doc)
+for (const word of ['待人工试玩','观测','位移','外圈','未触发','收索','第 161 帧','86 场']) assert.ok(doc.includes(word),word)
 console.log('试炼场 · 86 场无观察器原内核逐帧同值，强化触发、未触发、首帧定位与在途石弹复演通过')
