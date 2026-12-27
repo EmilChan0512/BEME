@@ -1,0 +1,70 @@
+.pack,.buttons,.increase { display:inline-flex; align-items:center; gap:6px }
+.buttons { gap:12px; justify-content:center; flex-wrap:wrap }
+.vital.critical { color:#ff8a78 }
+#game button,#game select { pointer-events:auto }
+#command label { display:flex; align-items:center; gap:10px; pointer-events:auto }
+#padList { min-height:38px; background:#0a1e3dee; color:#e3f8ff; padding:0 8px; border:1px solid #7dbaca; border-radius:4px }
+#notice { z-index:3; white-space:normal; font-size:14px }
+#clock { position:absolute; top:calc(var(--head) + 84px); right:var(--side); color:#d9edf8; font-size:13px }
+#belt { position:absolute; display:flex; justify-content:center; align-items:center; gap:17px; left:calc(50% + var(--panel) / 2); transform:translateX(-50%); bottom:calc(var(--foot) - 10px) }
+#belt button { min-width:40px; min-height:44px }
+.gem { display:inline-grid; width:36px; height:36px; transform:rotate(45deg); place-items:center; box-shadow:inset 0 0 0 2px #0d1d3d,0 2px 7px #010617; border:1px solid var(--gold); background:radial-gradient(color-mix(in srgb,var(--hue) 36%,#0b1329),#10183e); flex:none; pointer-events:none }
+.gem .relic { width:96%; height:96%; transform:rotate(-45deg) }
+.relic { color:var(--hue); filter:drop-shadow(0 0 5px color-mix(in srgb,var(--hue) 54%,transparent)) }
+#units .held .seal { position:relative }
+#units .held .seal::after { content:"Ⅱ"; position:absolute; right:-3px; bottom:-1px; font:700 16px Georgia,serif; color:#fff; background:#b84c38; border:1px solid #ffda80; border-radius:30px; width:23px; line-height:23px; text-align:center }
+#launch[data-title]:not([data-title="迎战"]) .glyph { fill:none }
+#launch:disabled { opacity:.84; filter:saturate(.31) }
+#seedInfo { font-size:13px; color:var(--pale) }
+#storageNote { position:fixed; z-index:5; left:50%; transform:translateX(-50%); top:var(--head); font-size:13px; width:max-content; max-width:94%; background:#432432f2; border:1px solid #ffd58f; padding:7px 16px; text-align:center; color:#fff0c9 }
+@media(max-width:950px) {
+  #clock { width:125px; text-align:right; line-height:1.75 }
+  #command .minor { padding:0 9px }
+}
+@media(max-width:710px) {
+  #clock { top:calc(var(--head) + 96px); right:12px; width:104px; font-size:11px; line-height:1.45 }
+  #enemies .pack { gap:2px }
+  #transport { max-width:90px; flex-wrap:wrap; justify-content:flex-end }
+  #transport #step,#transport #recenter { position:absolute; right:0; top:82px }
+  #transport #step:not([hidden]) ~ #pause { margin-left:0 }
+  #transport:has(#step:not([hidden])) #recenter { top:126px }
+  #belt { bottom:calc(130px + env(safe-area-inset-bottom)); gap:12px }
+  #belt .gem { width:31px; height:31px }
+  #notice { bottom:calc(121px + env(safe-area-inset-bottom)); width:max-content }
+  #command { gap:9px }
+  #command .minor { min-height:36px }
+  #command label,#padList { font-size:14px }
+  #seedInfo { font-size:12px }
+  #launch[data-title]:not([data-title="迎战"]) { min-width:96px; font-size:14px }
+}
+@media(max-width:374px) {
+  :root { --side:10px }
+  #units .seal { width:42px; height:42px }
+  #units #exchange { width:30px }
+  #actions { gap:5px }
+  #prep { padding:0 8px; font-size:13px }
+  #vitals .vital { width:101px }
+  .vital b { font-size:12px }
+  #transport { gap:2px }
+  #forecast { left:51.5% }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #clock { top:calc(var(--head) + 55px); right:var(--side); width:107px; font-size:11px }
+  #belt { left:var(--side); transform:none; top:calc(var(--head) + 76px); bottom:auto; gap:4px }
+  #belt .gem { width:27px; height:27px }
+  #notice { bottom:var(--foot); width:max-content; font-size:12px }
+  #command { gap:6px; font-size:12px }
+  #command label { font-size:12px }
+  #command .minor { padding:0 9px }
+  #units .held .seal::after { font-size:12px; width:18px; line-height:18px }
+}
+@media(max-height:510px) and (max-width:675px) and (orientation:landscape) {
+  #units .seal { width:39px; height:39px }
+  #command .minor { padding:0 7px; font-size:12px }
+  #launch { min-width:86px; font-size:14px }
+  #modes button { font-size:13px; padding:0 9px }
+  #records .glyph { display:none }
+  #vitals .vital { width:106px }
+  #waveLine { display:none }
+  #transport { flex-wrap:nowrap }
+}

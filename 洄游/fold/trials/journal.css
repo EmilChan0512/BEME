@@ -1,0 +1,73 @@
+#sheet[data-view=records],#sheet[data-view=detail],#sheet[data-view=notes] { width:min(94vw,680px) }
+.logActions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-start; margin-bottom:15px }
+.logActions button { min-height:43px; font-size:14px }
+.logList { display:grid }
+.logRow { display:flex; text-align:left; padding:12px 4px; border-top:1px solid #51698c8a; justify-content:space-between; font-weight:400; font-size:14px; gap:12px; white-space:normal }
+.logRow>span { display:grid; gap:7px }
+.logRow>span:last-child { flex:none; text-align:right; font-size:12px }
+.logRow b { color:var(--gold) }
+.logRow small { color:var(--pale); font-size:13px }
+.logRow time,.version { color:#adc2e2 }
+#sheetBody #importError,#sheetBody #noteError { color:#ffb197 }
+#sheetBody .version { font-size:12px; letter-spacing:.06em }
+.logRound { border-top:1px solid var(--rule); padding:12px 0 }
+.logRound header { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.logRound header b { color:var(--gold) }
+.logRound button { font-size:14px; padding:0 15px; min-height:37px }
+#sheetBody .logRound p { margin:5px 0; font-size:13px }
+#sheetBody details summary { color:#a9e9f8; cursor:pointer; font-size:13px; padding:6px 0 }
+#sheetBody pre { max-height:220px; overflow:auto; background:#06152e; padding:15px; font-size:13px; color:var(--pale); user-select:text }
+.notesForm { display:grid; gap:13px }
+.notesForm label { font-size:14px; color:var(--cream) }
+.notesForm .field { margin-top:6px; width:100%; display:block; resize:vertical; font:14px/1.55 inherit; user-select:text }
+.testimony div { display:grid; grid-template-columns:120px 1fr; gap:12px; margin:9px 0; font-size:14px; line-height:1.65 }
+.testimony dt { color:var(--gold) }
+.testimony dd { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; user-select:text }
+body[data-replaying=yes] #rangeDesk { display:none!important }
+body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
+#reel { position:fixed; inset:0; pointer-events:none }
+#reel>header,#reel>footer { position:absolute; width:100%; padding:14px 4vw; background:linear-gradient(180deg,#051126f5,#07142edb); pointer-events:auto }
+#reel>header { top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--rule) }
+#reel>header h2 { font:700 23px var(--serif); letter-spacing:.1em }
+#reel>footer { bottom:0; border-top:1px solid var(--rule); padding-bottom:max(14px,env(safe-area-inset-bottom)) }
+#reelEvent { font-size:14px; color:var(--gold); text-overflow:ellipsis; white-space:nowrap; overflow:hidden; text-align:center; min-height:22px }
+#reelStats { font-size:14px; color:var(--pale) }
+.seekRow,.reelActions { display:flex; align-items:center; justify-content:space-between; gap:20px; font-size:14px }
+#seek { flex:1; min-width:0; accent-color:#87e6ed; min-height:28px; cursor:pointer }
+#atFrame { white-space:nowrap; width:120px; text-align:left }
+#eventJump { background:#0a1d3a; border:1px solid #537195; border-radius:4px; width:min(36vw,480px); min-height:40px; min-width:0; padding:0 12px; color:#eef8ff }
+.reelActions .buttons { gap:12px }
+.reelActions .buttons button:not(.icon) { color:var(--gold); padding:0 5px }
+#frameBack .glyph { transform:rotate(180deg) }
+@media(max-width:740px) {
+  .logActions { gap:6px }
+  .logActions button { padding:0 10px; font-size:13px }
+  .logRow { font-size:13px; gap:5px }
+  .logRow>span:last-child { font-size:11px }
+  .logRow small { font-size:12px }
+  .testimony div { grid-template-columns:1fr; gap:0 }
+  #reel>header { flex-wrap:wrap; justify-content:space-between }
+  #reel>header h2 { font-size:17px }
+  #reelStats { font-size:13px; text-align:center; width:100% }
+  #reel>header button { font-size:13px; padding:0 10px; min-height:34px }
+  body[data-replaying=yes] #fieldArea { top:94px; bottom:200px }
+  .seekRow,.reelActions { gap:6px; font-size:12px }
+  #atFrame { width:96px }
+  #reelEvent { font-size:13px }
+  .reelActions { display:grid; grid-template-columns:1fr 1fr }
+  .reelActions .buttons { gap:6px; justify-content:center }
+  .reelActions .buttons:last-child { grid-column:1 / -1 }
+  #eventJump { width:100%; font-size:12px; padding:0 6px }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  body[data-replaying=yes] #fieldArea { top:54px; bottom:98px }
+  #reel>header,#reel>footer { padding:5px 2vw }
+  #reel>header h2 { font-size:16px }
+  #reel>header .minor { font-size:13px; padding:0 9px; min-height:34px }
+  #reelStats { width:auto; font-size:12px }
+  .reelActions,.seekRow { display:flex; gap:6px; font-size:12px }
+  .reelActions .buttons { gap:6px }
+  .reelActions #eventJump { width:auto; flex:1; min-height:32px; font-size:12px }
+  #reelEvent { font-size:12px; min-height:14px }
+  .seekRow button { min-height:28px }
+}

@@ -1,0 +1,171 @@
+'use strict'
+const TrialJournal = (() => {
+  const L=TrialArchive, R=TrialRun, G=TrialGrowth, D=TrialSupply, K=TrialKit
+  const Store=TrialStorage, P=TrialPanels, A=TrialArt
+  const names={growth:'三潮成长',build:'构筑',encounter:'遭遇'}
+  const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',won:'守住三潮',lost:'失守',timeout:'超时'}
+  const records=Store.read('records',list=>{
+    if (!Array.isArray(list)) throw Error('无效记录')
+    return list.map(L.inspect)
+  },()=>[])
+  const drafts=Store.read('drafts',data=>({range:L.review(data.range),growth:L.review(data.growth)}),
+    ()=>({range:L.notes(),growth:L.notes()}))
+  const scope=app=>app.growth()?'growth':'range'
+  const date=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
+  function escape(text) {
+    return String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+  }
+  const labels=parts=>parts.map(id=>K.parts[id].name).join(' + ')||'原型'
+  function download(value) {
+    const blob=new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'})
+    const link=document.createElement('a'), url=URL.createObjectURL(blob)
+    link.href=url
+    link.download='fold-'+value.mode+'-'+value.created+'.json'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+  function add(record) {
+    records.unshift(record)
+    Store.write('records',records)
+    return 0
+  }
+  function capture(app,consume=false) {
+    const key=scope(app)
+    const record=L.capture(app.state(),drafts[key])
+    const index=add(record)
+    if (consume) { drafts[key]=L.notes();Store.write('drafts',drafts) }
+    return index
+  }
+  function fields(ids,comments) {
+    return ids.map(id=>{
+      const short=['date','person'].includes(id)
+      const control=short?'<input id="note-'+id+'" class="field" type="'+(id==='date'?'date':'text')+'" maxlength="80">':
+        '<textarea id="note-'+id+'" class="field" rows="2" maxlength="2000"></textarea>'
+      return '<label for="note-'+id+'">'+L.labels[id]+control+'</label>'
+    }).join('')+(ids.includes('basis')?
+      P.select('note-decision','人工意见',L.decisions,comments.decision):'')
+  }
+  function edit(app,index) {
+    const before=index===null
+    const comments=before?drafts[scope(app)]:records[index].notes
+    const ids=Object.keys(L.labels).slice(0,before?4:undefined)
+    P.open(before?'记录试玩前的预测':'试玩反馈',
+      '<p>'+(before?'预测会随这个模式的下一场结算留档。':'只填写实际发生的行动和真人反馈。人工意见不会改变正式游戏，也不授权集成。')+'</p>'+
+      '<div class="notesForm">'+fields(ids,comments)+'</div><p role="alert" id="noteError"></p>'+
+      '<footer><button id="saveNotes" class="primary">保存记录</button></footer>','notes')
+    for (const id of ids) $('note-'+id).value=comments[id]
+    $('saveNotes').onclick=()=>{
+      const n={...comments}
+      for (const id of ids) n[id]=$('note-'+id).value
+      try {
+        if (before) {
+          drafts[scope(app)]=L.review(n)
+          Store.write('drafts',drafts)
+          P.close()
+          app.notice('预测已保存，将随下一场结算留档')
+        } else {
+          n.decision=$('note-decision').value
+          records[index]=L.annotate(records[index],n)
+          Store.write('records',records)
+          detail(app,index)
+        }
+      } catch (error) { $('noteError').textContent=error.message }
+    }
+  }
+  function item(record,index) {
+    const growth=record.mode==='growth'
+    const {journey:j,plan:p}=record.scene
+    const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
+    const parts=growth?j.picks:p.parts
+    const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
+    return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
+      '</b><small>'+labels(parts)+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
+  }
+  function open(app) {
+    const list=records.map((log,i)=>{
+      try { return item(log,i) } catch { return '<p>记录 '+(i+1)+' 无法预览，已保留本地原文。</p>' }
+    })
+    P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
+      '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
+      '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
+      '<p>战斗结束自动留档。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
+      '<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
+    $('pinRecord').onclick=()=>detail(app,capture(app))
+    $('prediction').onclick=()=>edit(app,null)
+    $('importRecord').onclick=()=>$('importFile').click()
+    $('importFile').onchange=async e=>{
+      const file=e.target.files?.[0]
+      if (!file) return
+      const error=$('importError')
+      try {
+        if (file.size>3*1024*1024) throw Error('记录过大，无法载入')
+        const data=JSON.parse(await file.text())
+        if (!L.valid(data)) throw Error('记录格式或战斗回放不一致')
+        if (error.isConnected && $('sheet').open) detail(app,add(data))
+      } catch (err) {
+        error.textContent='导入失败。'+(err instanceof SyntaxError?'文件不是有效 JSON。':err.message)
+        e.target.value=''
+      }
+    }
+    for (const b of document.querySelectorAll('[data-record]')) b.onclick=()=>detail(app,Number(b.dataset.record))
+  }
+  function roundInfo(tape,i,j) {
+    const {plan,inputs,frames}=tape, b=j?.rounds[i]?.result || R.outcome(R.replay(tape))
+    const before=j && i>0 ? D.draw(j.options,j.picks.slice(0,i-1),j.reroll===i) : null
+    const supply=before?'<p>候选 '+before.map(id=>K.parts[id].name).join(' / ')+
+      '　领取 '+K.parts[j.picks[i-1]].name+(j.reroll===i?'　已换牌':'')+'</p>':''
+    return '<section class="logRound"><header><b>'+(j?A.waves[i]+' · ':'')+K.waves[plan.wave].name+
+      '</b><button class="minor" data-watch="'+i+'">'+A.icon('play')+'回放</button></header>'+
+      '<p>'+labels(plan.parts)+'　双弩 '+(plan.rail+1)+' / 抛石 '+(plan.mortar+1)+'　'+inputs.length+' 次操作</p>'+supply+
+      '<p>'+frames+' 帧　漏伤 '+b.leaks+'　逃脱 '+b.escaped+'　击破 '+b.kills+'　剩余墙 '+Math.ceil(b.wall)+'</p>'+
+      (b.coreStart!==null?'<p>星核 '+b.coreStart+' → '+b.coreLeft+'</p>':'')+
+      (b.status==='timeout'?'<p>超时　待出 '+b.queued+'　在场 '+b.alive+'</p>':'')+
+      '<details><summary>开战参数</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details></section>'
+  }
+  function detail(app,index) {
+    const log=records[index]
+    let summary
+    try { summary=L.summary(log) } catch {
+      P.open('无法验证记录','<p>战斗输入和本版本不一致，未覆盖现有进度。</p><button id="exportRecord" class="minor">导出原文</button>')
+      $('exportRecord').onclick=()=>download(log)
+      return
+    }
+    const {status,journey:j,plan}=summary, notes=log.notes, tapes=L.tapes(log)
+    const info=j?'局号 '+j.options.seed+'　'+D.profiles[j.options.profile]+'　'+D.supplies[j.options.supply]+
+      '　'+D.courses[D.course(j.options)]:K.waves[plan.wave].name+'　'+labels(plan.parts)
+    const testimony=Object.entries(L.labels).filter(([k])=>notes[k]).map(([k,label])=>
+      '<div><dt>'+label+'</dt><dd>'+escape(notes[k])+'</dd></div>').join('')
+    P.open(names[log.mode]+' · '+statuses[status],
+      '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
+      '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
+      '<p>'+info+'</p><p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
+      (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
+        '<details><summary>布防方案</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details>')+
+      '<h3>人工意见 · '+L.decisions[notes.decision]+'</h3>'+
+      (!notes.person||!notes.quote?'<p>待人工试玩。数据由战斗记录计算。</p>':'')+
+      '<dl class="testimony">'+testimony+'</dl><button id="editNotes" class="minor">'+A.icon('note')+'记录反馈</button>','detail')
+    $('allRecords').onclick=()=>open(app)
+    $('editNotes').onclick=()=>edit(app,index)
+    $('exportRecord').onclick=()=>download(log)
+    $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{
+      const before=app.state(), next=L.apply(log,before)
+      const mode=log.mode
+      add(L.capture({...before,mode}))
+      app.restore(next)
+    })
+    for (const b of document.querySelectorAll('[data-watch]')) b.onclick=()=>{
+      const tape=tapes[Number(b.dataset.watch)]
+      P.close()
+      TrialReel.open(app,tape,()=>detail(app,index))
+    }
+  }
+  function review(app) {
+    const log=L.capture(app.state())
+    const key=JSON.stringify(log.scene)
+    const found=records.findIndex(r=>r.mode===log.mode && JSON.stringify(r.scene)===key)
+    detail(app,found<0?add(log):found)
+  }
+  return {capture,open,review}
+})()

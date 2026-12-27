@@ -1,0 +1,76 @@
+body[data-dock=yes] { --panel:clamp(324px,24vw,405px) }
+body[data-dock=yes] #units [data-unit]>span:not(.seal) { display:none }
+body[data-dock=yes] #units { gap:3px }
+body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
+#rangeDesk { position:fixed; inset:var(--head) auto 0 0; margin:0; width:var(--panel); height:calc(100% - var(--head)); background:linear-gradient(135deg,#121f3bf7,#091831fc 45%,#071630fa); border:0; border-right:1px solid var(--rule); box-shadow:6px 0 22px #03091d55; color:#edf4ff; font-size:14px }
+#rangeDesk[open] { display:flex; flex-direction:column }
+#rangeDesk>header { display:flex; flex:none; justify-content:space-between; gap:14px; align-items:center; padding:12px 17px; border-bottom:1px solid var(--rule) }
+#rangeDesk h2 { font:700 21px var(--serif); letter-spacing:.15em; color:var(--cream) }
+#closeDesk { width:35px; height:35px; min-height:35px }
+#rangeDesk>footer { flex:none; padding:8px 16px 14px; border-top:1px solid var(--rule); background:#0a1832 }
+#rangeDesk>footer .tools { justify-content:stretch }
+#rangeDesk>footer button { flex:1; min-height:38px; font-size:13px }
+#rangeDesk>footer .minor { padding:0 9px }
+#quickReport { margin-top:10px; color:var(--cyan); font-size:13px; display:block; line-height:1.65 }
+#deskBody { flex:1; min-height:0; overflow:auto; padding:12px 17px 22px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#75634f #091630 }
+#deskBody p { color:#b3c7e1; font-size:13px; line-height:1.65; margin:8px 0 }
+#deskBody b { color:var(--gold); font-weight:500; margin-right:5px }
+#deskBody .deskTip { color:var(--gold) }
+#deskBody .setting { grid-template-columns:auto 1fr; gap:14px }
+#deskBody select { font-size:14px; min-height:36px }
+#deskBody fieldset { border:none; margin:15px 0 12px; padding:0; min-width:0 }
+#deskBody legend { color:var(--gold); font-size:13px; margin-bottom:5px; padding:0 }
+.tools { display:flex; align-items:center; gap:6px }
+.presets { flex-wrap:wrap; margin-bottom:8px }
+.presets button { flex:1; color:var(--pale); font-size:13px; border-bottom:1px solid #566380; min-height:35px; padding:0 6px }
+.presets [aria-pressed=true],.comparisonTabs [aria-pressed=true] { color:var(--gold); border-color:var(--gold); background:linear-gradient(transparent,#d69d4221) }
+#deskBody .parts { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+.parts .poolCard { gap:10px; min-height:48px; padding:8px 10px; text-align:left; font-size:13px }
+.parts .gem { width:24px; height:24px }
+.parts small { display:block; margin-top:3px; font-size:11px; color:#a5c1dc }
+.parts .poolCard[aria-pressed=false]:enabled .gem { filter:none; opacity:.86 }
+#rangeDesk fieldset:disabled button[aria-pressed=true] { opacity:1 }
+#rangeDesk details { border-top:1px solid #6581a44d }
+#rangeDesk summary { font-weight:600; letter-spacing:.05em; padding:13px 0; cursor:pointer }
+#rangeDesk details[open] summary { color:var(--gold) }
+#rangeDesk .control { display:grid; grid-template-columns:1fr 84px; align-items:center; gap:1px 12px; margin-bottom:6px; font-size:13px }
+.control input[type=range] { width:100%; margin:0; grid-column:1 / -1; min-height:27px; accent-color:#73d5e1; cursor:pointer; touch-action:pan-y }
+.control input[type=number] { border:1px solid #54708f; background:#05112b; min-height:30px; padding:3px 6px; width:100%; border-radius:4px; font:14px Consolas,monospace; color:var(--cyan) }
+.control input:disabled,.control:has(input:disabled) label,#chooseWave:disabled { opacity:.55; cursor:default }
+.control input[aria-invalid=true] { color:#ffbdaf; border-color:#fa806e }
+#deskToggle { position:absolute; right:var(--side); top:calc(var(--head) + 116px); min-height:36px; padding:0 13px; font-size:13px }
+#sheet[data-view=compare] { width:min(94vw,790px) }
+.comparisonTabs { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:16px }
+.comparisonTabs button { font-size:14px; padding:0 10px; border-bottom:2px solid #546785; color:var(--pale) }
+.scrollTable { width:100%; overflow:auto }
+.scrollTable table { border-collapse:collapse; width:100%; font-size:14px; white-space:nowrap }
+.scrollTable td,.scrollTable th { text-align:right; padding:8px 10px; border-bottom:1px solid #6c89ae55 }
+.scrollTable th { text-align:right; font-weight:500; color:#c3daef }
+.scrollTable th:first-child { text-align:left; padding-left:2px }
+.scrollTable [data-loss] { font-size:18px; font-weight:600; color:var(--cream) }
+.chooseResult { min-height:30px; font-size:14px; color:var(--cyan); text-decoration:underline; text-underline-offset:4px }
+#sheetBody #explanation { color:var(--gold); margin-top:17px }
+.eventsList,#differences { list-style:none; margin:0 0 18px; padding:0 }
+.eventsList li,#differences li { display:flex; align-items:baseline; padding:7px 0; color:var(--pale); font-size:13px; line-height:1.75; gap:18px }
+.eventsList b { flex:none; width:134px; font-weight:500; color:var(--cream) }
+#differences li { justify-content:space-between }
+#differences b { text-align:right; font-weight:500; color:#fff1d6 }
+@media(max-width:1090px),(max-height:610px) {
+  #rangeDesk { inset:0 auto 0 0; width:min(94vw,408px); height:100%; max-height:100dvh }
+  #deskToggle { top:calc(var(--head) + 140px) }
+  #rangeDesk>footer { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+  #rangeDesk>header { padding-top:max(10px,env(safe-area-inset-top)) }
+}
+@media(max-width:710px) {
+  .comparisonTabs { gap:5px }
+  .comparisonTabs button { font-size:13px; padding:0 6px }
+  .eventsList li { display:block }
+  .eventsList b { display:block; width:auto }
+  #deskToggle { top:auto; bottom:calc(var(--foot) + 22px); right:8px; min-height:34px; padding:0 8px }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #rangeDesk>header { padding-block:6px }
+  #rangeDesk>footer { padding-block:3px 7px }
+  #rangeDesk>footer button { min-height:33px }
+  #deskToggle { top:auto; bottom:calc(var(--foot) + 10px) }
+}

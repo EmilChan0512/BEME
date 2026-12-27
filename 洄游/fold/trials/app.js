@@ -1,0 +1,313 @@
+'use strict'
+const TrialsApp = (() => {
+  const K=TrialKit, R=TrialRun, G=TrialGrowth, Store=TrialStorage
+  const Field=TrialSurface, Hud=TrialHUD, Deal=TrialDeal
+  const state=Store.read('session',TrialSession.restore,TrialSession.fresh)
+  const growth=()=>state.mode==='growth'
+  const branch=()=>growth()?state.growth:state.range
+  const journey=()=>state.growth.journey
+  const run=()=>branch().run
+  const live=()=>!!run() && R.active(run())
+  const onField=()=>!TrialReel.active() && !document.querySelector('dialog:modal')
+  const plan=()=>growth()?G.plan(journey()):state.range.plan
+  const speeds=[1,2,4,.5]
+  let speed=1, paused=false, previous=0, debt=0, idle=0, savedAt=0, toastTimer
+  function phase() {
+    if (live()) return paused?'paused':'fight'
+    if (growth()) return G.phase(journey())
+    return run()?R.outcome(run()).status:'deploy'
+  }
+  function notice(message) {
+    clearTimeout(toastTimer)
+    $('notice').textContent=message
+    toastTimer=setTimeout(()=>{ $('notice').textContent='' },2300)
+  }
+  function save() {
+    Store.write('session',TrialSession.file(state))
+    savedAt=run()?.frame??0
+  }
+  function pause(want=!paused) {
+    if (!live()) return
+    paused=want
+    previous=debt=0
+    if (paused) { Chimes.hush(); save() }
+    Hud.state(app)
+    lastDraw=-1e3
+  }
+  function draw() {
+    Field.draw(idle)
+    lastDraw=performance.now()
+  }
+  function fit() {
+    cancelDrag()
+    resize()
+    if (TrialReel.active()) { TrialReel.fit();return }
+    TrialRange.layout(app)
+    Field.fit(true)
+    draw()
+  }
+  function deal() {
+    Deal.draw(journey(),id=>{
+      state.growth.journey=G.pick(journey(),id)
+      save()
+      prepare()
+    },()=>{
+      state.growth.journey=G.swapHand(journey())
+      save()
+      Chimes.interact('flip')
+      deal()
+    })
+  }
+  function prepare() {
+    cancelDrag()
+    Deal.close()
+    previous=debt=0
+    paused=live()
+    const j=journey()
+    if (run()) Field.set(run().s)
+    else if (growth() && G.phase(j)!=='deploy') Field.set(R.replay(j.rounds.at(-1).tape).s)
+    else {
+      const s=Lab.create(K.config(plan()))
+      if (growth()) s.hp=G.core(j)
+      Field.set(s)
+    }
+    Hud.top(app)
+    TrialRange.sync(app)
+    Field.fit()
+    draw()
+    if (phase()==='pick') deal()
+    else if (!live() && phase()!=='deploy') Deal.summary(growth()?j:null,run())
+  }
+  function start() {
+    if (phase()!=='deploy') return
+    cancelDrag()
+    wakeAudio()
+    branch().run=growth()?G.begin(journey()):R.create(plan())
+    paused=false
+    previous=debt=0
+    Field.set(run().s)
+    save()
+    Hud.top(app)
+    TrialRange.sync(app)
+    Field.fit()
+    Chimes.interact('start')
+    draw()
+  }
+  function finish() {
+    const r=run()
+    if (!r || R.active(r)) return
+    const end=R.outcome(r)
+    if (growth()) {
+      state.growth.journey=G.settle(journey(),r)
+      state.growth.run=null
+    }
+    TrialJournal.capture(app,true)
+    save()
+    paused=false
+    debt=previous=0
+    Field.select()
+    Hud.top(app)
+    TrialRange.sync(app)
+    draw()
+    if (phase()==='pick') {
+      Chimes.interact('flip')
+      deal()
+    } else {
+      if (end.status==='lost') Chimes.interact('fall')
+      Deal.summary(growth()?journey():null,r)
+    }
+  }
+  function act(command) {
+    if (!live() || !R.play(run(),command)) return false
+    save()
+    if (command.type==='shatter') Chimes.interact('thaw')
+    else if (command.type==='single') Chimes.interact(command.tower==='rail'?'bow':'mortar')
+    else if (command.type!=='tune') Chimes.interact('tap')
+    Hud.tick(app)
+    lastDraw=-1e3
+    return true
+  }
+  function select(id) {
+    Field.select(id)
+    Hud.commands(app)
+    if (id) Chimes.interact('focus')
+  }
+  function target(id) {
+    if (!live()) return
+    if (id===stage.labFocus) id=0
+    if (act({type:'focus',id})) {
+      Field.select('',id)
+      Hud.commands(app)
+    }
+  }
+  function perform() {
+    if (!live()) { start(); return }
+    const action=Hud.spell(run())
+    if (!action.enabled) return
+    if (action.kind==='focus') {
+      const lead=stage.enemies.reduce((a,e)=>!a || e.left<a.left?e:a,null)
+      target(stage.labFocus?0:lead?.id)
+    } else if (action.kind==='shatter') act({type:'shatter',id:action.id})
+    else act({type:action.kind})
+  }
+  function move(tower,index) {
+    if (phase()!=='deploy') return
+    if (growth()) state.growth.journey=G.move(journey(),tower,index)
+    else state.range.plan=K.move(plan(),tower,index)
+    save()
+    Chimes.interact('place')
+    prepare()
+  }
+  function retry() {
+    if (!live() && growth() && journey().rounds.length) state.growth.journey=G.retry(journey())
+    branch().run=null
+    Chimes.hush()
+    save()
+    prepare()
+  }
+  function restart(options) {
+    state.growth={journey:G.create(options),run:null}
+    state.mode='growth'
+    updateHash()
+    Chimes.hush()
+    save()
+    prepare()
+  }
+  function rechoose() {
+    if (!growth() || phase()!=='deploy' || !journey().picks.length) return
+    state.growth.journey=G.rechoose(journey())
+    save()
+    prepare()
+  }
+  function updateHash() {
+    if (location.hash!=='#'+state.mode) try { history.replaceState(null,'','#'+state.mode) } catch {}
+  }
+  function mode(id) {
+    if (TrialReel.active() || !TrialSession.modes.includes(id)) return
+    if (live()) pause(true)
+    state.mode=id
+    updateHash()
+    save()
+    prepare()
+    if (!growth() && !live() && TrialRange.compact()) TrialRange.open(app)
+  }
+  function settings() {
+    if (live()) pause(true)
+    TrialPanels.setup(app)
+  }
+  function compare() { TrialPanels.compare(app) }
+  function restore(next) {
+    Chimes.hush()
+    Object.assign(state,next)
+    updateHash()
+    refresh()
+  }
+  function refresh() {
+    save()
+    prepare()
+  }
+  function retune(p) {
+    if (growth() || live() || !K.valid(p)) return
+    state.range.plan=p
+    Field.set(Lab.create(K.config(p)))
+    Hud.top(app)
+    save()
+    lastDraw=-1e3
+  }
+  function oneFrame() {
+    if (!live() || !paused) return
+    R.step(run())
+    if (!live()) { finish(); return }
+    save()
+    Hud.tick(app)
+    draw()
+  }
+  function frame(ms) {
+    if (TrialReel.active()) {
+      previous=0
+      TrialReel.frame(ms)
+      requestAnimationFrame(frame)
+      return
+    }
+    const elapsed=previous?clamp((ms-previous)/1000,0,.25):0
+    previous=ms
+    if (document.hidden) { previous=0; requestAnimationFrame(frame); return }
+    const advancing=live() && !paused && onField()
+    if (advancing) {
+      Chimes.frame(stage,true,speed)
+      debt+=elapsed*speed
+      const r=run()
+      while (debt>=dt && R.active(r)) {
+        R.step(r)
+        Chimes.tick(stage)
+        debt-=dt
+      }
+      if (!R.active(r)) finish()
+      else {
+        if (r.frame-savedAt>=60) save()
+        Hud.tick(app)
+      }
+    } else if (stage.phase==='plan') idle+=elapsed
+    if (ms-lastDraw >= (advancing?13:stage.phase==='plan'?65:1000)) {
+      Field.draw(idle)
+      lastDraw=ms
+    }
+    requestAnimationFrame(frame)
+  }
+  const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,
+    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune}
+  const cancelDrag=TrialControls.bind(app)
+  $('launch').onclick=perform
+  $('exchange').onclick=()=>move('rail',plan().mortar)
+  for (const k of ['rail','mortar']) $(k).onclick=()=>select(Field.tower()?.k===k?'':k)
+  $('speed').onclick=()=>{
+    speed=speeds[(speeds.indexOf(speed)+1)%speeds.length]
+    Hud.state(app)
+    Chimes.interact('tap')
+  }
+  $('pause').onclick=()=>pause()
+  $('step').onclick=oneFrame
+  $('recenter').onclick=()=>Field.fit(true)
+  $('sound').onclick=()=>{
+    const quiet=Chimes.settings.mute || !Chimes.settings.master
+    if (!Chimes.settings.master) Chimes.change('master',65)
+    Chimes.change('mute',!quiet)
+    if (quiet) Chimes.interact('tap')
+    Hud.audio()
+  }
+  $('retry').onclick=retry
+  $('restart').onclick=()=>{
+    if (growth()) restart(journey().options)
+    else { retry(); start() }
+  }
+  $('prep').onclick=()=>{
+    if (live()) { pause(true); TrialPanels.confirmRetry(app) }
+    else if (growth()) settings()
+    else TrialPanels.range(app)
+  }
+  $('settings').onclick=()=>{ if (live()) pause(true); TrialPanels.options(app) }
+  $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
+  $('review').onclick=()=>TrialPanels.review(app)
+  $('belt').onclick=e=>{
+    const id=e.target.closest('[data-info]')?.dataset.info
+    if (id) notice(K.parts[id].detail)
+  }
+  for (const button of document.querySelectorAll('[data-mode]')) button.onclick=()=>mode(button.dataset.mode)
+  window.addEventListener('resize',fit)
+  window.addEventListener('hashchange',()=>mode(location.hash.slice(1)))
+  document.addEventListener('visibilitychange',()=>{
+    previous=0
+    if (document.hidden && TrialReel.active()) TrialReel.pause()
+    else if (document.hidden && live()) pause(true)
+  })
+  window.addEventListener('pagehide',()=>{ if (live()) pause(true); else save() })
+  const requested=location.hash.slice(1)
+  if (TrialSession.modes.includes(requested)) state.mode=requested
+  resize()
+  Hud.init()
+  TrialRange.init(app)
+  prepare()
+  document.body.dataset.ready='yes'
+  requestAnimationFrame(frame)
+  return app
+})()
