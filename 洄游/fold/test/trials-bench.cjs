@@ -1,0 +1,42 @@
+'use strict'
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const program = path.resolve(__dirname,'../trials/bench.cjs')
+assert.ok(fs.existsSync(program),'需要公开可复查的压力筛查程序')
+const {survey,render,output} = require(program)
+const data = survey()
+assert.equal(data.splits.length,10)
+assert.equal(data.pilot.length,24)
+assert.equal(data.grid.length,60)
+assert.equal(data.resource.length,2)
+const labels = new Set()
+for (const group of [...data.grid,...data.pilot]) {
+  const {rows,delta,reversal} = group
+  assert.equal(rows.length,4)
+  const [first,second,third,fourth] = rows
+  assert.deepEqual(first.plan.tune,third.plan.tune)
+  assert.deepEqual(first.plan.parts,['anchor','frost'])
+  assert.deepEqual(fourth.plan.parts,['sticky','spring'])
+  assert.deepEqual([first.plan.rail,second.plan.rail,third.plan.rail,fourth.plan.rail],[4,9,4,9])
+  assert.deepEqual([first.plan.mortar,second.plan.mortar,third.plan.mortar,fourth.plan.mortar],[9,4,9,4])
+  for (const {plan,result} of rows) {
+    assert.deepEqual(plan.tune,first.plan.tune)
+    assert.equal(plan.wave,first.plan.wave)
+    assert.equal(result.budget,17)
+    assert.equal(result.status,'finished')
+    assert.equal(result.queued+result.alive,0)
+  }
+  assert.deepEqual(delta,[first.result.leaks-second.result.leaks,third.result.leaks-fourth.result.leaks])
+  assert.equal(reversal,delta[0]*delta[1]<0)
+}
+for (const row of data.grid) labels.add(JSON.stringify([row.wave,row.hp,row.spacing]))
+assert.equal(labels.size,60)
+assert.equal(data.pilot.some(r=>r.reversal),false)
+for (const r of data.resource[1].rows) assert.equal(r.result.spent,0)
+const report = render(data)
+assert.match(report,/待人工试玩/)
+assert.match(report,/负值/)
+assert.match(report,/未复现/)
+assert.equal(report,fs.readFileSync(output,'utf8').replace(/\r\n/g,'\n'),'报告需与实际复跑结果一致')
+console.log('试炼场 · 冻结压力表、全部对照条件、成功与反例记录及报告一致性通过')
