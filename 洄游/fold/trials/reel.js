@@ -100,7 +100,7 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back) {
+  function open(app,tape,back,at=0) {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
       ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
@@ -138,7 +138,7 @@ const TrialReel = (() => {
     }
     Field.set(reader.seek(0).s)
     fit()
-    jump(0)
+    jump(at)
     $('exitReel').focus({preventScroll:true})
   }
   function frame(ms) {

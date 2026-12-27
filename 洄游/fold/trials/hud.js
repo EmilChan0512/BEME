@@ -137,6 +137,7 @@ const TrialHUD = (() => {
       btn.innerHTML='<span>'+action.name+'</span>'+icon(action.kind==='start'?'play':action.kind==='focus'?'target':'magic')
     }
     btn.disabled=!action.enabled
+    TrialWatch.tick(app)
     const e=live && Field.enemy()
     show('release',!!e)
     if (e) {

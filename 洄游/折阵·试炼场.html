@@ -179,6 +179,16 @@ svg { flex:none; vertical-align:middle }
 #padList { min-height:38px; background:#0a1e3dee; color:#e3f8ff; padding:0 8px; border:1px solid #7dbaca; border-radius:4px }
 #notice { z-index:3; white-space:normal; font-size:14px }
 #clock { position:absolute; top:calc(var(--head) + 84px); right:var(--side); color:#d9edf8; font-size:13px }
+#watch { position:absolute; top:calc(var(--head) + 79px); right:var(--side); min-height:37px; max-width:260px; padding:4px 11px; color:#d1e6f1; background:#06172abb; border:1px solid #a4ceee66; border-radius:5px; font-size:13px; font-weight:500 }
+#clock:not([hidden])+#watch { top:calc(var(--head) + 111px) }
+#watchEvent { overflow:hidden; text-overflow:ellipsis }
+#watch.match { color:#ffdfa4; border-color:#e0bc70 }
+#manualHead { display:flex; align-items:center; gap:10px; font-size:14px; min-height:40px }
+#startManual { height:19px; width:19px; accent-color:var(--cyan); margin:0 }
+#watchHistory { display:grid }
+#watchHistory button { display:grid; grid-template-columns:80px 1fr 22px; gap:10px; text-align:left; min-height:46px; color:var(--pale); border-top:1px solid var(--rule); font-weight:400; padding:6px 4px; font-size:14px; white-space:normal }
+#watchHistory b { color:var(--gold); font-size:13px }
+#watchHistory .glyph { color:var(--cyan) }
 #belt { position:absolute; display:flex; justify-content:center; align-items:center; gap:17px; left:calc(50% + var(--panel) / 2); transform:translateX(-50%); bottom:calc(var(--foot) - 10px) }
 #belt button { min-width:40px; min-height:44px }
 .gem { display:inline-grid; width:36px; height:36px; transform:rotate(45deg); place-items:center; box-shadow:inset 0 0 0 2px #0d1d3d,0 2px 7px #010617; border:1px solid var(--gold); background:radial-gradient(color-mix(in srgb,var(--hue) 36%,#0b1329),#10183e); flex:none; pointer-events:none }
@@ -191,10 +201,16 @@ svg { flex:none; vertical-align:middle }
 #seedInfo { font-size:13px; color:var(--pale) }
 #storageNote { position:fixed; z-index:5; left:50%; transform:translateX(-50%); top:var(--head); font-size:13px; width:max-content; max-width:94%; background:#432432f2; border:1px solid #ffd58f; padding:7px 16px; text-align:center; color:#fff0c9 }
 @media(max-width:950px) {
+  #watch { max-width:160px }
+  #clock:not([hidden])+#watch { top:calc(var(--head) + 135px) }
   #clock { width:125px; text-align:right; line-height:1.75 }
   #command .minor { padding:0 9px }
 }
 @media(max-width:710px) {
+  #watch { right:var(--side); top:calc(var(--head) + 97px); max-width:115px; font-size:12px; padding:4px 7px; min-height:35px }
+  #clock:not([hidden])+#watch { top:calc(var(--head) + 137px) }
+  #transport:has(#step:not([hidden]))~#watch { right:calc(var(--side) + 45px) }
+  #watchHistory button { grid-template-columns:60px 1fr 20px; font-size:13px; gap:6px }
   #release { font-size:12px; padding:3px 7px; min-height:36px }
   #clock { top:calc(var(--head) + 96px); right:12px; width:104px; font-size:11px; line-height:1.45 }
   #enemies .pack { gap:2px }
@@ -223,6 +239,9 @@ svg { flex:none; vertical-align:middle }
   #forecast { left:51.5% }
 }
 @media(max-height:510px) and (orientation:landscape) {
+  #watch { top:calc(var(--head) + 54px); max-width:140px; padding:4px 7px; font-size:11px; min-height:33px }
+  #clock:not([hidden])+#watch { top:calc(var(--head) + 98px) }
+  #transport:has(#step:not([hidden]))~#watch { right:var(--side) }
   #release { font-size:11px; padding:2px 6px; min-height:32px }
   #clock { top:calc(var(--head) + 55px); right:var(--side); width:107px; font-size:11px }
   #belt { left:var(--side); transform:none; top:calc(var(--head) + 76px); bottom:auto; gap:4px }
@@ -626,6 +645,7 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
   </div>
   <div id="belt"></div>
   <div id="clock" hidden></div>
+  <button id="watch" aria-label="战斗观察"><svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 16h7l4-11 6 22 4-11h7"/></svg><span id="watchEvent">战斗观察</span></button>
   <button id="deskToggle" class="minor" hidden>参数</button>
   <div id="storageNote" role="status" hidden></div>
   <div id="notice" role="status" aria-live="polite"></div>
@@ -12810,7 +12830,7 @@ const TrialControls = (() => {
         '1':()=>$('rail').click(),'2':()=>$('mortar').click(),
         'x':()=>$('speed').click(),'f':()=>field.fit(true),
         'q':()=>$('launch').click(),'.':()=>{if (!$('step').hidden) $('step').click()},
-        'a':app.automatic,'e':()=>app.cycle(e.shiftKey),
+        'a':app.automatic,'e':()=>app.cycle(e.shiftKey),'t':()=>$('watch').click(),
         'escape':()=>{
           if (field.tower()) app.select('')
           else if (field.enemy()) app.target(0)
@@ -13014,6 +13034,7 @@ const TrialHUD = (() => {
       btn.innerHTML='<span>'+action.name+'</span>'+icon(action.kind==='start'?'play':action.kind==='focus'?'target':'magic')
     }
     btn.disabled=!action.enabled
+    TrialWatch.tick(app)
     const e=live && Field.enemy()
     show('release',!!e)
     if (e) {
@@ -13199,6 +13220,7 @@ const TrialPanels = (() => {
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
       '<p>手动冰封和升空需要阵内有目标。破冰优先当前集火目标，未选中时从最早入场的冰棺开始。落星不重置冷却。</p>'+
+      '<p>按 T 或点右上方战斗观察，可在指定帧或某次触发时自动暂停。点记录中的一行即可回放到该帧。开局手动施法会留下第 0 帧操作。</p>'+
       '<h3>快捷键</h3><dl class="keys">'+
       [['空格','迎战或暂停'],['1 / 2','选择双弩或抛石台'],['1 / 2 / 3','领取对应位置的强化'],['Q','集火、施法、破冰或落星'],['E / ⇧E','依次集火下一个或上一个敌人'],['A','切换自动施法'],['X','切换倍速'],['.','暂停时推进一帧'],['F','重置视角'],['Esc','取消工事选择、解除集火或暂停']].map(([key,action])=>
         '<div><dt><kbd>'+key+'</kbd></dt><dd>'+action+'</dd></div>').join('')+
@@ -13850,7 +13872,7 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back) {
+  function open(app,tape,back,at=0) {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
       ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
@@ -13888,7 +13910,7 @@ const TrialReel = (() => {
     }
     Field.set(reader.seek(0).s)
     fit()
-    jump(0)
+    jump(at)
     $('exitReel').focus({preventScroll:true})
   }
   function frame(ms) {
@@ -14035,6 +14057,138 @@ const TrialChoicePanel=(()=>{
 })()
 
 'use strict'
+// Debugger settings belong to this page only. A breakpoint never edits a
+// battle or its tape. Turning off autocast at the start is an explicit input.
+const TrialWatch=(()=>{
+  const R=TrialRun, P=TrialPanels, A=TrialArt
+  const wishes=new WeakMap(), cursors=new WeakMap()
+  const labels={
+    none:'不暂停',frame:'指定帧',ready:'可手动施法',cast:'施放法阵',crack:'破冰',protect:'护冰',thaw:'自然解冻',
+    pin:'钉住',drop:'落星',plant:'挂雷',trigger:'寄雷引爆',lostBomb:'寄雷失效',spring:'反弹',tether:'收索',
+    ram:'冲撞',breach:'折墙倒塌',leak:'漏伤',magnet:'磁吸',forge:'铸补',heavy:'重甲过中线',
+  }
+  function available(plan) {
+    const keys=['none','frame','leak','breach','ram']
+    if (plan.wave==='salvage') keys.push('heavy')
+    const byId={
+      frost:['ready','cast','crack','thaw'],star:['ready','cast','drop'],anchor:['pin'],
+      sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether'],
+    }
+    for (const id of plan.parts) keys.push(...(byId[id]||[]))
+    if (plan.parts.includes('anchor') && plan.parts.includes('frost')) keys.push('protect')
+    return Object.fromEntries(keys.map(id=>[id,labels[id]]))
+  }
+  const empty=()=>({key:'none',frame:0,manual:false})
+  const branch=app=>app.growth()?app.state().growth:app.state().range
+  function wish(app) {
+    const owner=branch(app)
+    if (!wishes.has(owner)) wishes.set(owner,empty())
+    const setup=wishes.get(owner), possible=available(app.plan())
+    if (!possible[setup.key]) setup.key='none'
+    if (!possible.cast) setup.manual=false
+    return setup
+  }
+  function cursor(r) {
+    if (!cursors.has(r)) cursors.set(r,{...empty(),n:r.events.length,latest:r.events.at(-1),hit:''})
+    return cursors.get(r)
+  }
+  function launch(app) {
+    const r=app.run(), setup=wish(app)
+    Object.assign(cursor(r),setup)
+    if (setup.manual) R.play(r,{type:'auto',on:false})
+    wishes.delete(branch(app))
+  }
+  function check(r) {
+    const c=cursor(r), key=c.key
+    c.hit=''
+    let match=null
+    for (;c.n<r.events.length;c.n++) {
+      const next=r.events[c.n]
+      if (next.type===key) match??=next
+      if (!c.latest || next.frame!==c.latest.frame || ['leak','breach','cast','trigger'].includes(next.type)) c.latest=next
+    }
+    if (key==='none' || !R.active(r)) return false
+    if (!match && !(key==='frame' && r.frame>=c.frame) && !(key==='ready' && Magic.canCast(r.s))) return false
+    c.hit=match?TrialReel.describe(match):key==='frame'?'抵达第 '+r.frame+' 帧':labels[key]
+    c.key='none'
+    return true
+  }
+  function tick(app) {
+    const live=app.live()
+    $('watch').hidden=!live && app.phase()!=='deploy'
+    if ($('watch').hidden) return
+    const r=app.run(), c=live?cursor(r):wish(app)
+    if (live && !app.paused()) c.hit=''
+    const message=live && c.latest && r.frame-c.latest.frame<96?TrialReel.describe(c.latest):''
+    const trigger=c.key==='frame'?'第 '+c.frame+' 帧':labels[c.key]
+    const text=c.hit || (c.key!=='none'?'停在 · '+trigger:message || (c.manual && !live?'开局手动':'战斗观察'))
+    if ($('watchEvent').textContent!==text) {
+      $('watchEvent').textContent=text
+      $('watch').title=text+' · 战斗观察 T'
+    }
+    $('watch').classList.toggle('match',!!c.hit || c.key!=='none')
+  }
+  function open(app) {
+    if (!app.live() && app.phase()!=='deploy') return
+    if (app.live()) app.pause(true)
+    const r=app.run(), c=r?cursor(r):wish(app), options=available(app.plan())
+    const at=r?.frame||0
+    const manual=!r && options.cast
+    const intro=r?'第 '+at+' 帧　·　'+(at/60).toFixed(2)+' 秒　·　'+r.inputs.length+' 次操作':
+      '设好观察条件再迎战。仅本次战斗生效。'
+    const log=r?'<h3>战斗过程 · 新近事件在前</h3><div id="watchHistory"></div>':''
+    P.open('战斗观察','<p>'+intro+'</p><div class="settings">'+
+      P.select('stopEvent','下次停在',options,c.key)+
+      '<label class="setting" id="stopAt"><span>目标帧</span><input id="stopFrame" type="number" min="'+(at+1)+
+      '" max="'+R.limit+'" value="'+(c.frame>at?c.frame:Math.min(at+60,R.limit))+'"></label>'+
+      (manual?'<label id="manualHead"><input type="checkbox" id="startManual" '+(c.manual?'checked':'')+'>开局关闭自动施法，记作第 0 帧操作</label>':'')+
+      '</div><p id="stopInfo"></p><div class="buttons"><button id="setStop" class="primary"></button></div>'+log,'watch')
+    function update() {
+      const key=$('stopEvent').value, onFrame=key==='frame'
+      $('stopAt').hidden=!onFrame
+      $('setStop').disabled=onFrame && (!$('stopFrame').validity.valid || !$('stopFrame').value)
+      $('setStop').textContent=!r?'保存观察设置':key==='none'?'继续战斗':'继续至触发'
+      const auto=r?r.s.lab.magic.auto:!$('startManual')?.checked
+      $('stopInfo').textContent=$('setStop').disabled?'目标帧应在 '+(at+1)+' 到 '+R.limit+' 之间。':
+        key==='ready' && auto?'自动施法可能先发动。要控制出手时机，请先关闭自动施法。':
+        key==='none'?'不设暂停条件。观察设置不会写入回放。':
+        '命中后暂停一次。未触发则继续到结算。刷新页面后条件清除。'
+    }
+    $('stopEvent').onchange=$('stopFrame').oninput=update
+    if (manual) $('startManual').onchange=update
+    update()
+    $('setStop').onclick=()=>{
+      if (r!==app.run()) return
+      c.key=$('stopEvent').value
+      c.frame=c.key==='frame'?$('stopFrame').valueAsNumber:0
+      if (manual) c.manual=$('startManual').checked
+      P.close()
+      if (r) app.pause(false)
+      tick(app)
+    }
+    if (!r) return
+    const entries=[
+      ...r.events.map(e=>({at:e.frame,event:true,desc:TrialReel.describe(e)})),
+      ...r.inputs.map(e=>({at:e.at,desc:'操作 · '+TrialReel.command(e.command)})),
+    ].sort((a,b)=>b.at-a.at)
+    const list=$('watchHistory')
+    if (!entries.length) list.textContent='尚无事件'
+    for (const entry of entries) {
+      const el=document.createElement('button')
+      el.dataset[entry.event?'jumpEvent':'jumpInput']=entry.at
+      el.innerHTML='<b>'+entry.at+' 帧</b><span></span>'+A.icon('play')
+      el.querySelector('span').textContent=entry.desc
+      el.onclick=()=>{
+        P.close()
+        TrialReel.open(app,R.tape(r),()=>open(app),entry.at)
+      }
+      list.append(el)
+    }
+  }
+  return {launch,check,tick,open}
+})()
+
+'use strict'
 const TrialsApp = (() => {
   const K=TrialKit, R=TrialRun, G=TrialGrowth, Store=TrialStorage
   const Field=TrialSurface, Hud=TrialHUD, Deal=TrialDeal
@@ -14128,6 +14282,7 @@ const TrialsApp = (() => {
     cancelDrag()
     wakeAudio()
     branch().run=growth()?G.begin(journey()):R.create(plan())
+    TrialWatch.launch(app)
     paused=false
     previous=debt=0
     Field.set(run().s)
@@ -14164,6 +14319,7 @@ const TrialsApp = (() => {
   }
   function act(command) {
     if (!live() || !R.play(run(),command)) return false
+    if (TrialWatch.check(run())) pause(true)
     save()
     if (command.type==='shatter') Chimes.interact('thaw')
     else if (command.type==='single') Chimes.interact(command.tower==='rail'?'bow':'mortar')
@@ -14276,6 +14432,7 @@ const TrialsApp = (() => {
   function oneFrame() {
     if (!live() || !paused) return
     R.step(run())
+    TrialWatch.check(run())
     if (!live()) { finish(); return }
     save()
     Hud.tick(app)
@@ -14300,6 +14457,7 @@ const TrialsApp = (() => {
         R.step(r)
         Chimes.tick(stage)
         debt-=dt
+        if (TrialWatch.check(r)) { pause(true);break }
       }
       if (!R.active(r)) finish()
       else {
@@ -14317,6 +14475,7 @@ const TrialsApp = (() => {
     speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
   $('launch').onclick=perform
+  $('watch').onclick=()=>TrialWatch.open(app)
   $('release').onclick=()=>target(0)
   $('exchange').onclick=()=>move('rail',plan().mortar)
   for (const k of ['rail','mortar']) $(k).onclick=()=>select(Field.tower()?.k===k?'':k)

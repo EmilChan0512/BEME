@@ -92,6 +92,7 @@ const TrialsApp = (() => {
     cancelDrag()
     wakeAudio()
     branch().run=growth()?G.begin(journey()):R.create(plan())
+    TrialWatch.launch(app)
     paused=false
     previous=debt=0
     Field.set(run().s)
@@ -128,6 +129,7 @@ const TrialsApp = (() => {
   }
   function act(command) {
     if (!live() || !R.play(run(),command)) return false
+    if (TrialWatch.check(run())) pause(true)
     save()
     if (command.type==='shatter') Chimes.interact('thaw')
     else if (command.type==='single') Chimes.interact(command.tower==='rail'?'bow':'mortar')
@@ -240,6 +242,7 @@ const TrialsApp = (() => {
   function oneFrame() {
     if (!live() || !paused) return
     R.step(run())
+    TrialWatch.check(run())
     if (!live()) { finish(); return }
     save()
     Hud.tick(app)
@@ -264,6 +267,7 @@ const TrialsApp = (() => {
         R.step(r)
         Chimes.tick(stage)
         debt-=dt
+        if (TrialWatch.check(r)) { pause(true);break }
       }
       if (!R.active(r)) finish()
       else {
@@ -281,6 +285,7 @@ const TrialsApp = (() => {
     speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
   $('launch').onclick=perform
+  $('watch').onclick=()=>TrialWatch.open(app)
   $('release').onclick=()=>target(0)
   $('exchange').onclick=()=>move('rail',plan().mortar)
   for (const k of ['rail','mortar']) $(k).onclick=()=>select(Field.tower()?.k===k?'':k)
