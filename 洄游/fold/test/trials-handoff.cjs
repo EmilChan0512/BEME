@@ -1,0 +1,71 @@
+'use strict'
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict')
+const {launch}=require('./browser.cjs')
+const {pathToFileURL}=require('node:url')
+const {TrialArchive:L,TrialSession:S,TrialRun:R,TrialGrowth:G,TrialSetupCode:C}=require('../trials/engine.cjs').simulation()
+const folder=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'../..')
+const url=pathToFileURL(path.join(folder,'折阵·试炼场.html')).href+'#growth'
+const finish=j=>G.settle(j,R.finish(G.begin(j)))
+const start=finish(G.create(C.decode('F1-4-CKS')))
+const log=(kept,third,index)=>{
+  const second=finish(G.pick(start,'plate',kept))
+  const journey=finish(G.pick(second,third))
+  return L.capture({...S.fresh(),growth:{journey,run:null}},
+    {...L.notes(),person:'自动检查样本',action:'模拟分支'+index},1800000000000+index)
+}
+const a=log('frost','shock',1),b=log('frost','spring',2),plain=log(null,'shock',3)
+const corrupt=structuredClone(a)
+corrupt.scene.journey.kept='<img src=x onerror=alert(1)>'
+launch(async({p,b:browser,errors})=>{
+  const click=(page,id)=>page.locator('#'+id).click()
+  const download=async(page,id)=>{
+    const next=page.waitForEvent('download')
+    await click(page,id)
+    return fs.readFileSync(await (await next).path(),'utf8')
+  }
+  const open=async page=>{
+    await page.goto(url)
+    await page.locator('body[data-ready=yes]').waitFor()
+    await click(page,'records')
+  }
+  await p.addInitScript(data=>localStorage.setItem('fold.trials.v1.records',JSON.stringify(data)),[a,b,plain,corrupt])
+  await open(p)
+  assert.equal(await p.locator('[data-broken]').count(),1,'无效留牌要单独标记为损坏')
+  assert.equal(await p.locator('#sheetBody img').count(),0)
+  await p.locator('#findRecord').fill('留牌 霜棺')
+  assert.equal(await p.locator('[data-record]:visible').count(),2,'按实际留过但未领取的部件检索')
+  await click(p,'selectRecords')
+  await click(p,'selectAllRecords')
+  await click(p,'prepareCollection')
+  const contents=await download(p,'saveCollection')
+  assert.doesNotMatch(contents,/自动检查样本|模拟分支/)
+  assert.equal(JSON.parse(contents).records.length,2)
+  const c=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:390,height:844}})
+  try {
+    const q=await c.newPage()
+    q.on('pageerror',err=>errors.push(err.message))
+    q.on('request',r=>{if (/^https?:/.test(r.url())) errors.push(r.url())})
+    q.setDefaultTimeout(5000)
+    await open(q)
+    assert.equal(await q.locator('[data-record]').count(),0)
+    await q.locator('#importFile').setInputFiles({name:'handoff.json',mimeType:'application/json',buffer:Buffer.from(contents)})
+    await click(q,'appendRecords')
+    assert.equal(await q.locator('[data-record]').count(),2)
+    await q.locator('[data-record="0"]').click()
+    await click(q,'compareRecord')
+    await q.locator('[data-record="1"]').click()
+    const context=q.locator('.pairedBoard tr').filter({hasText:'留给第二手'}).first()
+    assert.deepEqual(await context.locator('td').allInnerTexts(),['霜棺连爆','霜棺连爆'])
+    const text=await download(q,'pairExport')
+    assert.equal((text.match(/首手留牌 霜棺连爆/g)||[]).length,2)
+    assert.equal((text.match(/组局码 F1-4-CKS/g)||[]).length,2)
+    assert.doesNotMatch(text,/自动检查样本|模拟分支/)
+    await q.locator('#pairLeft').selectOption('0')
+    const first=await download(q,'pairExport')
+    assert.match(first,/首手留牌 尚未选择/)
+    const current=await q.evaluate(()=>TrialSession.file(TrialsApp.state()))
+    assert.deepEqual(current,S.file(S.fresh()))
+  } finally {await c.close()}
+  assert.deepEqual(errors,[])
+  console.log('跨浏览器交接 · 搜索已留未领项，清除反馈后复演，分潮保留组局码与两边相同的留牌决定')
+}).catch(e=>{console.error(e);process.exitCode=1})

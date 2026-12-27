@@ -36,7 +36,7 @@ const TrialPair=(()=>{
       context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
         pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
         trial:o.trial?K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]:'无试用',
-        kept:tide>1 && j.kept?K.parts[j.kept].name:'未留',
+        kept:o.supply!=='keep'?'无此规则':tide===1?'尚未选择':j.kept?K.parts[j.kept].name:'未留',
         reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
         pick:tide>1?K.parts[j.picks[tide-2]].name:'无'}
     }

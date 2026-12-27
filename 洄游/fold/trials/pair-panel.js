@@ -42,6 +42,9 @@ const TrialPairPanel=(()=>{
       ['帧数',s=>s.result?.frame],
     ].filter(([label])=>label!=='星核'||left.context)
     const stats=metrics.map(([label,get])=>[label,...sides.map(side=>value(get(side)))])
+    if (left.context && logs.some(log=>log.scene.journey.options.supply==='keep')) {
+      stats.push(['留给第二手',left.context.kept,right.context.kept])
+    }
     const diffs=[...result.context,...result.differences].map(d=>[d.label,value(d.before),value(d.after)])
     function table(rows) {
       return '<table class="paired"><thead><tr><th scope="col">项目</th><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody>'+
@@ -94,6 +97,9 @@ const TrialPairPanel=(()=>{
           '原始档案 fold-'+log.mode+'-'+log.created+'.json','开局配置 '+JSON.stringify(side.plan))
         if (side.context) {
           const c=side.context
+          const options=log.scene.journey.options
+          lines.push('组局码 '+TrialSetupCode.encode(options))
+          if (options.supply==='keep') lines.push('首手留牌 '+c.kept)
           lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'局间试用 '+c.trial,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
         }
         lines.push('')

@@ -109,7 +109,8 @@ const TrialJournal = (() => {
       if (record.mode!=='growth') return K.valid(record.scene.plan)
       const j=record.scene.journey
       return D.valid(j.options) && Array.isArray(j.rounds) && j.rounds.length<=3 &&
-        Array.isArray(j.picks) && j.picks.length<=2 && j.picks.every(id=>D.all.includes(id))
+        Array.isArray(j.picks) && j.picks.length<=2 && j.picks.every(id=>D.all.includes(id)) &&
+        (!Object.hasOwn(j,'kept') || D.keepable(j.options,j.picks[0]).includes(j.kept))
     } catch { return false }
   }
   function item(record,index,select=false) {
@@ -122,7 +123,8 @@ const TrialJournal = (() => {
     const run=record.scene.run
     const hint=(run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
       growth?' · '+D.courses[D.course(j.options)]:' · 布防')+
-      (growth && j.options.trial?' · '+TrialNextPanel.label(j.options):'')
+      (growth && j.options.trial?' · '+TrialNextPanel.label(j.options):'')+
+      (growth && j.options.supply==='keep' && j.picks.length?' · '+(j.kept?'留牌 '+K.parts[j.kept].name:'不留牌'):'')
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
     const kind=select?'data-select-log':'data-record'
     const notes=record.notes, excerpt=notes.action || notes.prediction || notes.goal
