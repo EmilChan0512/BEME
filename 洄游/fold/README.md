@@ -1,5 +1,7 @@
 # 折阵 · 断桥与第七日
 
+玩法研发遵循 [项目约定](../../AGENTS.md#折阵) 和 Game Studio 的全局研发规范。当前评审基线为《星环渡》首关 Demo 与实验室，奖励演武辅助首关。下文保留旧版本说明，多图远征另审。
+
 ## 果冻 3D · 第三套画风
 
 [星环渡 · 玩家版](../折阵·星环渡-果冻3D.html)　[断桥 · 实验室与远征](../折阵·断桥-果冻3D.html#heroes/mage)　[实机预览](../折阵·星环渡-果冻3D-实机预览.mp4)　[草地战场](studies/jelly/shots/first.png)　[实验室](studies/jelly/shots/lab.png)
