@@ -1,0 +1,261 @@
+'use strict'
+// All frame numbers are simulation ticks, not animation frames. Commands at
+// frame n apply after that tick and before n+1, in recorded order.
+const TrialRun = (() => {
+  const K = TrialKit
+  const limit = Math.round(180/dt), maxInputs = 2048
+  const watch = new WeakMap()
+  const liveKeys = Object.keys(K.controls).filter(id=>![
+    'count','spacing','every','hp','speed','wallHP','railDelay','mortarDelay',
+  ].includes(id))
+  const shape = (o,keys) => !!o && typeof o==='object' && !Array.isArray(o) &&
+    Object.keys(o).length===keys.length && keys.every(k=>Object.hasOwn(o,k))
+  function record(r,type,data={}) {
+    const item = {frame:r.frame,type,...data}
+    r.events.push(item)
+    return item
+  }
+
+  // Observe only states created by this assembly. Original functions still
+  // perform every hit, release, collision and status change. No instrumentation
+  // from this file is loaded by the campaign, demo or original range.
+  function observe(owner,key,handler) {
+    const previous = owner[key]
+    owner[key] = function(s,...args) {
+      const r = watch.get(s)
+      if (!r) return previous(s,...args)
+      return handler(r,()=>previous(s,...args),...args)
+    }
+  }
+  function context(r,fn,source) {
+    const old = r.source
+    r.source = source
+    try { return fn() } finally { r.source = old }
+  }
+  function cast(r,manual) {
+    record(r,'cast',{manual,targets:r.s.seal.group.map(e=>e.id)})
+  }
+  observe(Magic,'tick',(r,fn)=>{
+    const {seal,stats,t} = r.s
+    if (seal.until && t>=seal.until) {
+      const ids = seal.group.filter(e=>e.hp && e.iced).map(e=>e.id)
+      if (ids.length) record(r,'thaw',{targets:ids})
+    }
+    const n = stats.casts
+    const result = fn()
+    if (stats.casts>n) cast(r,false)
+    return result
+  })
+  observe(Magic,'hit',(r,fn,e,damage,source)=>{
+    const frozen = e.iced
+    const result = fn()
+    if (frozen && !e.iced) {
+      const from = source || r.source || (r.blast===e ? 'mortar' : 'other')
+      record(r,'crack',{id:e.id,source:from,damage})
+    }
+    return result
+  })
+  observe(Dynamics,'blast',(r,fn,q,e)=>{
+    r.blast = e
+    return fn()
+  })
+  observe(Bridge,'hurt',(r,fn,e,power,t,source)=>{
+    const kind = r.source==='sticky' ? 'sticky' : t?.k
+    return context(r,fn,source || kind || 'collision')
+  })
+  observe(Branches,'arrow',(r,fn,t,e)=>{
+    const pinned = r.s.stats.anchor
+    const protectedIce = fn()
+    if (r.s.stats.anchor>pinned) record(r,protectedIce?'protect':'pin',{id:e.id})
+    return protectedIce
+  })
+  observe(Branches,'plant',(r,fn,q)=>{
+    const n = r.s.stats.planted
+    const result = fn()
+    if (r.s.stats.planted>n) {
+      r.bombs.add(q.host)
+      record(r,'plant',{id:q.host.id})
+    }
+    return result
+  })
+  observe(Dynamics,'ram',(r,fn,e)=>{
+    const n = r.s.stats.rams
+    const result = context(r,fn,'wall')
+    if (r.s.stats.rams>n) record(r,'ram',{id:e.id,wall:Bridge.on(r.s,'wall').hp})
+    return result
+  })
+  observe(Branches,'trigger',(r,fn,e)=>{
+    const n = r.s.trial.charges.length
+    const result = fn()
+    if (r.s.trial.charges.length>n) {
+      r.bombs.delete(e)
+      const event = record(r,'trigger',{id:e.id,source:r.source==='wall'?'wall':'land'})
+      if (event.source!=='wall') r.flight = {event,catches:r.s.stats.catches}
+    }
+    return result
+  })
+  // Each enemy completes its motion before the next one moves. Attribute a
+  // leak here to preserve both identities when two foes cross on one tick.
+  observe(Dynamics,'after',(r,fn,e)=>{
+    const {stats} = r.s
+    if (r.flight?.event.id===e.id) {
+      if (r.flight.catches<stats.catches) r.flight.event.source = 'wallAir'
+      r.flight = null
+    }
+    if (stats.leaks>r.damage) {
+      record(r,'leak',{id:e.id,kind:e.k,air:e.air,amount:stats.leaks-r.damage})
+      r.damage = stats.leaks
+      if (e.air) r.airEscaped++
+      if (r.bombs.delete(e)) record(r,'lostBomb',{id:e.id,reason:'escaped'})
+    }
+    return fn()
+  })
+  observe(Branches,'root',(r,fn,e)=>{
+    if (r.bombs.delete(e)) record(r,'lostBomb',{id:e.id,reason:e.bomb?'killed':'expired'})
+    return fn()
+  })
+  observe(Branches,'ram',(r,fn,e)=>{
+    const n = r.s.stats.spring
+    const result = fn()
+    if (r.s.stats.spring>n) record(r,'spring',{id:e.id,velocity:e.skid,wall:Bridge.on(r.s,'wall').hp})
+    return result
+  })
+  observe(Branches,'finish',(r,fn)=>{
+    const n = r.s.stats.trapHits
+    const result = context(r,fn,'sticky')
+    if (r.s.stats.trapHits>n) record(r,'blast',{hits:r.s.stats.trapHits-n})
+    return result
+  })
+
+  function create(plan) {
+    const c = K.config(plan)
+    if (!Lab.valid(c)) throw Error('战斗配置无效')
+    const s = Lab.create(c)
+    Bridge.start(s)
+    const r = {plan:structuredClone(plan),s,frame:0,inputs:[],events:[],
+      held:{rail:false,mortar:false},bombs:new Set(),source:null,blast:null,flight:null,damage:0,airEscaped:0}
+    watch.set(s,r)
+    return r
+  }
+  const active = r => r.s.phase==='fight' && r.frame<limit
+  function collect(r) {
+    const {s} = r
+    for (const e of r.bombs) {
+      if (e.hp && e.bomb) continue
+      r.bombs.delete(e)
+      record(r,'lostBomb',{id:e.id,reason:e.bomb?'gone':'expired'})
+    }
+    if (s.labFocus && !s.enemies.some(e=>e.id===s.labFocus)) s.labFocus = 0
+  }
+  function tick(r) {
+    const {s,held} = r
+    const wall = Bridge.on(s,'wall'), before = wall.hp
+    r.frame++
+    r.blast = null
+    // Silence pauses firing, not reload. Never remove a held tower from the
+    // cost calculation or give it a second shot before its own cooldown ends.
+    const paused = []
+    for (const id of ['rail','mortar']) if (held[id]) {
+      const t = Bridge.on(s,id)
+      t.silent = true
+      t.cd = Math.max(0,t.cd-dt*Bridge.attackRate(s,t))
+      t.kick = Math.max(0,(t.kick||0)-dt)
+      paused.push(t)
+    }
+    try { Bridge.tick(s) } finally { for (const t of paused) t.silent=false }
+    if (before && !wall.hp) record(r,'breach')
+    collect(r)
+  }
+  function step(r,frames=1) {
+    if (!Number.isInteger(frames) || frames<0) throw Error('帧数无效')
+    while (frames-->0 && active(r)) tick(r)
+    return r
+  }
+  const finish = r => step(r,limit)
+  function outcome(r) {
+    const {s,frame} = r, b = Lab.results(s)
+    const status = active(r)?'running':s.phase==='fight'?'timeout':s.phase==='lost'?'lost':'finished'
+    const wall = Bridge.on(s,'wall')
+    return {status,frame,seconds:frame*dt,leaks:b.leaks,escaped:b.escaped,kills:b.kills,
+      wall:wall.hp,wallMax:wall.max,alive:s.enemies.length,queued:s.queue.length,
+      budget:b.cost,damage:b.damage,shots:b.shots,shells:Bridge.on(s,'mortar').strikes,
+      casts:b.casts,frozen:b.frozen,protect:b.anchorIce,shatters:b.shatters,chain:b.chainPeak,
+      planted:b.planted,triggered:b.sticky,hits:b.trapHits,bombs:r.bombs.size,
+      spring:b.spring,rams:b.rams,collisions:b.collisions,airHits:b.airHits,airEscaped:r.airEscaped,
+      blastHits:b.blastHits,frostDamage:b.frostDamage}
+  }
+  const target = (s,id) => s.enemies.find(e=>e.hp && e.id===id)
+  function ready(r,tower) {
+    if (!active(r) || !Object.hasOwn(r.held,tower) || !r.held[tower]) return false
+    const t = Bridge.on(r.s,tower)
+    return t.cd<=0 && r.s.enemies.some(e=>Bridge.canHit(r.s,t,e))
+  }
+  function apply(r,c) {
+    const {s,held} = r
+    switch (c?.type) {
+      case 'hold':
+        if (!shape(c,['type','tower','on']) || !['rail','mortar'].includes(c.tower) ||
+          typeof c.on!=='boolean' || held[c.tower]===c.on) return false
+        held[c.tower] = c.on
+        return true
+      case 'single':
+        return shape(c,['type','tower']) && ['rail','mortar'].includes(c.tower) &&
+          ready(r,c.tower) && Bridge.single(s,Bridge.on(s,c.tower))
+      case 'focus':
+        if (!shape(c,['type','id']) || (s.labFocus||0)===c.id || (c.id!==0 && !target(s,c.id))) return false
+        s.labFocus = c.id
+        return true
+      case 'tune':
+        if (!shape(c,['type','key','value']) || !liveKeys.includes(c.key) ||
+          !K.inRange(c.key,c.value) || K.value(s.lab,c.key)===c.value) return false
+        K.configure(s.lab,c.key,c.value)
+        return true
+      case 'auto':
+        if (!shape(c,['type','on']) || s.lab.rune==='none' || typeof c.on!=='boolean' ||
+          s.lab.magic.auto===c.on) return false
+        s.lab.magic.auto = c.on
+        return true
+      case 'cast':
+        if (!shape(c,['type']) || !Magic.cast(s)) return false
+        cast(r,true)
+        return true
+      case 'shatter': {
+        if (!shape(c,['type','id'])) return false
+        const e = target(s,c.id)
+        if (!e?.iced) return false
+        record(r,'crack',{id:e.id,source:'manual',damage:0})
+        return Bridge.shatter(s,e)
+      }
+      default: return false
+    }
+  }
+  function play(r,command) {
+    if (!active(r) || r.inputs.length>=maxInputs || !apply(r,command)) return false
+    r.inputs.push({at:r.frame,command:structuredClone(command)})
+    collect(r)
+    return true
+  }
+  function tape(r) {
+    return structuredClone({v:1,plan:r.plan,frames:r.frame,inputs:r.inputs})
+  }
+  function replay(t,until=t?.frames) {
+    if (!shape(t,['v','plan','frames','inputs']) || t.v!==1 || !K.valid(t.plan) ||
+      !Number.isInteger(t.frames) || t.frames<0 || t.frames>limit ||
+      !Number.isInteger(until) || until<0 || until>t.frames ||
+      !Array.isArray(t.inputs) || t.inputs.length>maxInputs) throw Error('回放格式无效')
+    const r = create(t.plan)
+    let prior = 0
+    for (const input of t.inputs) {
+      if (!shape(input,['at','command']) || !Number.isInteger(input.at) ||
+        input.at<prior || input.at>t.frames) throw Error('操作顺序无效')
+      prior = input.at
+      if (input.at>until) continue
+      step(r,input.at-r.frame)
+      if (!play(r,input.command)) throw Error('无法重现第 '+input.at+' 帧的操作')
+    }
+    step(r,until-r.frame)
+    if (r.frame!==until) throw Error('战斗已提前结束')
+    return r
+  }
+  return {limit,maxInputs,liveKeys,create,active,step,finish,ready,play,outcome,tape,replay}
+})()
