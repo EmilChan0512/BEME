@@ -1,0 +1,38 @@
+'use strict'
+// Compare clean starts without importing any victory conditions from Story.
+const TrialStudy = (() => {
+  const K = TrialKit, R = TrialRun
+  function evaluate(plan) {
+    const r = R.finish(R.create(plan)), first = {}
+    for (const event of r.events) first[event.type] ??= event
+    return {plan:r.plan,result:R.outcome(r),first}
+  }
+  function measure(plans) {
+    if (!Array.isArray(plans) || !plans.length || !plans.every(K.valid)) throw Error('对照方案无效')
+    return plans.map(evaluate)
+  }
+  const complete = rows => rows.every(row=>row.result.status==='finished')
+  function interaction(rows) {
+    if (rows.length!==4) throw Error('需要原型、两个单件和合用的四组结果')
+    const [o,a,b,ab] = rows.map(r=>r.plan.parts)
+    const fixed = rows[0].plan
+    if (o.length || a.length!==1 || b.length!==1 || a[0]===b[0] || ab.length!==2 ||
+      !ab.includes(a[0]) || !ab.includes(b[0]) || !rows.every(({plan,result})=>
+        plan.wave===fixed.wave && plan.rail===fixed.rail && plan.mortar===fixed.mortar &&
+        result.budget===rows[0].result.budget && Object.keys(plan.tune).length===Object.keys(fixed.tune).length &&
+        Object.keys(fixed.tune).every(k=>plan.tune[k]===fixed.tune[k]))) throw Error('四组必须只改变指定部件')
+    if (!complete(rows)) return null
+    const [zero,left,right,both] = rows.map(row=>row.result.leaks)
+    return left+right-both-zero
+  }
+  function deployment(p) {
+    if (!K.valid(p) || p.wave==='salvage') throw Error('该场景不支持双路线对照')
+    const rows = measure(Object.values(K.routes).flatMap(parts=>[{...p,parts},{...K.swap(p),parts}]))
+    const delta = [0,2].map(i=>complete(rows.slice(i,i+2)) ? rows[i].result.leaks-rows[i+1].result.leaks : null)
+    return {rows,delta,reversal:delta.every(n=>n!==null && Math.abs(n)>=1) && delta[0]*delta[1]<0}
+  }
+  function repeats(a,b) {
+    return a.reversal && b.reversal && a.delta.every((n,i)=>n*b.delta[i]>0)
+  }
+  return {evaluate,measure,interaction,deployment,repeats}
+})()

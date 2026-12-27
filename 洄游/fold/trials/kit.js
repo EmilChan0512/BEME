@@ -11,6 +11,8 @@ const TrialKit = (() => {
     frost: {slot:'rune', name:'霜棺连爆', detail:'冻住阵内来敌。重击破冰，碎片可以引爆相邻冰棺。'},
     sticky: {slot:'mortar', name:'寄雷', detail:'石弹改为附着。碰墙或落地时引爆，目标先死或超时会损失本次炮击。'},
     spring: {slot:'wall', name:'弹墙', detail:'折墙扛住冲锋，借力把来敌弹向后队。墙若破裂就不会反弹。'},
+    magnet: {slot:'well', name:'磁井', detail:'消耗残片，把井边的地面重甲拉向井心。'},
+    forge: {slot:'well', name:'铸补', detail:'消耗残片，修补尚未倒塌的折墙。'},
   }
   const dense = {enemy:'dart', count:24, spacing:.25, hp:93, speed:4.4}
   const waves = {
@@ -19,6 +21,8 @@ const TrialKit = (() => {
     charge: {enemy:'ram', count:12, spacing:.48, hp:175, speed:4.7, name:'撞角冲锋', note:'折墙先受冲击，注意雷在接触前能否挂上。'},
     air: {enemy:'dart', count:32, spacing:.24, hp:120, speed:3.7, guest:'wing', every:5,
       name:'浮翼混编', note:'浮翼能越墙。抛石台只打地面，给双弩留出对空时间。'},
+    salvage: {enemy:'bud', count:34, spacing:.26, hp:36, speed:2.6, guest:'drum', every:5,
+      name:'残片争用', note:'回收井占据 11 号位。选择花残片牵引滚筒，或修补还没倒的墙。'},
   }
 
   // Keys are an allow-list for the controls, file imports and input recordings.
@@ -29,6 +33,9 @@ const TrialKit = (() => {
     hp: ['主力生命','foes.main.hp',1,1600,1],
     speed: ['主力移速','foes.main.speed',.1,12,.05],
     bite: ['攻墙 · 每秒','foes.main.bite',0,160,1],
+    ram: ['主力撞墙倍率','foes.main.motion.ram',0,8,.05],
+    runup: ['主力助跑距离','foes.main.motion.runup',1,18,.1],
+    recoil: ['普通反冲倍率','foes.main.motion.recoil',0,3,.1],
     every: ['混编周期','every',2,20,1],
     railRate: ['双弩攻速','towers.rail.0.rate',.1,6,.01],
     railRange: ['双弩射程','towers.rail.0.range',1,20,.1],
@@ -38,11 +45,15 @@ const TrialKit = (() => {
     mortarBlind: ['抛石盲区','towers.mortar.0.blind',0,12,.1],
     mortarDelay: ['抛石首发 · 秒','delays.mortar',0,15,.05],
     mortarVelocity: ['抛石弹速','towers.mortar.0.velocity',1,50,.5],
+    fuse: ['抛石前摇 · 秒','towers.mortar.0.fuse',0,5,.01],
     blast: ['抛石爆炸半径','towers.mortar.0.blast',.2,6,.05],
     wallHP: ['折墙耐久','towers.wall.1.hp',1,1200,1],
     stackLimit: ['堆叠上限','physics.stackLimit',1,6,1],
     drag: ['滑动阻力','physics.drag',.1,20,.1],
-    ...Object.fromEntries(['anchor','sticky','spring'].map(id=>
+    transfer: ['传力系数','physics.transfer',0,1,.01],
+    per: ['单次消耗残片','towers.well.0.per',1,100,1],
+    wellRange: ['回收范围','towers.well.0.range',1,15,.1],
+    ...Object.fromEntries(['anchor','sticky','spring','magnet','forge'].map(id=>
       [id,[parts[id].name+' · '+Lab.fields[id][0], 'tuning.'+id, ...Lab.fields[id].slice(1)]])),
     ...Object.fromEntries(['site','area','holdTime','threshold','breakPower','shardRadius','period'].map(id=>
       [id,[Lab.fields[id][0],'magic.'+id,...Lab.fields[id].slice(1)]])),
@@ -50,6 +61,7 @@ const TrialKit = (() => {
   const object = x => x !== null && typeof x === 'object' && !Array.isArray(x)
   const known = (table,id) => typeof id === 'string' && Object.hasOwn(table,id)
   const pad = index => Number.isInteger(index) && index >= 0 && index < Pile.pads.length
+  const available = (wave,index) => pad(index) && !(wave==='salvage' && index===10)
   function legal(items) {
     return Array.isArray(items) && items.length <= 2 && items.every(id=>known(parts,id)) &&
       new Set(items.map(id=>parts[id].slot)).size === items.length
@@ -61,7 +73,8 @@ const TrialKit = (() => {
   }
   function valid(p) {
     return object(p) && Object.keys(p).length === 6 && p.v === 1 && known(waves,p.wave) &&
-      pad(p.rail) && pad(p.mortar) && p.rail !== p.mortar && legal(p.parts) &&
+      available(p.wave,p.rail) && available(p.wave,p.mortar) && p.rail !== p.mortar && legal(p.parts) &&
+      p.parts.every(id=>(parts[id].slot==='well')===(p.wave==='salvage')) &&
       object(p.tune) && Object.entries(p.tune).every(([key,n])=>inRange(key,n))
   }
   function fresh(wave='dense', items=[]) {
@@ -71,12 +84,12 @@ const TrialKit = (() => {
     return {...structuredClone(p),rail:p.mortar,mortar:p.rail}
   }
   function move(p,tower,index) {
-    if (!['mortar','rail'].includes(tower) || !pad(index)) throw Error('塔位无效')
+    if (!['mortar','rail'].includes(tower) || !available(p.wave,index)) throw Error('塔位无效')
     const other = tower === 'rail' ? 'mortar' : 'rail'
     return p[other] === index ? swap(p) : {...structuredClone(p),[tower]:index}
   }
   function split(p,route) {
-    if (!known(routes,route)) throw Error('未知构筑')
+    if (!known(routes,route) || p.wave==='salvage') throw Error('当前场景不支持该组合')
     const [a,b] = routes[route]
     return [[],[a],[b],[a,b]].map(items=>({...structuredClone(p),parts:items}))
   }
@@ -108,6 +121,14 @@ const TrialKit = (() => {
     Pile.place(c,'mortar',Math.min(plan.rail,plan.mortar))
     Pile.place(c,'rail',Math.max(plan.rail,plan.mortar))
     if (plan.rail < plan.mortar) Pile.place(c,'rail',plan.rail)
+    if (plan.wave==='salvage') {
+      Pile.place(c,'well',10)
+      c.muted.well = false
+      c.foes.bud.bite = 10
+      Object.assign(c.foes.drum,{hp:280,speed:2.3})
+      c.foes.drum.motion.shove = 0
+      Object.assign(c.towers.well[0],{range:7,per:2})
+    }
     for (const [key,n] of Object.entries(plan.tune)) configure(c,key,n)
     for (const id of plan.parts) {
       const slot = parts[id].slot
@@ -116,5 +137,5 @@ const TrialKit = (() => {
     }
     return c
   }
-  return {routes,parts,waves,controls,fresh,valid,legal,config,move,swap,split,value,configure,inRange}
+  return {routes,parts,waves,controls,fresh,valid,available,legal,config,move,swap,split,value,configure,inRange}
 })()

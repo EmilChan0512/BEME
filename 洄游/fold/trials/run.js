@@ -98,6 +98,10 @@ const TrialRun = (() => {
   // leak here to preserve both identities when two foes cross on one tick.
   observe(Dynamics,'after',(r,fn,e)=>{
     const {stats} = r.s
+    if (r.plan.wave==='salvage' && e.heavy && e.x>=0 && !r.crossed.has(e.id)) {
+      r.crossed.add(e.id)
+      record(r,'heavy',{id:e.id,x:e.x})
+    }
     if (r.flight?.event.id===e.id) {
       if (r.flight.catches<stats.catches) r.flight.event.source = 'wallAir'
       r.flight = null
@@ -121,9 +125,20 @@ const TrialRun = (() => {
     return result
   })
   observe(Branches,'finish',(r,fn)=>{
-    const n = r.s.stats.trapHits
+    const {stats} = r.s
+    const n = stats.trapHits, spent = stats.spent, hp = stats.patchHP
+    const busy = r.s.lab.branches.well==='magnet' && stats.scrap>=Bridge.on(r.s,'well').spec.per
+      ? r.s.enemies.filter(e=>e.magnetUntil>r.s.t) : []
     const result = context(r,fn,'sticky')
-    if (r.s.stats.trapHits>n) record(r,'blast',{hits:r.s.stats.trapHits-n})
+    if (stats.trapHits>n) record(r,'blast',{hits:stats.trapHits-n})
+    if (stats.spent>spent) {
+      const change = {spent:stats.spent-spent,left:stats.scrap}
+      if (stats.patchHP>hp) record(r,'forge',{...change,amount:stats.patchHP-hp,wall:Bridge.on(r.s,'wall').hp})
+      else {
+        const e = r.s.enemies.find(e=>e.magnetUntil>r.s.t && !busy.includes(e))
+        record(r,'magnet',{...change,id:e?.id,x:e?.x})
+      }
+    }
     return result
   })
 
@@ -132,7 +147,7 @@ const TrialRun = (() => {
     if (!Lab.valid(c)) throw Error('战斗配置无效')
     const s = Lab.create(c)
     Bridge.start(s)
-    const r = {plan:structuredClone(plan),s,frame:0,inputs:[],events:[],
+    const r = {plan:structuredClone(plan),s,frame:0,inputs:[],events:[],crossed:new Set(),
       held:{rail:false,mortar:false},bombs:new Set(),source:null,blast:null,flight:null,damage:0,airEscaped:0}
     watch.set(s,r)
     return r
@@ -182,7 +197,8 @@ const TrialRun = (() => {
       casts:b.casts,frozen:b.frozen,protect:b.anchorIce,shatters:b.shatters,chain:b.chainPeak,
       planted:b.planted,triggered:b.sticky,hits:b.trapHits,bombs:r.bombs.size,
       spring:b.spring,rams:b.rams,collisions:b.collisions,airHits:b.airHits,airEscaped:r.airEscaped,
-      blastHits:b.blastHits,frostDamage:b.frostDamage}
+      blastHits:b.blastHits,frostDamage:b.frostDamage,found:b.spent+b.scrap,spent:b.spent,
+      repair:b.patchHP,magnet:b.magnet,heavyPassed:r.crossed.size}
   }
   const target = (s,id) => s.enemies.find(e=>e.hp && e.id===id)
   function ready(r,tower) {
