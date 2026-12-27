@@ -66,6 +66,7 @@ launch(async({p,shot,size,errors})=>{
   const first=real.attempts.find(a=>!a.missed)
   await p.locator('[data-time-frame="'+first.at+'"]').click()
   assert.equal(await el('seek').inputValue(),String(first.at))
+    assert.match(await el('reelEvent').innerText(),/操作.*提前落星/,'实际释放与同帧坠落分别定位')
   assert.match(await el('reelTitle').innerText(),/测算/)
   assert.match(await el('exitReel').innerText(),/对照/)
   assert.equal(await p.evaluate(()=>stage.stats.drops),R.outcome(R.replay(real.tape,first.at)).drops)

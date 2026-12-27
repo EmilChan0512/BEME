@@ -15,15 +15,16 @@ const TrialTimingPanel=(()=>{
       '</span><b>'+remaining+'</b><span>'+b.leaks+'</span><span>'+b.casts+'</span><span>'+extra+'</span></button>'
   }
   function timeline(m) {
-    const items=m.casts.map(c=>({at:c.at,text:(c.manual?'手动':'自动')+'施法 · '+c.targets.length+' 只'}))
+    const items=m.casts.map(c=>({at:c.at,key:'cast',text:(c.manual?'手动':'自动')+'施法 · '+c.targets.length+' 只'}))
     for (const a of m.attempts) {
       const text=a.missed?'未执行 · '+T.missed[a.missed]:TrialReel.command(a)
-      items.push({at:a.at,text,missed:a.missed})
+      const key=a.missed?'':'i'+m.tape.inputs.findIndex(e=>e.at===a.at && e.command.type===a.type)
+      items.push({at:a.at,text,missed:a.missed,key})
     }
     return items.sort((a,b)=>a.at-b.at).map(a=>{
       const label='<b>'+a.at+' 帧</b><span>'+a.text+'</span>'
       if (a.at>m.tape.frames) return '<div>'+label+'</div>'
-      return '<button data-time-frame="'+a.at+'" class="'+(a.missed?'skipped':'')+'">'+label+A.icon('play')+'</button>'
+      return '<button data-time-frame="'+a.at+'" data-time-key="'+a.key+'" class="'+(a.missed?'skipped':'')+'">'+label+A.icon('play')+'</button>'
     }).join('')
   }
   function hint(id) {
@@ -72,16 +73,16 @@ const TrialTimingPanel=(()=>{
         details.innerHTML='<strong>'+T.labels[m.rule]+'</strong><p>'+desc+special+'</p>'+
           (missing?'<p class="missedCount">未执行 '+missing+' 次 · '+[...new Set(m.attempts.filter(a=>a.missed).map(a=>T.missed[a.missed]))].join('、')+'</p>':'')+
           (events?'<div id="timingEvents">'+events+'</div>':'')+'<p>'+hint(m.rule)+'</p>'
-        function watch(at) {
+        function watch(at,key) {
           const pos=$('sheetBody').scrollTop
           const scroll=$('timingEvents')?.scrollTop||0
           P.close()
           TrialReel.open(app,m.tape,()=>{
             table(m.rule,pos)
             if ($('timingEvents')) $('timingEvents').scrollTop=scroll
-          },at,'machine')
+          },at,'machine',key)
         }
-        for (const b of details.querySelectorAll('[data-time-frame]')) b.onclick=()=>watch(Number(b.dataset.timeFrame))
+        for (const b of details.querySelectorAll('[data-time-frame]')) b.onclick=()=>watch(Number(b.dataset.timeFrame),b.dataset.timeKey)
         $('timingReplay').onclick=()=>watch(0)
         $('useTiming').onclick=()=>{
           if (!same()) return

@@ -8,13 +8,15 @@ const TrialWatch=(()=>{
     none:'不暂停',frame:'指定帧',ready:'可手动施法',cast:'施放法阵',crack:'破冰',protect:'护冰',thaw:'自然解冻',
     pin:'钉住',drop:'落星',plant:'挂雷',trigger:'寄雷引爆',lostBomb:'寄雷失效',spring:'反弹',tether:'收索',
     ram:'冲撞',breach:'折墙倒塌',leak:'漏伤',magnet:'磁吸',forge:'铸补',heavy:'重甲过中线',
+    pullback:'实际回拉前排',fringe:'扩散弹外圈命中',aimed:'追星矢仰射',lowWall:'余墙首次降到 55 以内',
   }
   function available(plan) {
     const keys=['none','frame','leak','breach','ram']
     if (plan.wave==='salvage') keys.push('heavy')
     const byId={
       frost:['ready','cast','crack','thaw'],star:['ready','cast','drop'],anchor:['pin'],
-      sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether'],
+      sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether','pullback'],
+      shock:['fringe'],flare:['aimed'],plate:['lowWall'],
     }
     for (const id of plan.parts) keys.push(...(byId[id]||[]))
     if (plan.parts.includes('anchor') && plan.parts.includes('frost')) keys.push('protect')
@@ -124,11 +126,13 @@ const TrialWatch=(()=>{
       (options.cast?drill(c,!!r):'')+
       '</div><p id="stopInfo"></p><div class="buttons">'+
       (r?'':'<button class="minor" id="timingCompare">展开机器对照</button>')+
+      (r?.plan.parts.length?'<button class="minor" id="traceWatch">强化实录</button>':'')+
       '<button id="setStop" class="primary"></button></div>'+log,'watch')
     if (!r) $('timingCompare').onclick=()=>TrialTimingPanel.open(app,setup=>{
       Object.assign(c,setup)
       tick(app)
     })
+    if ($('traceWatch')) $('traceWatch').onclick=()=>TrialTracePanel.open(app,R.tape(r),()=>open(app))
     function update() {
       const key=$('stopEvent').value, onFrame=key==='frame'
       $('stopAt').hidden=!onFrame
@@ -177,8 +181,8 @@ const TrialWatch=(()=>{
     }
     if (!r) return
     const entries=[
-      ...r.events.map(e=>({at:e.frame,event:true,desc:TrialReel.describe(e)})),
-      ...r.inputs.map(e=>({at:e.at,desc:'操作 · '+TrialReel.command(e.command)})),
+      ...r.events.map((e,i)=>({at:e.frame,key:'e'+i,event:true,desc:TrialReel.describe(e)})),
+      ...r.inputs.map((e,i)=>({at:e.at,key:'i'+i,desc:'操作 · '+TrialReel.command(e.command)})),
     ].sort((a,b)=>b.at-a.at)
     const list=$('watchHistory')
     if (!entries.length) list.textContent='尚无事件'
@@ -189,7 +193,7 @@ const TrialWatch=(()=>{
       el.querySelector('span').textContent=entry.desc
       el.onclick=()=>{
         P.close()
-        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe')
+        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe',entry.key)
       }
       list.append(el)
     }

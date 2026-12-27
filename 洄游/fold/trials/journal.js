@@ -215,6 +215,7 @@ const TrialJournal = (() => {
       '<p>'+frames+' 帧　漏伤 '+b.leaks+'　逃脱 '+b.escaped+'　击破 '+b.kills+'　剩余墙 '+Math.ceil(b.wall)+'</p>'+
       (b.coreStart!==null?'<p>星核 '+b.coreStart+' → '+b.coreLeft+'</p>':'')+
       (b.status==='timeout'?'<p>超时　待出 '+b.queued+'　在场 '+b.alive+'</p>':'')+
+      (plan.parts.length?'<button class="traceArchive" data-trace-archive="'+i+'">'+A.icon('journal')+'强化实录</button>':'')+
       '<details><summary>开战参数</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details></section>'
   }
   function detail(app,index) {
@@ -252,6 +253,10 @@ const TrialJournal = (() => {
       checkpoint(app,{mode})
       app.restore(next)
     })
+    for (const b of document.querySelectorAll('[data-trace-archive]')) b.onclick=()=>{
+      const pos=$('sheetBody').scrollTop
+      TrialTracePanel.open(app,tapes[Number(b.dataset.traceArchive)],()=>{detail(app,index);$('sheetBody').scrollTop=pos})
+    }
     for (const b of document.querySelectorAll('[data-watch]')) b.onclick=()=>{
       const tape=tapes[Number(b.dataset.watch)]
       P.close()

@@ -19,6 +19,7 @@ const TrialDeal = (() => {
     $('dealNote').hidden=true
     $('trialDeal').hidden=!j.options.trial
     $('trialDeal').textContent=TrialNextPanel.note(j,hand)
+    $('tracePast').hidden=!j.rounds.at(-1).tape.plan.parts.length
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -57,6 +58,7 @@ const TrialDeal = (() => {
     $('retry').textContent=j?'重布本潮':'返回布防'
     $('fromFinish').hidden=!j?.picks.length
     $('nextFinish').hidden=!j
+    $('traceFinish').hidden=!(j?j.rounds.at(-1).tape:run).plan.parts.length
     $('nextResult').hidden=!j?.options.trial
     $('nextResult').textContent=j?TrialNextPanel.note(j):''
     $('restart').textContent=j?'同种子再来':'再次试打'

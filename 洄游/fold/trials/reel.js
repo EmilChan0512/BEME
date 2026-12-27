@@ -15,6 +15,10 @@ const TrialReel = (() => {
       case 'protect': return '锚箭护冰'+id
       case 'crack': return (origin[e.source]||'未明')+'破冰'+id
       case 'tether': return '牵索收拢 #'+e.targets.join(' 与 #')
+      case 'pullback': return '回拉前排'+id+' · '+(e.from-e.to).toFixed(2)+' 格'
+      case 'fringe': return '扩散弹外圈命中'+id+' · '+e.distance.toFixed(2)+' 格'
+      case 'aimed': return '追星矢仰射'+id+' · 威力 '+e.power
+      case 'lowWall': return '加固板 · 余墙首次降至 '+Math.ceil(e.hp)
       case 'plant': return '挂上寄雷'+id
       case 'trigger': return origin[e.source]+'引爆'+id
       case 'spring': return '反弹'+id+' · 横向速度 '+e.velocity.toFixed(1)
@@ -43,11 +47,27 @@ const TrialReel = (() => {
   }
   let current=null
   const active=()=>current!==null
+  // Overlay only the paused frame. Never write to the simulation's labFocus
+  // or leave a stale pin behind for a target that is no longer on the field.
+  function pin() {
+    const mark=$('reelPin'), item=current.chosen
+    const id=!current.playing && item?.frame===current.at && item.target
+    const e=id && stage.enemies.find(e=>e.id===id && e.hp)
+    mark.hidden=!e
+    if (!e) return
+    const [x,y]=Impacts.screen(stage,e,e.air?1.7:.6)
+    mark.style.left=x+'px'
+    mark.style.top=y+'px'
+    mark.style.setProperty('--radius',clamp(S*e.r+5,12,33)+'px')
+    mark.firstElementChild.textContent='#'+id
+    mark.classList.toggle('below',y<$('fieldArea').getBoundingClientRect().top+60)
+  }
   function controls() {
     const button=$('playReel')
     button.innerHTML=A.icon(current.playing?'pause':'play')
     button.setAttribute('aria-label',current.playing?'暂停':'播放')
     $('rateReel').textContent=current.rate+'×'
+    pin()
   }
   function pause() {
     if (!current) return
@@ -57,10 +77,14 @@ const TrialReel = (() => {
     controls()
   }
   function fit() {
+    const area=$('fieldArea')
+    area.style.setProperty('--reelHead',Math.ceil($('reel').querySelector('header').getBoundingClientRect().height)+'px')
+    area.style.setProperty('--reelFoot',Math.ceil($('reel').querySelector('footer').getBoundingClientRect().height)+'px')
     Field.fit(true)
     Field.draw(0)
+    pin()
   }
-  function seek(frame) {
+  function seek(frame,key) {
     const v=current, r=v.reader.seek(frame)
     v.at=frame
     if (stage!==r.s) Field.set(r.s)
@@ -72,17 +96,28 @@ const TrialReel = (() => {
     $('frameBack').disabled=!frame
     $('frameNext').disabled=frame===v.reader.frames
     const latest=v.entries.findLast(e=>e.frame<=frame)
-    const text=latest && latest.frame+60>=frame ?
-      v.entries.filter(e=>e.frame===latest.frame).map(e=>e.text).join('　·　'):''
-    $('reelEvent').textContent=(frame/60).toFixed(2)+' 秒'+(text?'　'+text:'')
-    $('reelEvent').title=text
-    const selected=v.entries.findIndex(e=>e.frame===frame)
-    $('eventJump').selectedIndex=selected+1
+    const batch=latest && latest.frame+60>=frame?v.groups.get(latest.frame):[]
+    // An event's identity includes its order. A single mortar shell can hit
+    // several targets on the same frame, followed by an input on that tick.
+    if (key) v.focus=batch.find(e=>e.key===key || e.type===key)
+    const chosen=batch.includes(v.focus)?v.focus:batch[0]
+    v.chosen=chosen
+    $('reelEvent').textContent=(frame/60).toFixed(2)+' 秒'+(chosen?'　'+chosen.text:'')
+    $('reelEvent').title=batch.map(e=>e.text).join(' · ')
+    $('eventJump').selectedIndex=chosen?.frame===frame?chosen.index+1:0
+    const cycle=$('sameFrame')
+    cycle.hidden=chosen?.frame!==frame || batch.length<=1
+    if (!cycle.hidden) {
+      const i=batch.indexOf(chosen)
+      cycle.textContent='同帧 '+(i+1)+' / '+batch.length+' ›'
+      cycle.onclick=()=>jump(frame,batch[(i+1)%batch.length].key)
+    }
     Field.draw(0)
+    pin()
   }
-  function jump(frame) {
+  function jump(frame,key) {
     pause()
-    seek(frame)
+    seek(frame,key)
   }
   function toggle() {
     if (current.playing) { pause();return }
@@ -100,13 +135,20 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back,at=0,source='record') {
+  function open(app,tape,back,at=0,source='record',key) {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
-      ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
-      ...reader.inputs.map(e=>({frame:e.at,text:'操作 · '+command(e.command)})),
+      ...reader.events.map((e,i)=>({key:'e'+i,type:e.type,frame:e.frame,text:describe(e),
+        target:e.id || (e.targets?.length===1?e.targets[0]:null)})),
+      ...reader.inputs.map((e,i)=>({key:'i'+i,frame:e.at,target:e.command.id,text:'操作 · '+command(e.command)})),
     ].sort((a,b)=>a.frame-b.frame)
-    current={app,back,reader,entries,at:0,rate:1,last:0,fraction:0,playing:false}
+    const groups=new Map()
+    for (const [i,e] of entries.entries()) {
+      e.index=i
+      if (!groups.has(e.frame)) groups.set(e.frame,[])
+      groups.get(e.frame).push(e)
+    }
+    current={app,back,reader,entries,groups,at:0,rate:1,last:0,fraction:0,playing:false}
     Chimes.hush()
     TrialDeal.close()
     $('game').hidden=true
@@ -114,14 +156,18 @@ const TrialReel = (() => {
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
     $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
-    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':'返回记录'
+    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':
+      source==='trace'?'返回实录':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')
     $('playReel').disabled=!reader.frames
     $('eventJump').replaceChildren(new Option('按事件跳转',''))
     for (const e of entries) $('eventJump').add(new Option('第 '+e.frame+' 帧 · '+e.text,String(e.frame)))
-    $('eventJump').onchange=e=>{ if (e.target.value!=='') jump(Number(e.target.value)) }
+    $('eventJump').onchange=e=>{
+      const selected=entries[e.target.selectedIndex-1]
+      if (selected) jump(selected.frame,selected.key)
+    }
     $('seek').oninput=e=>jump(e.target.valueAsNumber)
     $('playReel').onclick=toggle
     $('exitReel').onclick=exit
@@ -133,13 +179,13 @@ const TrialReel = (() => {
       controls()
     }
     for (const [key,type] of Object.entries({firstCrack:'crack',firstTrigger:'trigger',wallDown:'breach',firstLeak:'leak'})) {
-      const first=reader.events.find(e=>e.type===type)
-      $(key).hidden=!first
-      $(key).onclick=()=>{ if (first) jump(first.frame) }
+      const i=reader.events.findIndex(e=>e.type===type)
+      $(key).hidden=i<0
+      $(key).onclick=()=>{ if (i>=0) jump(reader.events[i].frame,'e'+i) }
     }
     Field.set(reader.seek(0).s)
     fit()
-    jump(at)
+    jump(at,key)
     $('exitReel').focus({preventScroll:true})
   }
   function frame(ms) {

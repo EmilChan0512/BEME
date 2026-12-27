@@ -62,6 +62,7 @@ launch(async({p,size,shot,errors})=>{
   await view('right')
   assert.equal(await el('seek').inputValue(),'131')
   assert.ok(await p.evaluate(()=>stage.stats.drops)>0)
+  assert.match(await el('reelEvent').innerText(),/操作.*提前落星/,'比较操作差异应高亮指令本身')
   await click('exitReel')
   await el('pairLeft').selectOption('0')
   assert.match(await el('pairKind').innerText(),/条件不同|开局不同/)

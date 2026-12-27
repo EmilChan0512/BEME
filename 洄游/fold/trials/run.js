@@ -60,8 +60,22 @@ const TrialRun = (() => {
     }
     return result
   })
+  // The current kit uses instant rail fire. Record the aiming choice at
+  // launch, before armor, ice and deflection. Its power is not damage dealt.
+  observe(Dynamics,'directedHit',(r,fn,t,e,power)=>{
+    if (r.plan.parts.includes('flare') && t.k==='rail' && e.hp && !t.spec.velocity &&
+      (e.air || e.flight || Math.abs(t.z-e.z)>=.3) && power===t.spec.aimed) {
+      record(r,'aimed',{id:e.id,power})
+    }
+    return fn()
+  })
   observe(Dynamics,'blast',(r,fn,q,e)=>{
     r.blast = e
+    // A shell already in flight keeps its launch radius through live edits.
+    if (r.plan.parts.includes('shock')) {
+      const distance=dist(q,e), radius=q.radius, base=radius-K.parts.shock.gain
+      if (distance>base && distance<=radius) record(r,'fringe',{id:e.id,distance,radius,base})
+    }
     return fn()
   })
   observe(Bridge,'hurt',(r,fn,e,power,t,source)=>{
@@ -132,6 +146,7 @@ const TrialRun = (() => {
   observe(Branches,'finish',(r,fn)=>{
     const {stats} = r.s
     const n = stats.trapHits, spent = stats.spent, hp = stats.patchHP, tether = stats.tether
+    const pullbacks=stats.pullbacks
     const busy = r.s.lab.branches.well==='magnet' && stats.scrap>=Bridge.on(r.s,'well').spec.per
       ? r.s.enemies.filter(e=>e.magnetUntil>r.s.t) : []
     const result = context(r,fn,'sticky')
@@ -139,6 +154,10 @@ const TrialRun = (() => {
     if (stats.tether>tether) {
       const {u,v} = r.s.trial.snap
       record(r,'tether',{targets:[u.id,v.id]})
+    }
+    if (stats.pullbacks>pullbacks) {
+      const {u,v,x}=r.s.trial.snap
+      record(r,'pullback',{id:u.id,other:v.id,from:x,to:u.x})
     }
     if (stats.spent>spent) {
       const change = {spent:stats.spent-spent,left:stats.scrap}
@@ -191,6 +210,10 @@ const TrialRun = (() => {
     }
     try { Bridge.tick(s) } finally { for (const t of paused) t.silent=false }
     if (before && !wall.hp) record(r,'breach')
+    if (!r.lowWall && r.plan.parts.includes('plate') && wall.hp>0 && wall.hp<=K.parts.plate.gain) {
+      r.lowWall=true
+      record(r,'lowWall',{hp:wall.hp})
+    }
     collect(r)
   }
   function step(r,frames=1) {

@@ -62,13 +62,15 @@
   </div>
 </main>
 <section id="reel" hidden aria-label="战斗回放">
+  <span id="reelPin" aria-hidden="true" hidden><b></b></span>
   <header>
     <button class="minor" id="exitReel">返回记录</button>
     <h2 id="reelTitle"></h2>
     <div id="reelStats"></div>
   </header>
   <footer>
-    <div id="reelEvent" role="status"></div>
+    <div id="reelCaption"><div id="reelEvent" role="status"></div>
+      <button id="sameFrame" aria-label="切换到同帧下一条事件" hidden></button></div>
     <div class="seekRow"><output id="atFrame"></output><input id="seek" aria-label="回放帧" type="range" min="0" step="1"><button id="toEnd">末帧</button></div>
     <div class="reelActions">
       <div class="buttons">
@@ -109,6 +111,7 @@
     <div id="hand"></div>
     <div id="dealControls">
       <button id="explain" aria-expanded="false">查看效果</button>
+      <button id="tracePast" hidden>上潮实录</button>
       <button id="decision">成长对照</button>
       <button id="flipThreat">同牌换敌</button>
       <button id="replace" class="minor" hidden>换牌</button>
@@ -125,6 +128,7 @@
     <div id="score"></div>
     <p class="trialNote" id="nextResult" hidden></p>
     <div class="again">
+      <button class="minor" id="traceFinish" hidden>强化实录</button>
       <button class="minor" id="fromFinish" hidden>回看选牌</button>
       <button class="minor" id="nextFinish" hidden>下局试用</button>
     </div>

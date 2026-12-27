@@ -793,6 +793,67 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
   .trialNote { margin-top:5px; font-size:12px }
   #nextResult { margin:-5px auto 8px }
   .again:has(button:not([hidden])) { margin-bottom:9px }
+}
+#sheet[data-view=trace] { width:min(95vw,672px) }
+body[data-replaying=yes] #fieldArea { top:var(--reelHead,80px); bottom:var(--reelFoot,144px) }
+#reelCaption { display:flex; justify-content:center; align-items:center; gap:9px; min-height:36px }
+#reelPin {
+  position:absolute; color:#fff7ce; text-shadow:0 1px 2px #020c27; pointer-events:none;
+  transform:translate(-50%,-50%); font:700 13px/20px system-ui,sans-serif;
+  width:calc(2 * var(--radius)); height:calc(2 * var(--radius)); border:2px solid var(--cyan);
+  box-shadow:0 0 0 2px #05152fbb,inset 0 0 0 1px #05152fbb,0 0 12px #8bfffe88; border-radius:50%;
+  display:flex; justify-content:center; align-items:center
+}
+#reelPin b {
+  position:absolute; bottom:calc(100% + 4px); padding:1px 8px; border-radius:4px;
+  font-size:13px; white-space:nowrap; background:#08162fe8; border:1px solid var(--cyan)
+}
+#reelPin.below b { bottom:auto; top:calc(100% + 4px) }
+#reelCaption #reelEvent { min-width:0 }
+#sameFrame { flex:none; padding:0 10px; min-height:36px; font-size:13px; color:var(--cyan); background:#152c49; border:1px solid #89e1ee75; border-radius:5px }
+.traceHead,.tracePart header { display:flex; align-items:center; gap:12px; color:var(--cream) }
+.traceHead { justify-content:space-between; font-size:15px }
+#traceBack { padding:0 12px; font-size:14px }
+.tracePart { padding:13px 16px; background:#08172ead; border:1px solid #506b8a8f; border-radius:6px; margin-top:12px }
+.tracePart .gem { width:30px; height:30px; margin:6px 7px 7px 4px }
+#sheetBody .tracePart h3 { color:var(--tint); font:700 18px var(--serif); letter-spacing:.05em; margin:0 }
+#sheetBody .tracePart p { margin:8px 0 0; font-size:13px; color:var(--pale) }
+.tracePart header { margin-bottom:8px }
+.tracePart header>span:last-child { margin-left:auto; font-size:13px; color:var(--pale); text-align:right }
+.traceRow { display:grid; grid-template-columns:minmax(102px,1fr) 74px minmax(0,2fr); gap:10px; align-items:center; font-size:14px; border-top:1px solid #5f85af42; padding-block:4px; min-height:48px }
+.traceRow>b { color:var(--cyan) }
+.traceRow[data-count="0"] b { font-size:13px; color:var(--pale); font-weight:400 }
+.traceRow>div { display:flex; gap:7px; justify-content:flex-end; flex-wrap:wrap }
+.traceRow button { background:#172f4f; border:1px solid #8cabc854; border-radius:4px; padding-inline:10px; font-size:13px; color:var(--gold); gap:3px }
+.traceRow button:hover { border-color:var(--gold) }
+.traceRow .glyph { width:15px; height:15px }
+.logRound .traceArchive { color:var(--cyan); padding:0; font-weight:500 }
+@media(max-width:570px) {
+  .traceHead { font-size:14px }
+  .tracePart { padding:11px }
+  .tracePart header { flex-wrap:wrap; gap:6px }
+  .tracePart header>span:last-child { text-align:left; font-size:12px }
+  .traceRow { grid-template-columns:1fr auto; gap:6px; padding-block:8px; min-height:40px }
+  .traceRow>div { grid-column:1/-1; justify-content:flex-start }
+  .traceRow>div:empty { display:none }
+  .traceRow button { flex:1; padding:0 4px; font-size:12px; min-height:42px; gap:1px }
+  .traceRow .glyph { width:13px; height:13px }
+  .again { gap:7px; flex-wrap:wrap }
+  .again button { padding:0 10px; font-size:13px }
+}
+@media(max-width:350px) {
+  .traceRow .glyph { display:none }
+  .tracePart header>span:last-child { width:100% }
+  .again button { padding:0 8px }
+}
+@media(max-width:400px) {
+  #reel>footer { padding-inline:10px }
+  #reelCaption { gap:5px; min-height:40px }
+  #reelCaption #reelEvent { white-space:normal; font-size:12px; line-height:1.5; text-wrap:balance }
+  #sameFrame { padding:0 6px; font-size:12px }
+  .reelActions { grid-template-columns:auto minmax(0,1fr) }
+  .reelActions .buttons:first-child { flex-wrap:nowrap; gap:4px }
+  .reelActions #rateReel { min-width:32px; padding-inline:1px }
 }</style>
 </head>
 <body id="lab">
@@ -850,13 +911,15 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
   </div>
 </main>
 <section id="reel" hidden aria-label="战斗回放">
+  <span id="reelPin" aria-hidden="true" hidden><b></b></span>
   <header>
     <button class="minor" id="exitReel">返回记录</button>
     <h2 id="reelTitle"></h2>
     <div id="reelStats"></div>
   </header>
   <footer>
-    <div id="reelEvent" role="status"></div>
+    <div id="reelCaption"><div id="reelEvent" role="status"></div>
+      <button id="sameFrame" aria-label="切换到同帧下一条事件" hidden></button></div>
     <div class="seekRow"><output id="atFrame"></output><input id="seek" aria-label="回放帧" type="range" min="0" step="1"><button id="toEnd">末帧</button></div>
     <div class="reelActions">
       <div class="buttons">
@@ -897,6 +960,7 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
     <div id="hand"></div>
     <div id="dealControls">
       <button id="explain" aria-expanded="false">查看效果</button>
+      <button id="tracePast" hidden>上潮实录</button>
       <button id="decision">成长对照</button>
       <button id="flipThreat">同牌换敌</button>
       <button id="replace" class="minor" hidden>换牌</button>
@@ -913,6 +977,7 @@ button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
     <div id="score"></div>
     <p class="trialNote" id="nextResult" hidden></p>
     <div class="again">
+      <button class="minor" id="traceFinish" hidden>强化实录</button>
       <button class="minor" id="fromFinish" hidden>回看选牌</button>
       <button class="minor" id="nextFinish" hidden>下局试用</button>
     </div>
@@ -5372,8 +5437,22 @@ const TrialRun = (() => {
     }
     return result
   })
+  // The current kit uses instant rail fire. Record the aiming choice at
+  // launch, before armor, ice and deflection. Its power is not damage dealt.
+  observe(Dynamics,'directedHit',(r,fn,t,e,power)=>{
+    if (r.plan.parts.includes('flare') && t.k==='rail' && e.hp && !t.spec.velocity &&
+      (e.air || e.flight || Math.abs(t.z-e.z)>=.3) && power===t.spec.aimed) {
+      record(r,'aimed',{id:e.id,power})
+    }
+    return fn()
+  })
   observe(Dynamics,'blast',(r,fn,q,e)=>{
     r.blast = e
+    // A shell already in flight keeps its launch radius through live edits.
+    if (r.plan.parts.includes('shock')) {
+      const distance=dist(q,e), radius=q.radius, base=radius-K.parts.shock.gain
+      if (distance>base && distance<=radius) record(r,'fringe',{id:e.id,distance,radius,base})
+    }
     return fn()
   })
   observe(Bridge,'hurt',(r,fn,e,power,t,source)=>{
@@ -5444,6 +5523,7 @@ const TrialRun = (() => {
   observe(Branches,'finish',(r,fn)=>{
     const {stats} = r.s
     const n = stats.trapHits, spent = stats.spent, hp = stats.patchHP, tether = stats.tether
+    const pullbacks=stats.pullbacks
     const busy = r.s.lab.branches.well==='magnet' && stats.scrap>=Bridge.on(r.s,'well').spec.per
       ? r.s.enemies.filter(e=>e.magnetUntil>r.s.t) : []
     const result = context(r,fn,'sticky')
@@ -5451,6 +5531,10 @@ const TrialRun = (() => {
     if (stats.tether>tether) {
       const {u,v} = r.s.trial.snap
       record(r,'tether',{targets:[u.id,v.id]})
+    }
+    if (stats.pullbacks>pullbacks) {
+      const {u,v,x}=r.s.trial.snap
+      record(r,'pullback',{id:u.id,other:v.id,from:x,to:u.x})
     }
     if (stats.spent>spent) {
       const change = {spent:stats.spent-spent,left:stats.scrap}
@@ -5503,6 +5587,10 @@ const TrialRun = (() => {
     }
     try { Bridge.tick(s) } finally { for (const t of paused) t.silent=false }
     if (before && !wall.hp) record(r,'breach')
+    if (!r.lowWall && r.plan.parts.includes('plate') && wall.hp>0 && wall.hp<=K.parts.plate.gain) {
+      r.lowWall=true
+      record(r,'lowWall',{hp:wall.hp})
+    }
     collect(r)
   }
   function step(r,frames=1) {
@@ -5639,6 +5727,43 @@ const TrialRun = (() => {
     return {seek,frames:file.frames,events:last.events,inputs:structuredClone(file.inputs),result:outcome(last)}
   }
   return {limit,maxInputs,liveKeys,create,active,step,finish,ready,play,outcome,tape,finalPlan,replay,reader}
+})()
+
+// trace.js
+'use strict'
+// Read the events of this run only. A release can affect several enemies but
+// remains one action. A zero and an unavailable part have different meanings.
+const TrialTrace=(()=>{
+  const rules={
+    anchor:{pin:'钉住未护冰',protect:'护冰'},
+    frost:{cast:'冰封',crack:'破冰',thaw:'自然解冻'},
+    spring:{spring:'反弹'},
+    flare:{aimed:'仰射出手'},
+    plate:{lowWall:'首次余墙 ≤ 55'},
+    shock:{fringe:'外圈命中'},
+    star:{cast:'升空',manualDrop:'主动落星',timedDrop:'定时落星'},
+    tether:{tether:'收索',pullback:'回拉前排'},
+    sticky:{plant:'挂雷',trigger:'引爆',lostBomb:'失效'},
+    magnet:{magnet:'磁吸'},
+    forge:{forge:'铸补'},
+  }
+  function read(r) {
+    const rows=r.plan.parts.map(id=>({id,metrics:Object.entries(rules[id])
+      .map(([key,label])=>({key,label,n:0,at:null,last:null,firstEvent:null,lastEvent:null}))}))
+    const index=new Map(rows.flatMap(row=>row.metrics.map(m=>[m.key,m])))
+    for (const [i,e] of r.events.entries()) {
+      const key=e.type==='drop'?(e.manual?'manualDrop':'timedDrop'):e.type
+      const m=index.get(key)
+      if (!m) continue
+      m.n++
+      m.at??=e.frame
+      m.last=e.frame
+      m.firstEvent??=i
+      m.lastEvent=i
+    }
+    return rows
+  }
+  return {read}
 })()
 
 // study.js
@@ -13521,8 +13646,10 @@ const TrialHUD = (() => {
     set('waveName',K.waves[plan.wave].name)
     $('enemies').innerHTML=A.forecast(stage.lab)
     show('belt',plan.parts.length>0)
-    $('belt').innerHTML=plan.parts.map(id=>'<button data-info="'+id+'" aria-label="'+K.parts[id].name+
-      '" title="'+K.parts[id].name+'。'+K.parts[id].detail+'">'+A.gem(id)+'</button>').join('')
+    $('belt').innerHTML=plan.parts.map(id=>{
+      const text=K.parts[id].name+(app.live()?' · 暂停查看强化实录':'')
+      return '<button data-info="'+id+'" aria-label="'+text+'" title="'+text+'。'+K.parts[id].detail+'">'+A.gem(id)+'</button>'
+    }).join('')
     for (const k of ['rail','mortar']) {
       $(k).classList.remove('held')
       $(k).innerHTML=Seals.face(k)+'<span>'+unit(k)+'<small>'+String(plan[k]+1).padStart(2,'0')+' 号位</small></span>'
@@ -13658,6 +13785,7 @@ const TrialDeal = (() => {
     $('dealNote').hidden=true
     $('trialDeal').hidden=!j.options.trial
     $('trialDeal').textContent=TrialNextPanel.note(j,hand)
+    $('tracePast').hidden=!j.rounds.at(-1).tape.plan.parts.length
     $('hand').innerHTML=hand.map(A.card).join('')
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
@@ -13696,6 +13824,7 @@ const TrialDeal = (() => {
     $('retry').textContent=j?'重布本潮':'返回布防'
     $('fromFinish').hidden=!j?.picks.length
     $('nextFinish').hidden=!j
+    $('traceFinish').hidden=!(j?j.rounds.at(-1).tape:run).plan.parts.length
     $('nextResult').hidden=!j?.options.trial
     $('nextResult').textContent=j?TrialNextPanel.note(j):''
     $('restart').textContent=j?'同种子再来':'再次试打'
@@ -14513,6 +14642,7 @@ const TrialJournal = (() => {
       '<p>'+frames+' 帧　漏伤 '+b.leaks+'　逃脱 '+b.escaped+'　击破 '+b.kills+'　剩余墙 '+Math.ceil(b.wall)+'</p>'+
       (b.coreStart!==null?'<p>星核 '+b.coreStart+' → '+b.coreLeft+'</p>':'')+
       (b.status==='timeout'?'<p>超时　待出 '+b.queued+'　在场 '+b.alive+'</p>':'')+
+      (plan.parts.length?'<button class="traceArchive" data-trace-archive="'+i+'">'+A.icon('journal')+'强化实录</button>':'')+
       '<details><summary>开战参数</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details></section>'
   }
   function detail(app,index) {
@@ -14550,6 +14680,10 @@ const TrialJournal = (() => {
       checkpoint(app,{mode})
       app.restore(next)
     })
+    for (const b of document.querySelectorAll('[data-trace-archive]')) b.onclick=()=>{
+      const pos=$('sheetBody').scrollTop
+      TrialTracePanel.open(app,tapes[Number(b.dataset.traceArchive)],()=>{detail(app,index);$('sheetBody').scrollTop=pos})
+    }
     for (const b of document.querySelectorAll('[data-watch]')) b.onclick=()=>{
       const tape=tapes[Number(b.dataset.watch)]
       P.close()
@@ -14588,6 +14722,10 @@ const TrialReel = (() => {
       case 'protect': return '锚箭护冰'+id
       case 'crack': return (origin[e.source]||'未明')+'破冰'+id
       case 'tether': return '牵索收拢 #'+e.targets.join(' 与 #')
+      case 'pullback': return '回拉前排'+id+' · '+(e.from-e.to).toFixed(2)+' 格'
+      case 'fringe': return '扩散弹外圈命中'+id+' · '+e.distance.toFixed(2)+' 格'
+      case 'aimed': return '追星矢仰射'+id+' · 威力 '+e.power
+      case 'lowWall': return '加固板 · 余墙首次降至 '+Math.ceil(e.hp)
       case 'plant': return '挂上寄雷'+id
       case 'trigger': return origin[e.source]+'引爆'+id
       case 'spring': return '反弹'+id+' · 横向速度 '+e.velocity.toFixed(1)
@@ -14616,11 +14754,27 @@ const TrialReel = (() => {
   }
   let current=null
   const active=()=>current!==null
+  // Overlay only the paused frame. Never write to the simulation's labFocus
+  // or leave a stale pin behind for a target that is no longer on the field.
+  function pin() {
+    const mark=$('reelPin'), item=current.chosen
+    const id=!current.playing && item?.frame===current.at && item.target
+    const e=id && stage.enemies.find(e=>e.id===id && e.hp)
+    mark.hidden=!e
+    if (!e) return
+    const [x,y]=Impacts.screen(stage,e,e.air?1.7:.6)
+    mark.style.left=x+'px'
+    mark.style.top=y+'px'
+    mark.style.setProperty('--radius',clamp(S*e.r+5,12,33)+'px')
+    mark.firstElementChild.textContent='#'+id
+    mark.classList.toggle('below',y<$('fieldArea').getBoundingClientRect().top+60)
+  }
   function controls() {
     const button=$('playReel')
     button.innerHTML=A.icon(current.playing?'pause':'play')
     button.setAttribute('aria-label',current.playing?'暂停':'播放')
     $('rateReel').textContent=current.rate+'×'
+    pin()
   }
   function pause() {
     if (!current) return
@@ -14630,10 +14784,14 @@ const TrialReel = (() => {
     controls()
   }
   function fit() {
+    const area=$('fieldArea')
+    area.style.setProperty('--reelHead',Math.ceil($('reel').querySelector('header').getBoundingClientRect().height)+'px')
+    area.style.setProperty('--reelFoot',Math.ceil($('reel').querySelector('footer').getBoundingClientRect().height)+'px')
     Field.fit(true)
     Field.draw(0)
+    pin()
   }
-  function seek(frame) {
+  function seek(frame,key) {
     const v=current, r=v.reader.seek(frame)
     v.at=frame
     if (stage!==r.s) Field.set(r.s)
@@ -14645,17 +14803,28 @@ const TrialReel = (() => {
     $('frameBack').disabled=!frame
     $('frameNext').disabled=frame===v.reader.frames
     const latest=v.entries.findLast(e=>e.frame<=frame)
-    const text=latest && latest.frame+60>=frame ?
-      v.entries.filter(e=>e.frame===latest.frame).map(e=>e.text).join('　·　'):''
-    $('reelEvent').textContent=(frame/60).toFixed(2)+' 秒'+(text?'　'+text:'')
-    $('reelEvent').title=text
-    const selected=v.entries.findIndex(e=>e.frame===frame)
-    $('eventJump').selectedIndex=selected+1
+    const batch=latest && latest.frame+60>=frame?v.groups.get(latest.frame):[]
+    // An event's identity includes its order. A single mortar shell can hit
+    // several targets on the same frame, followed by an input on that tick.
+    if (key) v.focus=batch.find(e=>e.key===key || e.type===key)
+    const chosen=batch.includes(v.focus)?v.focus:batch[0]
+    v.chosen=chosen
+    $('reelEvent').textContent=(frame/60).toFixed(2)+' 秒'+(chosen?'　'+chosen.text:'')
+    $('reelEvent').title=batch.map(e=>e.text).join(' · ')
+    $('eventJump').selectedIndex=chosen?.frame===frame?chosen.index+1:0
+    const cycle=$('sameFrame')
+    cycle.hidden=chosen?.frame!==frame || batch.length<=1
+    if (!cycle.hidden) {
+      const i=batch.indexOf(chosen)
+      cycle.textContent='同帧 '+(i+1)+' / '+batch.length+' ›'
+      cycle.onclick=()=>jump(frame,batch[(i+1)%batch.length].key)
+    }
     Field.draw(0)
+    pin()
   }
-  function jump(frame) {
+  function jump(frame,key) {
     pause()
-    seek(frame)
+    seek(frame,key)
   }
   function toggle() {
     if (current.playing) { pause();return }
@@ -14673,13 +14842,20 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back,at=0,source='record') {
+  function open(app,tape,back,at=0,source='record',key) {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
-      ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
-      ...reader.inputs.map(e=>({frame:e.at,text:'操作 · '+command(e.command)})),
+      ...reader.events.map((e,i)=>({key:'e'+i,type:e.type,frame:e.frame,text:describe(e),
+        target:e.id || (e.targets?.length===1?e.targets[0]:null)})),
+      ...reader.inputs.map((e,i)=>({key:'i'+i,frame:e.at,target:e.command.id,text:'操作 · '+command(e.command)})),
     ].sort((a,b)=>a.frame-b.frame)
-    current={app,back,reader,entries,at:0,rate:1,last:0,fraction:0,playing:false}
+    const groups=new Map()
+    for (const [i,e] of entries.entries()) {
+      e.index=i
+      if (!groups.has(e.frame)) groups.set(e.frame,[])
+      groups.get(e.frame).push(e)
+    }
+    current={app,back,reader,entries,groups,at:0,rate:1,last:0,fraction:0,playing:false}
     Chimes.hush()
     TrialDeal.close()
     $('game').hidden=true
@@ -14687,14 +14863,18 @@ const TrialReel = (() => {
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
     $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
-    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':'返回记录'
+    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':
+      source==='trace'?'返回实录':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')
     $('playReel').disabled=!reader.frames
     $('eventJump').replaceChildren(new Option('按事件跳转',''))
     for (const e of entries) $('eventJump').add(new Option('第 '+e.frame+' 帧 · '+e.text,String(e.frame)))
-    $('eventJump').onchange=e=>{ if (e.target.value!=='') jump(Number(e.target.value)) }
+    $('eventJump').onchange=e=>{
+      const selected=entries[e.target.selectedIndex-1]
+      if (selected) jump(selected.frame,selected.key)
+    }
     $('seek').oninput=e=>jump(e.target.valueAsNumber)
     $('playReel').onclick=toggle
     $('exitReel').onclick=exit
@@ -14706,13 +14886,13 @@ const TrialReel = (() => {
       controls()
     }
     for (const [key,type] of Object.entries({firstCrack:'crack',firstTrigger:'trigger',wallDown:'breach',firstLeak:'leak'})) {
-      const first=reader.events.find(e=>e.type===type)
-      $(key).hidden=!first
-      $(key).onclick=()=>{ if (first) jump(first.frame) }
+      const i=reader.events.findIndex(e=>e.type===type)
+      $(key).hidden=i<0
+      $(key).onclick=()=>{ if (i>=0) jump(reader.events[i].frame,'e'+i) }
     }
     Field.set(reader.seek(0).s)
     fit()
-    jump(at)
+    jump(at,key)
     $('exitReel').focus({preventScroll:true})
   }
   function frame(ms) {
@@ -14817,10 +14997,12 @@ const TrialPairPanel=(()=>{
     $('sheetBody').scrollTop=position
     for (const b of document.querySelectorAll('[data-pair-watch]')) b.onclick=()=>{
       const pos=$('sheetBody').scrollTop, side=result[b.dataset.pairWatch]
+      const operation=!!b.closest('#pairInput'), value=(operation?input:event)[b.dataset.pairWatch]
+      const key=!value?null:operation?'i'+side.tape.inputs.findIndex(e=>e.command===value):'e'+side.events.indexOf(value)
       P.close()
       TrialReel.open(app,side.tape,()=>{
         open(app,logs[0],logs[1],back,download,escape,left.index,right.index,pos)
-      },Number(b.dataset.at),'pair')
+      },Number(b.dataset.at),'pair',key)
     }
     $('pairExport').onclick=()=>{
       const lines=['折阵 · '+(left.context?'三潮成长':'自由对照场')+' · 两份实验记录',message,limitText,'']
@@ -14986,15 +15168,16 @@ const TrialTimingPanel=(()=>{
       '</span><b>'+remaining+'</b><span>'+b.leaks+'</span><span>'+b.casts+'</span><span>'+extra+'</span></button>'
   }
   function timeline(m) {
-    const items=m.casts.map(c=>({at:c.at,text:(c.manual?'手动':'自动')+'施法 · '+c.targets.length+' 只'}))
+    const items=m.casts.map(c=>({at:c.at,key:'cast',text:(c.manual?'手动':'自动')+'施法 · '+c.targets.length+' 只'}))
     for (const a of m.attempts) {
       const text=a.missed?'未执行 · '+T.missed[a.missed]:TrialReel.command(a)
-      items.push({at:a.at,text,missed:a.missed})
+      const key=a.missed?'':'i'+m.tape.inputs.findIndex(e=>e.at===a.at && e.command.type===a.type)
+      items.push({at:a.at,text,missed:a.missed,key})
     }
     return items.sort((a,b)=>a.at-b.at).map(a=>{
       const label='<b>'+a.at+' 帧</b><span>'+a.text+'</span>'
       if (a.at>m.tape.frames) return '<div>'+label+'</div>'
-      return '<button data-time-frame="'+a.at+'" class="'+(a.missed?'skipped':'')+'">'+label+A.icon('play')+'</button>'
+      return '<button data-time-frame="'+a.at+'" data-time-key="'+a.key+'" class="'+(a.missed?'skipped':'')+'">'+label+A.icon('play')+'</button>'
     }).join('')
   }
   function hint(id) {
@@ -15043,16 +15226,16 @@ const TrialTimingPanel=(()=>{
         details.innerHTML='<strong>'+T.labels[m.rule]+'</strong><p>'+desc+special+'</p>'+
           (missing?'<p class="missedCount">未执行 '+missing+' 次 · '+[...new Set(m.attempts.filter(a=>a.missed).map(a=>T.missed[a.missed]))].join('、')+'</p>':'')+
           (events?'<div id="timingEvents">'+events+'</div>':'')+'<p>'+hint(m.rule)+'</p>'
-        function watch(at) {
+        function watch(at,key) {
           const pos=$('sheetBody').scrollTop
           const scroll=$('timingEvents')?.scrollTop||0
           P.close()
           TrialReel.open(app,m.tape,()=>{
             table(m.rule,pos)
             if ($('timingEvents')) $('timingEvents').scrollTop=scroll
-          },at,'machine')
+          },at,'machine',key)
         }
-        for (const b of details.querySelectorAll('[data-time-frame]')) b.onclick=()=>watch(Number(b.dataset.timeFrame))
+        for (const b of details.querySelectorAll('[data-time-frame]')) b.onclick=()=>watch(Number(b.dataset.timeFrame),b.dataset.timeKey)
         $('timingReplay').onclick=()=>watch(0)
         $('useTiming').onclick=()=>{
           if (!same()) return
@@ -15185,6 +15368,71 @@ const TrialNextPanel=(()=>{
 })()
 
 'use strict'
+const TrialTracePanel=(()=>{
+  const R=TrialRun, A=TrialArt, K=TrialKit, P=TrialPanels
+  const labels={running:'战中暂停',finished:'战斗结束',lost:'星核失守',timeout:'达到时限'}
+  const explanations={
+    anchor:'钉住地面目标时，若目标已冰封则护冰，放弃这次直击。两种情况分开记。',
+    frost:'按整组冰封和自然解冻计次。破冰按破开的冰棺计数，包含碎片连爆。',
+    spring:'折墙扛住冲撞后才可能反弹。冲撞次数与反弹次数可能不同。',
+    flare:'只记双弩按仰射威力出手的次数。地面平射不计。实际伤害还会受命中与目标状态影响。',
+    plate:'只记折墙还在、耐久首次降到 55 以内的时刻。直接破墙不计。不能由此推断卸下加固板的结果。',
+    shock:'只记爆炸外侧新增 0.45 格里的目标。按发射时的半径计算，一弹可能命中多只。',
+    star:'按成功释放的次数统计。一次落星可让多只敌人坠落。',
+    tether:'收索后，前排向后移动超过 0.25 格才算实际回拉。只有收索动画不计。',
+    sticky:'寄雷可能随敌人被击破、逃脱或超时而失效。尚未引爆的寄雷另计。',
+    magnet:'残片足够才会启动。磁吸次数只表示装置发动。',
+    forge:'有足够残片、折墙尚在且有损伤时才能铸补。',
+  }
+  function extra(id,b) {
+    switch(id) {
+      case 'plate': return '剩余折墙 '+Math.ceil(b.wall)+' / '+b.wallMax
+      case 'spring': return '冲撞 '+b.rams+' 次'
+      case 'star': return '敌人坠落 '+b.drops+' 次'
+      case 'sticky': return '仍附着 '+b.bombs+' 枚'
+      case 'forge': return '累计修墙 +'+Number(b.repair.toFixed(1))+'　消耗 '+b.spent+' 残片'
+      case 'magnet': return '消耗 '+b.spent+' 残片　累计获得 '+b.found
+      case 'frost': return '最高连爆 '+b.chain
+      default: return ''
+    }
+  }
+  function metric(m) {
+    const jump=(frame,point,text)=>'<button data-trace-at="'+frame+'" data-event-index="'+m[point+'Event']+'" data-point="'+point+
+      '" aria-label="回看'+m.label+text+'，第 '+frame+' 帧">'+A.icon('play')+'<span>'+text+' '+(frame/60).toFixed(2)+' 秒</span></button>'
+    return '<div class="traceRow" data-trace-key="'+m.key+'" data-count="'+m.n+'"><span>'+m.label+'</span><b>'+
+      (m.n?m.n+' 次':'未触发')+'</b><div>'+(m.n?jump(m.at,'first','首次'):'')+
+      (m.lastEvent!==m.firstEvent?jump(m.last,'last','末次'):'')+'</div></div>'
+  }
+  function section({id,metrics},b) {
+    const info=extra(id,b)
+    return '<section class="tracePart" data-trace-part="'+id+'" style="--tint:'+A.info[id][0]+'"><header>'+A.gem(id)+
+      '<h3>'+K.parts[id].name+'</h3>'+(info?'<span>'+info+'</span>':'')+'</header>'+
+      metrics.map(metric).join('')+'<p>'+explanations[id]+'</p></section>'
+  }
+  function open(app,tape,back=null,focus='',position=0) {
+    const r=R.replay(tape), b=R.outcome(r), rows=TrialTrace.read(r)
+    const info=K.waves[tape.plan.wave].name+' · '+labels[b.status]+' · 第 '+r.frame+' 帧'
+    const note=R.active(r)?'只显示暂停前已经发生的事。':'次数仅反映本潮实际发生的事。'
+    if (focus) rows.sort((a,b)=>Number(b.id===focus)-Number(a.id===focus))
+    P.open('强化实录','<div class="traceHead"><strong id="traceScope">'+info+'</strong>'+
+      (back?'<button id="traceBack" class="minor">返回上页</button>':'')+'</div>'+
+      '<p>'+note+'点时间回看当时画面。</p>'+rows.map(row=>section(row,b)).join(''),'trace')
+    if (back) $('traceBack').onclick=back
+    $('sheetBody').scrollTop=position
+    for (const button of document.querySelectorAll('[data-trace-at]')) button.onclick=()=>{
+      const pos=$('sheetBody').scrollTop, at=Number(button.dataset.traceAt)
+      P.close()
+      TrialReel.open(app,tape,()=>{
+        open(app,tape,back,focus,pos)
+        const key=button.closest('[data-trace-key]').dataset.traceKey
+        document.querySelector('[data-trace-key="'+key+'"] [data-point="'+button.dataset.point+'"]').focus({preventScroll:true})
+      },at,'trace','e'+button.dataset.eventIndex)
+    }
+  }
+  return {open}
+})()
+
+'use strict'
 // Debugger settings belong to this page only. A breakpoint never edits a
 // battle or its tape. Turning off autocast at the start is an explicit input.
 const TrialWatch=(()=>{
@@ -15194,13 +15442,15 @@ const TrialWatch=(()=>{
     none:'不暂停',frame:'指定帧',ready:'可手动施法',cast:'施放法阵',crack:'破冰',protect:'护冰',thaw:'自然解冻',
     pin:'钉住',drop:'落星',plant:'挂雷',trigger:'寄雷引爆',lostBomb:'寄雷失效',spring:'反弹',tether:'收索',
     ram:'冲撞',breach:'折墙倒塌',leak:'漏伤',magnet:'磁吸',forge:'铸补',heavy:'重甲过中线',
+    pullback:'实际回拉前排',fringe:'扩散弹外圈命中',aimed:'追星矢仰射',lowWall:'余墙首次降到 55 以内',
   }
   function available(plan) {
     const keys=['none','frame','leak','breach','ram']
     if (plan.wave==='salvage') keys.push('heavy')
     const byId={
       frost:['ready','cast','crack','thaw'],star:['ready','cast','drop'],anchor:['pin'],
-      sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether'],
+      sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether','pullback'],
+      shock:['fringe'],flare:['aimed'],plate:['lowWall'],
     }
     for (const id of plan.parts) keys.push(...(byId[id]||[]))
     if (plan.parts.includes('anchor') && plan.parts.includes('frost')) keys.push('protect')
@@ -15310,11 +15560,13 @@ const TrialWatch=(()=>{
       (options.cast?drill(c,!!r):'')+
       '</div><p id="stopInfo"></p><div class="buttons">'+
       (r?'':'<button class="minor" id="timingCompare">展开机器对照</button>')+
+      (r?.plan.parts.length?'<button class="minor" id="traceWatch">强化实录</button>':'')+
       '<button id="setStop" class="primary"></button></div>'+log,'watch')
     if (!r) $('timingCompare').onclick=()=>TrialTimingPanel.open(app,setup=>{
       Object.assign(c,setup)
       tick(app)
     })
+    if ($('traceWatch')) $('traceWatch').onclick=()=>TrialTracePanel.open(app,R.tape(r),()=>open(app))
     function update() {
       const key=$('stopEvent').value, onFrame=key==='frame'
       $('stopAt').hidden=!onFrame
@@ -15363,8 +15615,8 @@ const TrialWatch=(()=>{
     }
     if (!r) return
     const entries=[
-      ...r.events.map(e=>({at:e.frame,event:true,desc:TrialReel.describe(e)})),
-      ...r.inputs.map(e=>({at:e.at,desc:'操作 · '+TrialReel.command(e.command)})),
+      ...r.events.map((e,i)=>({at:e.frame,key:'e'+i,event:true,desc:TrialReel.describe(e)})),
+      ...r.inputs.map((e,i)=>({at:e.at,key:'i'+i,desc:'操作 · '+TrialReel.command(e.command)})),
     ].sort((a,b)=>b.at-a.at)
     const list=$('watchHistory')
     if (!entries.length) list.textContent='尚无事件'
@@ -15375,7 +15627,7 @@ const TrialWatch=(()=>{
       el.querySelector('span').textContent=entry.desc
       el.onclick=()=>{
         P.close()
-        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe')
+        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe',entry.key)
       }
       list.append(el)
     }
@@ -15706,6 +15958,10 @@ const TrialsApp = (() => {
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
   $('nextFinish').onclick=()=>TrialNextPanel.open(app)
+  $('tracePast').onclick=$('traceFinish').onclick=()=>{
+    const tape=growth()?journey().rounds.at(-1).tape:R.tape(run())
+    TrialTracePanel.open(app,tape)
+  }
   $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
   $('flipThreat').onclick=()=>{
     if (growth() && phase()==='pick' && journey().rounds.length===1) {
@@ -15715,7 +15971,11 @@ const TrialsApp = (() => {
   }
   $('belt').onclick=e=>{
     const id=e.target.closest('[data-info]')?.dataset.info
-    if (id) notice(K.parts[id].detail)
+    if (!id) return
+    if (live()) {
+      pause(true)
+      TrialTracePanel.open(app,R.tape(run()),null,id)
+    } else notice(K.parts[id].detail)
   }
   for (const button of document.querySelectorAll('[data-mode]')) button.onclick=()=>mode(button.dataset.mode)
   window.addEventListener('resize',fit)

@@ -39,8 +39,10 @@ const TrialHUD = (() => {
     set('waveName',K.waves[plan.wave].name)
     $('enemies').innerHTML=A.forecast(stage.lab)
     show('belt',plan.parts.length>0)
-    $('belt').innerHTML=plan.parts.map(id=>'<button data-info="'+id+'" aria-label="'+K.parts[id].name+
-      '" title="'+K.parts[id].name+'。'+K.parts[id].detail+'">'+A.gem(id)+'</button>').join('')
+    $('belt').innerHTML=plan.parts.map(id=>{
+      const text=K.parts[id].name+(app.live()?' · 暂停查看强化实录':'')
+      return '<button data-info="'+id+'" aria-label="'+text+'" title="'+text+'。'+K.parts[id].detail+'">'+A.gem(id)+'</button>'
+    }).join('')
     for (const k of ['rail','mortar']) {
       $(k).classList.remove('held')
       $(k).innerHTML=Seals.face(k)+'<span>'+unit(k)+'<small>'+String(plan[k]+1).padStart(2,'0')+' 号位</small></span>'

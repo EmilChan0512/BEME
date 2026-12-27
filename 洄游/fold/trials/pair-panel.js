@@ -79,10 +79,12 @@ const TrialPairPanel=(()=>{
     $('sheetBody').scrollTop=position
     for (const b of document.querySelectorAll('[data-pair-watch]')) b.onclick=()=>{
       const pos=$('sheetBody').scrollTop, side=result[b.dataset.pairWatch]
+      const operation=!!b.closest('#pairInput'), value=(operation?input:event)[b.dataset.pairWatch]
+      const key=!value?null:operation?'i'+side.tape.inputs.findIndex(e=>e.command===value):'e'+side.events.indexOf(value)
       P.close()
       TrialReel.open(app,side.tape,()=>{
         open(app,logs[0],logs[1],back,download,escape,left.index,right.index,pos)
-      },Number(b.dataset.at),'pair')
+      },Number(b.dataset.at),'pair',key)
     }
     $('pairExport').onclick=()=>{
       const lines=['折阵 · '+(left.context?'三潮成长':'自由对照场')+' · 两份实验记录',message,limitText,'']

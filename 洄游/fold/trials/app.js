@@ -321,6 +321,10 @@ const TrialsApp = (() => {
   $('records').onclick=()=>{ if (live()) pause(true); TrialPanels.records(app) }
   $('review').onclick=()=>TrialPanels.review(app)
   $('nextFinish').onclick=()=>TrialNextPanel.open(app)
+  $('tracePast').onclick=$('traceFinish').onclick=()=>{
+    const tape=growth()?journey().rounds.at(-1).tape:R.tape(run())
+    TrialTracePanel.open(app,tape)
+  }
   $('decision').onclick=$('fromFinish').onclick=()=>TrialChoicePanel.open(app)
   $('flipThreat').onclick=()=>{
     if (growth() && phase()==='pick' && journey().rounds.length===1) {
@@ -330,7 +334,11 @@ const TrialsApp = (() => {
   }
   $('belt').onclick=e=>{
     const id=e.target.closest('[data-info]')?.dataset.info
-    if (id) notice(K.parts[id].detail)
+    if (!id) return
+    if (live()) {
+      pause(true)
+      TrialTracePanel.open(app,R.tape(run()),null,id)
+    } else notice(K.parts[id].detail)
   }
   for (const button of document.querySelectorAll('[data-mode]')) button.onclick=()=>mode(button.dataset.mode)
   window.addEventListener('resize',fit)

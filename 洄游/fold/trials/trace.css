@@ -1,0 +1,61 @@
+#sheet[data-view=trace] { width:min(95vw,672px) }
+body[data-replaying=yes] #fieldArea { top:var(--reelHead,80px); bottom:var(--reelFoot,144px) }
+#reelCaption { display:flex; justify-content:center; align-items:center; gap:9px; min-height:36px }
+#reelPin {
+  position:absolute; color:#fff7ce; text-shadow:0 1px 2px #020c27; pointer-events:none;
+  transform:translate(-50%,-50%); font:700 13px/20px system-ui,sans-serif;
+  width:calc(2 * var(--radius)); height:calc(2 * var(--radius)); border:2px solid var(--cyan);
+  box-shadow:0 0 0 2px #05152fbb,inset 0 0 0 1px #05152fbb,0 0 12px #8bfffe88; border-radius:50%;
+  display:flex; justify-content:center; align-items:center
+}
+#reelPin b {
+  position:absolute; bottom:calc(100% + 4px); padding:1px 8px; border-radius:4px;
+  font-size:13px; white-space:nowrap; background:#08162fe8; border:1px solid var(--cyan)
+}
+#reelPin.below b { bottom:auto; top:calc(100% + 4px) }
+#reelCaption #reelEvent { min-width:0 }
+#sameFrame { flex:none; padding:0 10px; min-height:36px; font-size:13px; color:var(--cyan); background:#152c49; border:1px solid #89e1ee75; border-radius:5px }
+.traceHead,.tracePart header { display:flex; align-items:center; gap:12px; color:var(--cream) }
+.traceHead { justify-content:space-between; font-size:15px }
+#traceBack { padding:0 12px; font-size:14px }
+.tracePart { padding:13px 16px; background:#08172ead; border:1px solid #506b8a8f; border-radius:6px; margin-top:12px }
+.tracePart .gem { width:30px; height:30px; margin:6px 7px 7px 4px }
+#sheetBody .tracePart h3 { color:var(--tint); font:700 18px var(--serif); letter-spacing:.05em; margin:0 }
+#sheetBody .tracePart p { margin:8px 0 0; font-size:13px; color:var(--pale) }
+.tracePart header { margin-bottom:8px }
+.tracePart header>span:last-child { margin-left:auto; font-size:13px; color:var(--pale); text-align:right }
+.traceRow { display:grid; grid-template-columns:minmax(102px,1fr) 74px minmax(0,2fr); gap:10px; align-items:center; font-size:14px; border-top:1px solid #5f85af42; padding-block:4px; min-height:48px }
+.traceRow>b { color:var(--cyan) }
+.traceRow[data-count="0"] b { font-size:13px; color:var(--pale); font-weight:400 }
+.traceRow>div { display:flex; gap:7px; justify-content:flex-end; flex-wrap:wrap }
+.traceRow button { background:#172f4f; border:1px solid #8cabc854; border-radius:4px; padding-inline:10px; font-size:13px; color:var(--gold); gap:3px }
+.traceRow button:hover { border-color:var(--gold) }
+.traceRow .glyph { width:15px; height:15px }
+.logRound .traceArchive { color:var(--cyan); padding:0; font-weight:500 }
+@media(max-width:570px) {
+  .traceHead { font-size:14px }
+  .tracePart { padding:11px }
+  .tracePart header { flex-wrap:wrap; gap:6px }
+  .tracePart header>span:last-child { text-align:left; font-size:12px }
+  .traceRow { grid-template-columns:1fr auto; gap:6px; padding-block:8px; min-height:40px }
+  .traceRow>div { grid-column:1/-1; justify-content:flex-start }
+  .traceRow>div:empty { display:none }
+  .traceRow button { flex:1; padding:0 4px; font-size:12px; min-height:42px; gap:1px }
+  .traceRow .glyph { width:13px; height:13px }
+  .again { gap:7px; flex-wrap:wrap }
+  .again button { padding:0 10px; font-size:13px }
+}
+@media(max-width:350px) {
+  .traceRow .glyph { display:none }
+  .tracePart header>span:last-child { width:100% }
+  .again button { padding:0 8px }
+}
+@media(max-width:400px) {
+  #reel>footer { padding-inline:10px }
+  #reelCaption { gap:5px; min-height:40px }
+  #reelCaption #reelEvent { white-space:normal; font-size:12px; line-height:1.5; text-wrap:balance }
+  #sameFrame { padding:0 6px; font-size:12px }
+  .reelActions { grid-template-columns:auto minmax(0,1fr) }
+  .reelActions .buttons:first-child { flex-wrap:nowrap; gap:4px }
+  .reelActions #rateReel { min-width:32px; padding-inline:1px }
+}
