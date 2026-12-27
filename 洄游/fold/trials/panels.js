@@ -34,11 +34,35 @@ const TrialPanels = (() => {
     guided:'第二次尽量保留一个关联选项。组合没有额外伤害加成。',
     reroll:'两次选择共用一次换牌机会。优先换出未出现过的部件，不足三件时从原手牌中补足。',
   }
+  const exercises={
+    threat:['同牌换敌 · 4','首潮后先想好拿哪件。再点「同牌换敌」，看你会不会改选。',{course:'charge'}],
+    scarce:['缺件应变 · 14','先选定想凑的两件。第二手少了其中一件时，你会改拿什么，又会把塔放在哪？',{course:'air',seed:14}],
+    reroll:['保留换牌 · 4','全局只有一次换牌机会。先想好什么情况下会用掉。',{course:'air',supply:'reroll'}],
+    pack:['选带六件 · 4','带两件解锁部件，再试一次同局号的初始池。留意新选择替换了什么。',{
+      course:'charge',profile:'packed',pack:D.all.filter(id=>!['plate','shock'].includes(id)),
+    }],
+    timing:['出手时机 · 20','首潮不动塔。选法阵后对调工事，试试立即施法或等后排入阵。战斗观察可设置暂停时机。',{
+      course:'air',profile:'expanded',seed:20,
+    }],
+    target:['集火前后排 · 7','首潮不动塔。第二潮在战斗观察设定第 120 帧暂停，分别试一次 E 与 Shift + E。',{
+      course:'charge',profile:'expanded',seed:7,
+    }],
+  }
+  const presets=Object.fromEntries(Object.entries(exercises).map(([id,[,,settings]])=>[id,{...D.defaults(4),...settings}]))
+  const presetLabels={custom:'自定义',...Object.fromEntries(Object.entries(exercises).map(([id,[label]])=>[id,label]))}
+  function identify(o) {
+    return Object.keys(presets).find(id=>{
+      const p=presets[id]
+      return ['seed','course','supply','profile'].every(k=>p[k]===o[k]) &&
+        (o.profile!=='packed'||o.pack.length===6 && p.pack.every(k=>o.pack.includes(k)))
+    })||'custom'
+  }
   function setup(app,draft) {
     const j=app.journey(), o=structuredClone(draft || j.options)
     open('三潮组局',
       '<p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
-      '<div class="settings">'+
+      '<div class="settings">'+select('exercise','复试预设',presetLabels,identify(o))+
+      '<p id="exerciseHint" role="status" hidden></p>'+
       '<label class="setting"><span>局号</span><span class="seedField"><input type="number" min="0" max="4294967295" step="1" inputmode="numeric" id="seed" value="'+o.seed+'">'+
       '<button type="button" id="randomSeed" class="icon" aria-label="随机局号">'+A.icon('shuffle')+'</button></span></label>'+
       select('course','来敌顺序',D.courses,o.course)+
@@ -46,10 +70,14 @@ const TrialPanels = (() => {
       select('profile','解锁对照',D.profiles,o.profile)+
       '</div><p id="supplyHint"></p><div class="poolHead"><h3 id="poolTitle"></h3>'+
       '<button class="minor" id="showOdds">供给推演</button></div><div id="pool"></div>'+
-      '<p id="poolInfo" role="status"></p><footer><button id="create" class="primary">按此配置开局</button></footer>','setup')
+      '<footer><p id="poolInfo" role="status"></p><button id="create" class="primary">按此配置开局</button></footer>','setup')
     function validate() {
       const ok=Number.isInteger(o.seed) && o.seed>=0 && o.seed<=0xffffffff
       const ready=ok && (o.profile!=='packed' || o.pack.length===6)
+      const id=identify(o)
+      $('exercise').value=id
+      $('exerciseHint').hidden=id==='custom'
+      $('exerciseHint').textContent=exercises[id]?.[1]||''
       $('seed').setAttribute('aria-invalid',String(!ok))
       $('supplyHint').textContent=help[o.supply]
       $('poolInfo').textContent=!ok?'局号需为 0 至 4294967295 之间的整数。':!ready?'需要选带六件，已选 '+o.pack.length+' 件。':
@@ -80,6 +108,14 @@ const TrialPanels = (() => {
       validate()
     }
     $('seed').oninput=()=>{ o.seed=$('seed').valueAsNumber;validate() }
+    $('exercise').options[0].disabled=true
+    $('exercise').onchange=()=>{
+      const chosen=presets[$('exercise').value]
+      if (!chosen) return
+      Object.assign(o,structuredClone(chosen))
+      for (const k of ['seed','supply','profile','course']) $(k).value=o[k]
+      deck()
+    }
     $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{

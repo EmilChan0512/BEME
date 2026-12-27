@@ -12,6 +12,7 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 #sheetBody footer .primary { width:min(100%,280px) }
 #sheetBody .buttons { width:100%; margin-top:14px }
 .settings { display:grid; gap:12px; margin:14px 0 10px }
+#sheetBody #exerciseHint { margin:0; padding:9px 13px; border-left:2px solid var(--gold); color:var(--cream); background:#d2ddff0c; font-size:13px; line-height:1.6 }
 .setting { display:grid; align-items:center; grid-template-columns:minmax(90px,1fr) 2.2fr; gap:10px; font-size:14px }
 .setting select,.setting input,.field { width:100%; min-width:0; min-height:40px; border:1px solid #6e8baca6; border-radius:4px; background:#091732; color:#f0ecdf; padding:7px 10px; accent-color:#eacc88 }
 .setting input[type=range] { margin:0; padding:0 }
@@ -28,6 +29,32 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .poolCard[aria-pressed=false] .gem { filter:grayscale(1); opacity:.48 }
 .poolCard .gem { width:27px; height:27px }
 #poolInfo { text-align:center; min-height:25px }
+#sheet[data-view=setup] { width:min(94vw,742px) }
+#sheet[data-view=setup] #sheetBody { --pad:25px; padding-bottom:0; scroll-padding-bottom:128px }
+#sheet[data-view=setup] footer {
+  position:sticky; bottom:0; margin:12px calc(-1 * var(--pad)) 0; padding:10px var(--pad) 18px;
+  border-top:1px solid var(--rule); background:linear-gradient(160deg,#112645,#0b1a34);
+  z-index:1; box-shadow:0 -9px 17px #06193344;
+}
+#sheet[data-view=setup] #poolInfo { margin:0 0 6px; font-size:13px; line-height:1.6 }
+@media(min-width:700px) {
+  #sheet[data-view=setup] .settings { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 26px }
+  #sheet[data-view=setup] .settings .setting:first-child,#exerciseHint { grid-column:1/-1 }
+  #sheet[data-view=setup] .setting { grid-template-columns:76px minmax(0,1fr) }
+  #sheet[data-view=setup] #pool { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  #sheet[data-view=setup] #pool:has(>:nth-child(6):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #pool .poolCard { gap:13px }
+}
+@media(max-width:570px) {
+  #sheet[data-view=setup] #sheetBody { --pad:16px }
+  #sheet[data-view=setup] footer { padding-top:8px; padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #sheet[data-view=setup] footer { display:flex; gap:12px; align-items:center; padding-top:6px; padding-bottom:6px }
+  #sheet[data-view=setup] #poolInfo { flex:1; min-height:0; margin:0; text-align:left; font-size:12px }
+  #sheet[data-view=setup] #create { width:auto; min-height:39px; font-size:14px }
+  #sheet[data-view=setup] #sheetBody { scroll-padding-bottom:80px }
+}
 .keys { margin:8px 0 14px; display:grid; gap:2px }
 .keys>div { display:flex; align-items:center; gap:12px; padding:6px 0; font-size:14px; color:var(--pale) }
 .keys dt { width:82px; flex:none }
