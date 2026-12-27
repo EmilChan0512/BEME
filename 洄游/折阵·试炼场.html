@@ -505,6 +505,40 @@ dialog.veil[open] { display:flex; align-items:safe center; justify-content:cente
   #score li { font-size:13px; line-height:1.65 }
   .finish button { min-height:40px }
 }
+/* Short landscape screens keep the actual choice and its controls together.
+   A narrow column explains the coming tide. Optional details scroll below. */
+@media(min-width:540px) and (max-height:600px) and (orientation:landscape) {
+  .deal,.finish { display:grid; grid-template-columns:29% minmax(0,1fr); column-gap:2%; align-items:center; padding:10px 0 }
+  .deal { width:min(96%,1060px); grid-template-rows:1fr repeat(4,auto) 1fr auto auto }
+  #waveClear { grid-area:1/1; align-self:end }
+  #giftTitle { grid-area:2/1; font-size:clamp(21px,3.1vw,32px); margin:6px 0 13px }
+  #nextFoes { grid-area:3/1; flex-wrap:wrap; gap:6px 10px }
+  #nextFoes>span:first-child { width:100% }
+  #trialDeal { grid-area:4/1; margin:12px auto 0; max-width:95% }
+  #redrawNote { grid-area:5/1; margin-top:12px; padding:0 5px }
+  #dealNote { grid-area:6/1; align-self:start; font-size:12px; line-height:1.5 }
+  #hand { grid-area:1/2/7/3; gap:3.8%; padding:22px 0; align-items:center }
+  .rewardCard { width:min(29%,43dvh,220px); min-height:138px }
+  .rewardCard strong { font-size:12.4cqw; margin:10cqw 0 5cqw }
+  #dealControls { grid-area:7/1/8/-1; position:relative; z-index:1; gap:8px }
+  #reward #dealControls button { font-size:14px; min-height:42px; padding-inline:10px }
+  #cardInfo { grid-area:8/1/9/-1 }
+  .finish { width:min(94%,840px); grid-template-rows:1fr auto 1fr auto auto auto }
+  #outcomeStage { grid-area:1/1; align-self:end }
+  #outcomeTitle { grid-area:2/1; font-size:clamp(22px,3.3vw,30px); letter-spacing:.1em; margin:4px 0 10px }
+  #outcomeArt { grid-area:3/1; align-self:start; min-height:44px }
+  #score { grid-area:1/2/4/3; margin:0; min-width:0 }
+  #score dl { padding-inline:0 }
+  #score dd { font-size:clamp(14px,2.2vw,20px) }
+  #score li { font-size:clamp(13px,1.6vw,16px); line-height:1.7; padding-inline:8px }
+  #result #nextResult { grid-area:4/1/5/-1; margin:8px auto 0 }
+  #result .again { grid-area:5/1/6/-1; margin:14px auto 10px; gap:8px }
+  #result .buttons { grid-area:6/1/7/-1; gap:8px }
+  #result button { font-size:14px; min-height:42px; padding-inline:14px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rewardCard { animation:none }
+}
 body[data-dock=yes] { --panel:clamp(324px,24vw,405px) }
 body[data-dock=yes] #units [data-unit]>span:not(.seal) { display:none }
 body[data-dock=yes] #units { gap:3px }
@@ -709,6 +743,37 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
   .seekRow button { min-height:28px }
 }
 #dealControls { flex-wrap:wrap; gap:6px 20px }
+.keepTaken,.keepChoices button { display:flex; align-items:center; gap:14px }
+.keepTaken { color:var(--pale); font-size:15px }
+.keepTaken b { color:var(--cream) }
+.keepTaken .gem { width:32px; height:32px }
+.keepChoices { display:grid; gap:10px }
+.keepChoices button { text-align:left; white-space:normal; justify-content:flex-start; color:var(--cream); background:#081b35; border:1px solid #506b8a; border-radius:6px; padding:13px }
+.keepChoices button:is(:focus-visible,:hover):enabled { border-color:var(--gold); background:#21395a }
+.keepChoices button:disabled { opacity:.7 }
+.keepChoices button>span:nth-child(2) { display:grid; gap:5px; flex:1 }
+.keepChoices .gem { flex:none; width:44px; height:44px }
+.keepChoices b { color:var(--gold); font-size:16px }
+.keepChoices small { color:var(--pale); font-size:13px; font-weight:400; line-height:1.55 }
+.keepChoices em { color:var(--cyan); font:600 14px var(--serif) }
+#sheetBody .keepWarning { color:var(--gold) }
+#keepPast { border-block:1px solid var(--rule); margin:12px 0; padding:4px 0 }
+#sheetBody #keepPast summary { color:var(--gold); font-size:14px; padding-block:10px }
+#rekeep { margin-bottom:10px; padding:0 14px; min-height:40px; font-size:14px }
+.rewardCard.kept { border-color:var(--cyan) }
+.rewardCard.kept::before { border-color:var(--cyan); background:var(--cyan); box-shadow:0 0 12px #68d9f6aa,inset 0 0 0 3px #12324a }
+@media(max-width:500px),(max-height:490px) {
+  #sheet[data-view=keep] .buttons { gap:7px; flex-wrap:wrap }
+  #sheet[data-view=keep] .buttons button { padding-inline:11px; min-height:42px; font-size:13px }
+  .keepChoices button { padding:10px 8px; gap:9px }
+  .keepChoices .gem { width:32px; height:32px }
+  .keepChoices b { font-size:14px }
+  .keepChoices em,.keepChoices small { font-size:12px }
+}
+@media(max-height:490px) and (min-width:620px) {
+  #sheet[data-view=keep] { width:min(94vw,770px) }
+  .keepChoices { grid-template-columns:1fr 1fr }
+}
 #dealControls button { min-height:43px; font-size:14px; padding-inline:10px }
 #decision,#flipThreat { color:var(--gold) }
 #dealNote { color:var(--cyan); margin-top:8px; font-size:13px }
@@ -5920,7 +5985,8 @@ const TrialSupply = (() => {
   const all = [...base,...extras]
   const offers = {random:'自然出现',reserve:'首手保留'}
   const profiles = {starter:'初始六件',expanded:'直接扩池',packed:'选带六件'}
-  const supplies = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
+  const original = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
+  const supplies = {...original,keep:'留一件'}
   const courses = {auto:'随种子',charge:'先冲后翼',air:'先翼后冲'}
   // An association is a hypothesis for the second choice, never an extra buff.
   const links = {
@@ -5972,9 +6038,16 @@ const TrialSupply = (() => {
     if (!owned.length && o.trial?.offer==='reserve') return o.trial.id
     return owned.length && o.supply==='guided' ? companion(o,owned[0]) : null
   }
-  function draw(o,owned,redraw=false) {
+  function keepable(o,taken) {
+    if (o.supply!=='keep') throw Error('本局不能留牌')
+    const first=draw(o,[])
+    if (!first.includes(taken)) throw Error('首件不在第一手中')
+    return first.filter(id=>K.legal([taken,id]))
+  }
+  function draw(o,owned,redraw=false,kept=null) {
     const deck = eligible(o,owned)
     if (typeof redraw!=='boolean' || (redraw && o.supply!=='reroll')) throw Error('本轮不能换牌')
+    if (kept!==null && (owned.length!==1 || !keepable(o,owned[0]).includes(kept))) throw Error('不能保留这件强化')
     const seed = o.seed ^ (owned.length ? 0x69d1a737 : 0x248d7b1f)
     const hand = shuffle(seeded(seed),deck).slice(0,3)
     if (redraw) {
@@ -5982,14 +6055,15 @@ const TrialSupply = (() => {
       const fresh = shuffle(random,deck.filter(id=>!hand.includes(id))).slice(0,3)
       return shuffle(random,fresh.concat(shuffle(random,hand).slice(0,3-fresh.length)))
     }
-    const link = reserved(o,owned)
+    const link = kept || reserved(o,owned)
     if (link && !hand.includes(link)) {
-      const slot = seeded(seed^(owned.length?0x130ca67e:0x5f03da91))
+      const slot = seeded(seed^(kept?0x73c76e1b:owned.length?0x130ca67e:0x5f03da91))
       hand[Math.floor(slot()*hand.length)] = link
     }
     return hand
   }
-  return {base,extras,all,offers,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,reserved,draw}
+  return {base,extras,all,offers,profiles,supplies,originalSupplies:Object.keys(original),courses,defaults,valid,
+    pool,eligible,course,companion,reserved,keepable,draw}
 })()
 
 // setup-code.js
@@ -6000,7 +6074,7 @@ const TrialSetupCode=(()=>{
   const D=TrialSupply
   const items=['anchor','frost','spring','flare','plate','shock','star','tether']
   const course={auto:'A',charge:'C',air:'W'}
-  const supply={free:'F',guided:'G',reroll:'R'}
+  const supply={free:'F',guided:'G',reroll:'R',keep:'K'}
   const profile={starter:'S',expanded:'E',packed:'P'}
   const offer={random:'N',reserve:'R'}
   const key=(table,letter)=>Object.keys(table).find(k=>table[k]===letter)
@@ -6015,7 +6089,7 @@ const TrialSetupCode=(()=>{
     const invalid=()=>{throw Error('请核对组局码是否完整，并使用相同版本的试炼场。')}
     if (typeof text!=='string' || text.length>96) invalid()
     const code=text.trim().toUpperCase()
-    const fields=/^F1-(0|[1-9]\d{0,9})-([ACW])([FGR])([SEP])(?:-([1-8]{6})(?:-([NR]))?)?$/.exec(code)
+    const fields=/^F1-(0|[1-9]\d{0,9})-([ACW])([FGRK])([SEP])(?:-([1-8]{6})(?:-([NR]))?)?$/.exec(code)
     if (!fields) invalid()
     const [,seed,c,s,p,digits,t]=fields
     const o={...D.defaults(Number(seed)),course:key(course,c),supply:key(supply,s),profile:key(profile,p)}
@@ -6091,6 +6165,12 @@ const TrialOdds = (() => {
       const id=start.find(k=>hand.includes(k))
       if (id) {
         first+=weight
+        // A target may only be held when it is already visible alongside
+        // the first pick. Otherwise the next deal stays completely free.
+        if (o.supply==='keep' && pair.every(k=>hand.includes(k))) {
+          complete+=weight
+          return
+        }
         const {found,swap}=secondCard(id,canSwap)
         complete+=weight*found
         rerollSecond+=weight*swap
@@ -6159,20 +6239,26 @@ const TrialGrowth = (() => {
   const swap = j=>move(j,'rail',j.mortar)
   function hand(j) {
     if (phase(j)!=='pick') throw Error('当前没有待领取的强化')
-    return D.draw(j.options,j.picks,j.reroll===j.rounds.length)
+    return D.draw(j.options,j.picks,j.reroll===j.rounds.length,j.kept)
   }
   const canSwapHand = j=>phase(j)==='pick' && j.options.supply==='reroll' && !j.reroll
   function swapHand(j) {
     if (!canSwapHand(j)) throw Error('没有可用的换牌次数')
     return {...j,reroll:j.rounds.length}
   }
-  function pick(j,id) {
+  function pick(j,id,kept=null) {
     if (!hand(j).includes(id)) throw Error('只能领取当前三件中的一件')
+    if (kept!==null) {
+      if (j.picks.length || !D.keepable(j.options,id).includes(kept)) throw Error('只能保留首手中其余可用的一件')
+      return {...j,picks:[id],kept}
+    }
     return {...j,picks:[...j.picks,id]}
   }
   function rechoose(j) {
     if (phase(j)!=='deploy' || !j.picks.length) throw Error('无可回退的选择')
-    return {...j,picks:j.picks.slice(0,-1)}
+    const next={...j,picks:j.picks.slice(0,-1)}
+    if (!next.picks.length) delete next.kept
+    return next
   }
   function begin(j) {
     if (phase(j)!=='deploy') throw Error('请先完成布防和选择')
@@ -6190,18 +6276,22 @@ const TrialGrowth = (() => {
     if (!j.rounds.length) throw Error('没有可重布的潮次')
     const last = j.rounds.at(-1).tape.plan
     const index = j.rounds.length-1
-    return {...j,rounds:j.rounds.slice(0,index),picks:j.picks.slice(0,index),
+    const next={...j,rounds:j.rounds.slice(0,index),picks:j.picks.slice(0,index),
       reroll:j.reroll>index?0:j.reroll,rail:last.rail,mortar:last.mortar}
+    if (!next.picks.length) delete next.kept
+    return next
   }
   function file(j) {
     const {options,picks,reroll,rail,mortar} = j
-    return structuredClone({v:1,options,picks,reroll,rounds:j.rounds.map(r=>r.tape),rail,mortar})
+    const kept=j.kept?{kept:j.kept}:{}
+    return structuredClone({v:1,options,picks,reroll,rounds:j.rounds.map(r=>r.tape),rail,mortar,...kept})
   }
   function restore(data) {
     if (!data || typeof data!=='object' || Array.isArray(data) || data.v!==1 ||
-      Object.keys(data).length!==7 || !D.valid(data.options) || ![0,1,2].includes(data.reroll) ||
+      Object.keys(data).length!==(Object.hasOwn(data,'kept')?8:7) || !D.valid(data.options) || ![0,1,2].includes(data.reroll) ||
       !Array.isArray(data.rounds) || data.rounds.length>3 ||
       !Array.isArray(data.picks) || data.picks.length>2) throw Error('试炼记录格式无效')
+    if (Object.hasOwn(data,'kept') && (!data.picks.length || !D.all.includes(data.kept))) throw Error('留牌记录无效')
     let j = create(data.options)
     for (const tape of data.rounds) {
       if (!K.valid(tape?.plan) || tape.v!==2 || phase(j)!=='deploy') throw Error('战斗记录顺序无效')
@@ -6209,7 +6299,7 @@ const TrialGrowth = (() => {
       j = settle(j,R.replay(tape))
       if (phase(j)==='pick') {
         if (data.reroll===j.rounds.length) j = swapHand(j)
-        if (j.picks.length<data.picks.length) j = pick(j,data.picks[j.picks.length])
+        if (j.picks.length<data.picks.length) j = pick(j,data.picks[j.picks.length],j.picks.length?null:data.kept)
       }
     }
     if (j.picks.length!==data.picks.length || j.reroll!==data.reroll) throw Error('选择与进度不符')
@@ -6234,6 +6324,7 @@ const TrialChoice = (() => {
       throw Error('尚未抵达这次选择')
     }
     const f=G.file(j)
+    if (step===1) delete f.kept
     const {rail,mortar}=f.rounds[step]?.plan || f
     return G.restore({...f,rail,mortar,rounds:f.rounds.slice(0,step),
       picks:f.picks.slice(0,step-1),reroll:f.reroll<=step?f.reroll:0})
@@ -6266,6 +6357,25 @@ const TrialChoice = (() => {
     if (redraw(j)?.status!=='spent') throw Error('无法回顾换牌')
     const {rail,mortar}=j.rounds.at(-1).tape.plan
     return G.restore({...G.file(j),reroll:0,rail,mortar})
+  }
+  // Looking back at the unreserved hand is only available once the last
+  // battle has finished. Never leak an alternative card before a real pick.
+  function keptHand(source) {
+    if (source.options.supply!=='keep' || source.rounds.length!==3) return null
+    const owned=source.picks.slice(0,1)
+    const natural=D.draw(source.options,owned)
+    const actual=D.draw(source.options,owned,false,source.kept)
+    return {actual,natural,removed:natural.find(id=>!actual.includes(id))||null}
+  }
+  function rekeep(source,kept) {
+    if (!keptHand(source)) throw Error('请打完第三潮再复试留牌')
+    const file=G.file(source)
+    file.picks.length=1
+    file.rounds.length=2
+    const {rail,mortar}=file.rounds[1].plan
+    if (kept===null) delete file.kept
+    else file.kept=kept
+    return G.restore({...file,rail,mortar})
   }
   function best(rows) {
     const choices=rows.filter(row=>row.id)
@@ -6302,7 +6412,7 @@ const TrialChoice = (() => {
     if (!a.best.length || !b.best.length) return null
     return a.best.every(id=>!b.best.includes(id))
   }
-  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,simulate,table,best,disjoint}
+  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,keptHand,rekeep,simulate,table,best,disjoint}
 })()
 
 // timing.js
@@ -6704,16 +6814,17 @@ const TrialPair=(()=>{
     let context=null
     if (j) {
       const o=j.options, reroll=j.reroll<tide?j.reroll:0
-      const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1):[]
+      const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1,tide===3?j.kept:null):[]
       context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
         pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
         trial:o.trial?K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]:'无试用',
+        kept:tide>1 && j.kept?K.parts[j.kept].name:'未留',
         reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
         pick:tide>1?K.parts[j.picks[tide-2]].name:'无'}
     }
     return {index,options,tape,plan,core,context,result:r?R.outcome(r):null,events:r?.events||[]}
   }
-  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',hand:'本手候选',pick:'本手领取'}
+  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',kept:'留给第二手',hand:'本手候选',pick:'本手领取'}
   function compare(a,b,i,j) {
     const left=read(a,i), right=read(b,j)
     if (!!left.context!==!!right.context) throw Error('三潮与自由对照场模式不同，不能混算')
@@ -14045,10 +14156,15 @@ const TrialDeal = (() => {
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
     $('flipThreat').hidden=step!==1
     $('dealNote').hidden=true
-    $('trialDeal').hidden=!j.options.trial
-    $('trialDeal').textContent=TrialNextPanel.note(j,hand)
+    $('trialDeal').textContent=TrialKeepPanel.note(j) || TrialNextPanel.note(j,hand)
+    $('trialDeal').hidden=!$('trialDeal').textContent
     $('tracePast').hidden=!j.rounds.at(-1).tape.plan.parts.length
     $('hand').innerHTML=hand.map(A.card).join('')
+    if (j.kept) {
+      const kept=$('hand').querySelector('[data-card="'+j.kept+'"]')
+      kept.setAttribute('aria-label','留牌 · '+kept.getAttribute('aria-label'))
+      kept.classList.add('kept')
+    }
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
     $('explain').onclick=()=>describe($('cardInfo').hidden)
@@ -14061,10 +14177,13 @@ const TrialDeal = (() => {
     $('hand').onclick=e=>{
       const button=e.target.closest('button[data-card]')
       if (busy || !button || !hand.includes(button.dataset.card)) return
-      busy=true
-      button.classList.add('taken')
-      Chimes.interact('pick')
-      choose(button.dataset.card)
+      TrialKeepPanel.offer(j,button.dataset.card,kept=>{
+        if (busy || !button.isConnected || !reward.open) return
+        busy=true
+        button.classList.add('taken')
+        Chimes.interact('pick')
+        choose(button.dataset.card,kept)
+      })
     }
     if (!reward.open) reward.showModal()
     $('hand').querySelector('button').focus({preventScroll:true})
@@ -14137,11 +14256,13 @@ const TrialPanels = (() => {
     free:'每次从可用部件中等机会抽取三件，选择其中一件。',
     guided:'第二次尽量保留一个关联选项。组合没有额外伤害加成。',
     reroll:'两次选择共用一次换牌机会。优先换出未出现过的部件，不足三件时从原手牌中补足。',
+    keep:'首选后可将剩下的一件留到下一手。留牌只占一个候选位，仍需三选一。同槽的不能留。',
   }
   const exercises={
     threat:['同牌换敌 · 4','首潮后先想好拿哪件。再点「同牌换敌」，看你会不会改选。',{course:'charge'}],
     scarce:['缺件应变 · 14','先选定想凑的两件。第二手少了其中一件时，你会改拿什么，又会把塔放在哪？',{course:'air',seed:14}],
     reroll:['保留换牌 · 4','全局只有一次换牌机会。先想好什么情况下会用掉。',{course:'air',supply:'reroll'}],
+    keep:['留一件 · 4','首手先解决哪一潮？想把哪件留到下一手？也可以不留。',{course:'charge',supply:'keep'}],
     pack:['选带六件 · 4','带两件解锁部件，再试一次同局号的初始池。留意新选择替换了什么。',{
       course:'charge',profile:'packed',pack:D.all.filter(id=>!['plate','shock'].includes(id)),
     }],
@@ -14377,7 +14498,7 @@ const TrialCodePanel=(()=>{
 const TrialOddsView = (() => {
   const K=TrialKit, D=TrialSupply, O=TrialOdds, P=TrialPanels
   const names=Object.fromEntries(D.all.map(id=>[id,K.parts[id].name]))
-  const short={free:'自由',guided:'关联',reroll:'换牌'}
+  const short={free:'自由',guided:'关联',reroll:'换牌',keep:'留牌'}
   const percent=O.percent
   function open(draft,back) {
     const pool=draft.pack.length===6?draft.pack:[...D.base]
@@ -14392,7 +14513,7 @@ const TrialOddsView = (() => {
       '<table id="oddsBoard"><caption>两次拿齐的机会 · 点选格子看依据</caption></table>'+
       '<section id="oddsDetail" role="status"></section>'+
       '<details id="oddsRule"><summary>查看计算规则与选带清单</summary><p>枚举每轮的三张不同候选，假设各次洗牌均匀且独立。已选和同槽项不再发。有换牌机会时，仅在当前手没有需要的目标时用掉，优先换出未见项。</p>'+
-      '<p>关联模式在第二次保留首个合法关联项，可能挤掉其他牌。计算不依赖局号，不计战斗结果。</p>'+
+      '<p>关联模式在第二次保留首个合法关联项。留牌模式只在两个目标同手时保留未选的目标。两种方式都可能挤掉其他牌。计算不依赖局号，不计战斗结果。</p>'+
       '<p>选带六件 · '+pool.map(id=>names[id]).join('、')+'</p></details>'+
       '<div class="buttons"><button class="minor" id="backSetup">返回组局</button>'+
       '<button class="primary" id="useOdds">选用此方案</button></div>','odds')
@@ -14418,6 +14539,7 @@ const TrialOddsView = (() => {
         text='<dl>'+[['取得首件',x.first],['已有首件后补齐',x.second],['两次拿齐',x.complete]].map(([label,n])=>
           '<div><dt>'+label+'</dt><dd>'+percent(n)+'</dd></div>').join('')+'</dl><p>'+explain+'。</p>'
       }
+      if (supply==='keep' && !x.reason) text+='<p>首手两个目标同手时，留另一个到第二手。只见一个就不留。</p>'
       $('oddsDetail').innerHTML='<strong>'+D.profiles[profile]+' · '+D.supplies[supply]+'</strong>'+text
     }
     function render() {
@@ -15147,7 +15269,7 @@ const TrialJournal = (() => {
   }
   function roundInfo(tape,i,j) {
     const {plan,inputs,frames}=tape, b=j?.rounds[i]?.result || R.outcome(R.replay(tape))
-    const before=j && i>0 ? D.draw(j.options,j.picks.slice(0,i-1),j.reroll===i) : null
+    const before=j && i>0 ? D.draw(j.options,j.picks.slice(0,i-1),j.reroll===i,i===2?j.kept:null) : null
     const supply=before?'<p>候选 '+before.map(id=>K.parts[id].name).join(' / ')+
       '　领取 '+K.parts[j.picks[i-1]].name+(j.reroll===i?'　已换牌':'')+'</p>':''
     return '<section class="logRound"><header><b>'+(j?A.waves[i]+' · ':'')+K.waves[plan.wave].name+
@@ -15177,7 +15299,9 @@ const TrialJournal = (() => {
       '<button class="minor" id="compareRecord">对照另一份</button>'+
       (j?'<button class="minor" id="recordCode">组局码</button>':'')+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
-      '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
+      '<p>'+info+'</p>'+(j?.options.supply==='keep' && j.picks.length?
+        '<p>首手留牌　'+(j.kept?K.parts[j.kept].name:'不留')+'</p>':'')+
+      (j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
         K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
       '<p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
@@ -15546,6 +15670,59 @@ const TrialPairPanel=(()=>{
 })()
 
 'use strict'
+const TrialKeepPanel=(()=>{
+  const K=TrialKit, A=TrialArt, D=TrialSupply, G=TrialGrowth, C=TrialChoice, P=TrialPanels
+  const title=id=>K.parts[id].name
+  function note(j) {
+    if (j.options.supply!=='keep') return ''
+    if (!j.picks.length) return '先拿一件，余下可留一件到下一手'
+    return j.kept?'上次留牌 · '+title(j.kept)+'　仍可选其他强化':'上次未留牌 · 自由三选一'
+  }
+  // Use only the visible first hand. The future deal does not exist yet.
+  function offer(j,taken,accept,back=P.close,retry=false) {
+    if (j.options.supply!=='keep' || j.picks.length) {accept(null);return}
+    const legal=D.keepable(j.options,taken)
+    const buttons=G.hand(j).filter(id=>id!==taken).map(id=>{
+      const ok=legal.includes(id)
+      return '<button data-keep="'+id+'" '+(ok?'':'disabled')+'>'+A.gem(id)+
+        '<span><b>'+title(id)+'</b><small>'+(ok?K.parts[id].detail:'与'+title(taken)+'同槽，不能同时装备。')+
+        '</small></span><em>'+(ok?'留牌':'同槽')+'</em></button>'
+    }).join('')
+    P.open(retry?'另试一次留牌':'下一手留哪件？',
+      '<div class="keepTaken">'+A.gem(taken)+'<span>'+(retry?'首件不变':'本潮领取')+'　<b>'+title(taken)+'</b></span></div>'+
+      '<p>留下一件，占下一手的一个候选位。到时仍可不领。</p>'+
+      (retry?'<p class="keepWarning">选定后先保存原局。保留前两潮的战斗、塔位和剩余星核，从第二手重选。</p>':'')+
+      '<div class="keepChoices">'+buttons+'</div>'+
+      '<div class="buttons"><button class="minor" id="backKeep">'+(retry?'返回回顾':'重选首件')+'</button>'+
+      '<button class="minor" id="skipKeep">不留，正常发牌</button></div>','keep')
+    let chosen=false
+    function take(id) {
+      if (chosen || !$('sheet').open || $('sheet').dataset.view!=='keep') return
+      chosen=true
+      P.close()
+      accept(id)
+    }
+    $('backKeep').onclick=back
+    $('skipKeep').onclick=()=>take(null)
+    for (const button of document.querySelectorAll('[data-keep]')) {
+      if (!button.disabled) button.onclick=()=>take(button.dataset.keep)
+    }
+  }
+  function history(j) {
+    const info=C.keptHand(j)
+    if (!info) return ''
+    const cards=ids=>ids.map(title).join('、')
+    const chosen=j.kept?'留了'+title(j.kept):'没有留牌'
+    const cost=info.removed?'替换了'+title(info.removed):j.kept?'该件自然出现，顺序未变':'按原手发牌'
+    return '<details id="keepPast"><summary>留牌记录 · '+chosen+'</summary>'+
+      '<p>原本发牌　'+cards(info.natural)+'<br>实际发牌　'+cards(info.actual)+'</p>'+
+      '<p>'+cost+'。本手领取'+title(j.picks[1])+'。</p>'+
+      '<button id="rekeep" class="minor">另试一次留牌</button></details>'
+  }
+  return {note,offer,history}
+})()
+
+'use strict'
 const TrialChoicePanel=(()=>{
   const K=TrialKit, G=TrialGrowth, C=TrialChoice, A=TrialArt, P=TrialPanels
   const title=id=>id?K.parts[id].name:'不添新件'
@@ -15575,6 +15752,7 @@ const TrialChoicePanel=(()=>{
       name(plan.wave)+(j.picks.length?'　·　已带'+title(j.picks[0]):'')+'</div>'+
       '<div id="snapshotHand">'+belt+'</div>'+past+
       history(redraw,!active && !!source.rounds[step])+
+      (step===2?TrialKeepPanel.history(source):'')+
       '<div id="choiceActions">'+(active?'<button class="minor" id="choiceNote">写预测</button>':
         '<button class="minor" id="returnTurn">回到这手牌</button>')+
       '<button class="minor" id="choiceRecords">实验记录</button></div>'+
@@ -15586,6 +15764,11 @@ const TrialChoicePanel=(()=>{
       btn.onclick=()=>open(app,Number(btn.dataset.turn),!$('pressures').hidden)
     }
     $('choiceRecords').onclick=()=>TrialJournal.open(app)
+    if ($('rekeep')) $('rekeep').onclick=()=>{
+      TrialKeepPanel.offer(C.snapshot(source,1),source.picks[0],kept=>{
+        if (app.journey()===source) app.resumeChoice(C.rekeep(source,kept))
+      },()=>open(app,step),true)
+    }
     if ($('redrawBack')) $('redrawBack').onclick=()=>P.confirm('从换牌前另试',
       '当前局会先留档。按上潮结束时的星核和塔位，从原手牌重新选择。本次复试仍是全局一次换牌。',
       'confirmRedraw','开始复试',()=>{
@@ -15637,8 +15820,10 @@ const TrialChoicePanel=(()=>{
         $('takeOption').textContent=active?'领牌并布防':'回退并布防'
         $('takeOption').onclick=()=>{
           if (!id || !table.live) return
-          const next=G.pick(j,id)
-          apply(side==='a'?next:G.swap(next))
+          TrialKeepPanel.offer(j,id,kept=>{
+            const next=G.pick(j,id,kept)
+            apply(side==='a'?next:G.swap(next))
+          },()=>open(app,step,true))
         }
         $('viewOption').onclick=()=>{
           P.close()
@@ -16242,8 +16427,8 @@ const TrialsApp = (() => {
     draw()
   }
   function deal() {
-    Deal.draw(journey(),id=>{
-      state.growth.journey=G.pick(journey(),id)
+    Deal.draw(journey(),(id,kept)=>{
+      state.growth.journey=G.pick(journey(),id,kept)
       save()
       prepare()
     },()=>{

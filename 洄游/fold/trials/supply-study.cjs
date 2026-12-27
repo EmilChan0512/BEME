@@ -39,7 +39,7 @@ function sample(options,firstSeed,count,ordered) {
 function rows() {
   const result=[]
   for (const ordered of [false,true]) for (const base of Object.values(profiles)) {
-    for (const supply of Object.keys(D.supplies)) {
+    for (const supply of D.originalSupplies) {
       const o={...base,supply}
       result.push({o,ordered,theory:O.measure(o,pair,ordered),actual:sample(o,0,65536,ordered)})
     }
@@ -76,7 +76,7 @@ function report(cases) {
     const free=O.measure(o,pair)
     if (free.reason) missing++
     const sizes=pair.map(id=>pack.includes(id)?D.eligible(o,[id]).length:'缺此件')
-    const chances=Object.keys(D.supplies).map(supply=>percent(O.measure({...o,supply},pair).complete))
+    const chances=D.originalSupplies.map(supply=>percent(O.measure({...o,supply},pair).complete))
     lines.push('| '+[removed.join('、'),...sizes,...chances].join(' | ')+' |')
   }
   const fixed=cases.filter(c=>!c.ordered && c.o.supply==='free').map(c=>percent(c.theory.complete))

@@ -239,7 +239,7 @@ const TrialJournal = (() => {
   }
   function roundInfo(tape,i,j) {
     const {plan,inputs,frames}=tape, b=j?.rounds[i]?.result || R.outcome(R.replay(tape))
-    const before=j && i>0 ? D.draw(j.options,j.picks.slice(0,i-1),j.reroll===i) : null
+    const before=j && i>0 ? D.draw(j.options,j.picks.slice(0,i-1),j.reroll===i,i===2?j.kept:null) : null
     const supply=before?'<p>候选 '+before.map(id=>K.parts[id].name).join(' / ')+
       '　领取 '+K.parts[j.picks[i-1]].name+(j.reroll===i?'　已换牌':'')+'</p>':''
     return '<section class="logRound"><header><b>'+(j?A.waves[i]+' · ':'')+K.waves[plan.wave].name+
@@ -269,7 +269,9 @@ const TrialJournal = (() => {
       '<button class="minor" id="compareRecord">对照另一份</button>'+
       (j?'<button class="minor" id="recordCode">组局码</button>':'')+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
-      '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
+      '<p>'+info+'</p>'+(j?.options.supply==='keep' && j.picks.length?
+        '<p>首手留牌　'+(j.kept?K.parts[j.kept].name:'不留')+'</p>':'')+
+      (j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
         K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
       '<p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):

@@ -69,7 +69,7 @@ function run() {
     return {offset,charge,air,disjoint:C.disjoint(charge,air)}
   })
   const runs=[]
-  for (const base of Object.values(profiles)) for (const supply of Object.keys(D.supplies)) {
+  for (const base of Object.values(profiles)) for (const supply of D.originalSupplies) {
     for (const course of ['charge','air']) {
       const o={...base,seed:4,supply,course}
       runs.push({o,paths:enumerate(o)})

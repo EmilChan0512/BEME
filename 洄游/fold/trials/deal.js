@@ -25,10 +25,15 @@ const TrialDeal = (() => {
     $('nextFoes').innerHTML='<span>'+A.waves[step]+'　'+K.waves[plan.wave].name+'</span>'+A.forecast(K.config(plan))
     $('flipThreat').hidden=step!==1
     $('dealNote').hidden=true
-    $('trialDeal').hidden=!j.options.trial
-    $('trialDeal').textContent=TrialNextPanel.note(j,hand)
+    $('trialDeal').textContent=TrialKeepPanel.note(j) || TrialNextPanel.note(j,hand)
+    $('trialDeal').hidden=!$('trialDeal').textContent
     $('tracePast').hidden=!j.rounds.at(-1).tape.plan.parts.length
     $('hand').innerHTML=hand.map(A.card).join('')
+    if (j.kept) {
+      const kept=$('hand').querySelector('[data-card="'+j.kept+'"]')
+      kept.setAttribute('aria-label','留牌 · '+kept.getAttribute('aria-label'))
+      kept.classList.add('kept')
+    }
     $('cardInfo').innerHTML=hand.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')
     describe(false)
     $('explain').onclick=()=>describe($('cardInfo').hidden)
@@ -41,10 +46,13 @@ const TrialDeal = (() => {
     $('hand').onclick=e=>{
       const button=e.target.closest('button[data-card]')
       if (busy || !button || !hand.includes(button.dataset.card)) return
-      busy=true
-      button.classList.add('taken')
-      Chimes.interact('pick')
-      choose(button.dataset.card)
+      TrialKeepPanel.offer(j,button.dataset.card,kept=>{
+        if (busy || !button.isConnected || !reward.open) return
+        busy=true
+        button.classList.add('taken')
+        Chimes.interact('pick')
+        choose(button.dataset.card,kept)
+      })
     }
     if (!reward.open) reward.showModal()
     $('hand').querySelector('button').focus({preventScroll:true})

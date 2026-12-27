@@ -5,7 +5,7 @@ const TrialSetupCode=(()=>{
   const D=TrialSupply
   const items=['anchor','frost','spring','flare','plate','shock','star','tether']
   const course={auto:'A',charge:'C',air:'W'}
-  const supply={free:'F',guided:'G',reroll:'R'}
+  const supply={free:'F',guided:'G',reroll:'R',keep:'K'}
   const profile={starter:'S',expanded:'E',packed:'P'}
   const offer={random:'N',reserve:'R'}
   const key=(table,letter)=>Object.keys(table).find(k=>table[k]===letter)
@@ -20,7 +20,7 @@ const TrialSetupCode=(()=>{
     const invalid=()=>{throw Error('请核对组局码是否完整，并使用相同版本的试炼场。')}
     if (typeof text!=='string' || text.length>96) invalid()
     const code=text.trim().toUpperCase()
-    const fields=/^F1-(0|[1-9]\d{0,9})-([ACW])([FGR])([SEP])(?:-([1-8]{6})(?:-([NR]))?)?$/.exec(code)
+    const fields=/^F1-(0|[1-9]\d{0,9})-([ACW])([FGRK])([SEP])(?:-([1-8]{6})(?:-([NR]))?)?$/.exec(code)
     if (!fields) invalid()
     const [,seed,c,s,p,digits,t]=fields
     const o={...D.defaults(Number(seed)),course:key(course,c),supply:key(supply,s),profile:key(profile,p)}

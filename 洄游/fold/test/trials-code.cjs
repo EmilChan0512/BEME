@@ -49,7 +49,8 @@ for (const seed of [0,4,21,4294967295]) for (const course of Object.keys(D.cours
     compare({...N.make(D.defaults(seed),id,out,offer),course})
   }
 }
-assert.equal(codes.size,1368)
+assert.equal([...codes].filter(code=>!/-[ACW]K[SEP]/.test(code)).length,1368)
+assert.equal(codes.size,1728)
 for (const invalid of [null,0,{},[],undefined,'','F2-4-AFS','F1-1x-AFS','F1-1.0-AFS','F1-+4-AFS',
   'F1-04-AFS','F1-4294967296-AFS','F1-0-AFS-R','F1-0-XXX','F1-4-CFP','F1-4-CFP-12345',
   'F1-4-AFP-123456-R','F1-4-AFP-123478-N','F1-4-AFP-123467-B','F1-4-ARP-123467-R',

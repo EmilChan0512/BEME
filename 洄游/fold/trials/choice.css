@@ -1,4 +1,35 @@
 #dealControls { flex-wrap:wrap; gap:6px 20px }
+.keepTaken,.keepChoices button { display:flex; align-items:center; gap:14px }
+.keepTaken { color:var(--pale); font-size:15px }
+.keepTaken b { color:var(--cream) }
+.keepTaken .gem { width:32px; height:32px }
+.keepChoices { display:grid; gap:10px }
+.keepChoices button { text-align:left; white-space:normal; justify-content:flex-start; color:var(--cream); background:#081b35; border:1px solid #506b8a; border-radius:6px; padding:13px }
+.keepChoices button:is(:focus-visible,:hover):enabled { border-color:var(--gold); background:#21395a }
+.keepChoices button:disabled { opacity:.7 }
+.keepChoices button>span:nth-child(2) { display:grid; gap:5px; flex:1 }
+.keepChoices .gem { flex:none; width:44px; height:44px }
+.keepChoices b { color:var(--gold); font-size:16px }
+.keepChoices small { color:var(--pale); font-size:13px; font-weight:400; line-height:1.55 }
+.keepChoices em { color:var(--cyan); font:600 14px var(--serif) }
+#sheetBody .keepWarning { color:var(--gold) }
+#keepPast { border-block:1px solid var(--rule); margin:12px 0; padding:4px 0 }
+#sheetBody #keepPast summary { color:var(--gold); font-size:14px; padding-block:10px }
+#rekeep { margin-bottom:10px; padding:0 14px; min-height:40px; font-size:14px }
+.rewardCard.kept { border-color:var(--cyan) }
+.rewardCard.kept::before { border-color:var(--cyan); background:var(--cyan); box-shadow:0 0 12px #68d9f6aa,inset 0 0 0 3px #12324a }
+@media(max-width:500px),(max-height:490px) {
+  #sheet[data-view=keep] .buttons { gap:7px; flex-wrap:wrap }
+  #sheet[data-view=keep] .buttons button { padding-inline:11px; min-height:42px; font-size:13px }
+  .keepChoices button { padding:10px 8px; gap:9px }
+  .keepChoices .gem { width:32px; height:32px }
+  .keepChoices b { font-size:14px }
+  .keepChoices em,.keepChoices small { font-size:12px }
+}
+@media(max-height:490px) and (min-width:620px) {
+  #sheet[data-view=keep] { width:min(94vw,770px) }
+  .keepChoices { grid-template-columns:1fr 1fr }
+}
 #dealControls button { min-height:43px; font-size:14px; padding-inline:10px }
 #decision,#flipThreat { color:var(--gold) }
 #dealNote { color:var(--cyan); margin-top:8px; font-size:13px }

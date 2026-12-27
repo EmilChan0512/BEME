@@ -32,16 +32,17 @@ const TrialPair=(()=>{
     let context=null
     if (j) {
       const o=j.options, reroll=j.reroll<tide?j.reroll:0
-      const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1):[]
+      const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1,tide===3?j.kept:null):[]
       context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
         pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
         trial:o.trial?K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]:'无试用',
+        kept:tide>1 && j.kept?K.parts[j.kept].name:'未留',
         reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
         pick:tide>1?K.parts[j.picks[tide-2]].name:'无'}
     }
     return {index,options,tape,plan,core,context,result:r?R.outcome(r):null,events:r?.events||[]}
   }
-  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',hand:'本手候选',pick:'本手领取'}
+  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',kept:'留给第二手',hand:'本手候选',pick:'本手领取'}
   function compare(a,b,i,j) {
     const left=read(a,i), right=read(b,j)
     if (!!left.context!==!!right.context) throw Error('三潮与自由对照场模式不同，不能混算')

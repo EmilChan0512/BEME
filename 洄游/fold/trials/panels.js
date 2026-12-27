@@ -33,11 +33,13 @@ const TrialPanels = (() => {
     free:'每次从可用部件中等机会抽取三件，选择其中一件。',
     guided:'第二次尽量保留一个关联选项。组合没有额外伤害加成。',
     reroll:'两次选择共用一次换牌机会。优先换出未出现过的部件，不足三件时从原手牌中补足。',
+    keep:'首选后可将剩下的一件留到下一手。留牌只占一个候选位，仍需三选一。同槽的不能留。',
   }
   const exercises={
     threat:['同牌换敌 · 4','首潮后先想好拿哪件。再点「同牌换敌」，看你会不会改选。',{course:'charge'}],
     scarce:['缺件应变 · 14','先选定想凑的两件。第二手少了其中一件时，你会改拿什么，又会把塔放在哪？',{course:'air',seed:14}],
     reroll:['保留换牌 · 4','全局只有一次换牌机会。先想好什么情况下会用掉。',{course:'air',supply:'reroll'}],
+    keep:['留一件 · 4','首手先解决哪一潮？想把哪件留到下一手？也可以不留。',{course:'charge',supply:'keep'}],
     pack:['选带六件 · 4','带两件解锁部件，再试一次同局号的初始池。留意新选择替换了什么。',{
       course:'charge',profile:'packed',pack:D.all.filter(id=>!['plate','shock'].includes(id)),
     }],

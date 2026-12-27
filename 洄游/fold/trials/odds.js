@@ -61,6 +61,12 @@ const TrialOdds = (() => {
       const id=start.find(k=>hand.includes(k))
       if (id) {
         first+=weight
+        // A target may only be held when it is already visible alongside
+        // the first pick. Otherwise the next deal stays completely free.
+        if (o.supply==='keep' && pair.every(k=>hand.includes(k))) {
+          complete+=weight
+          return
+        }
         const {found,swap}=secondCard(id,canSwap)
         complete+=weight*found
         rerollSecond+=weight*swap

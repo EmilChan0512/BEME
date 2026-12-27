@@ -8,7 +8,8 @@ const TrialSupply = (() => {
   const all = [...base,...extras]
   const offers = {random:'自然出现',reserve:'首手保留'}
   const profiles = {starter:'初始六件',expanded:'直接扩池',packed:'选带六件'}
-  const supplies = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
+  const original = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
+  const supplies = {...original,keep:'留一件'}
   const courses = {auto:'随种子',charge:'先冲后翼',air:'先翼后冲'}
   // An association is a hypothesis for the second choice, never an extra buff.
   const links = {
@@ -60,9 +61,16 @@ const TrialSupply = (() => {
     if (!owned.length && o.trial?.offer==='reserve') return o.trial.id
     return owned.length && o.supply==='guided' ? companion(o,owned[0]) : null
   }
-  function draw(o,owned,redraw=false) {
+  function keepable(o,taken) {
+    if (o.supply!=='keep') throw Error('本局不能留牌')
+    const first=draw(o,[])
+    if (!first.includes(taken)) throw Error('首件不在第一手中')
+    return first.filter(id=>K.legal([taken,id]))
+  }
+  function draw(o,owned,redraw=false,kept=null) {
     const deck = eligible(o,owned)
     if (typeof redraw!=='boolean' || (redraw && o.supply!=='reroll')) throw Error('本轮不能换牌')
+    if (kept!==null && (owned.length!==1 || !keepable(o,owned[0]).includes(kept))) throw Error('不能保留这件强化')
     const seed = o.seed ^ (owned.length ? 0x69d1a737 : 0x248d7b1f)
     const hand = shuffle(seeded(seed),deck).slice(0,3)
     if (redraw) {
@@ -70,12 +78,13 @@ const TrialSupply = (() => {
       const fresh = shuffle(random,deck.filter(id=>!hand.includes(id))).slice(0,3)
       return shuffle(random,fresh.concat(shuffle(random,hand).slice(0,3-fresh.length)))
     }
-    const link = reserved(o,owned)
+    const link = kept || reserved(o,owned)
     if (link && !hand.includes(link)) {
-      const slot = seeded(seed^(owned.length?0x130ca67e:0x5f03da91))
+      const slot = seeded(seed^(kept?0x73c76e1b:owned.length?0x130ca67e:0x5f03da91))
       hand[Math.floor(slot()*hand.length)] = link
     }
     return hand
   }
-  return {base,extras,all,offers,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,reserved,draw}
+  return {base,extras,all,offers,profiles,supplies,originalSupplies:Object.keys(original),courses,defaults,valid,
+    pool,eligible,course,companion,reserved,keepable,draw}
 })()

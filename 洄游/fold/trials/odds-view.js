@@ -3,7 +3,7 @@
 const TrialOddsView = (() => {
   const K=TrialKit, D=TrialSupply, O=TrialOdds, P=TrialPanels
   const names=Object.fromEntries(D.all.map(id=>[id,K.parts[id].name]))
-  const short={free:'自由',guided:'关联',reroll:'换牌'}
+  const short={free:'自由',guided:'关联',reroll:'换牌',keep:'留牌'}
   const percent=O.percent
   function open(draft,back) {
     const pool=draft.pack.length===6?draft.pack:[...D.base]
@@ -18,7 +18,7 @@ const TrialOddsView = (() => {
       '<table id="oddsBoard"><caption>两次拿齐的机会 · 点选格子看依据</caption></table>'+
       '<section id="oddsDetail" role="status"></section>'+
       '<details id="oddsRule"><summary>查看计算规则与选带清单</summary><p>枚举每轮的三张不同候选，假设各次洗牌均匀且独立。已选和同槽项不再发。有换牌机会时，仅在当前手没有需要的目标时用掉，优先换出未见项。</p>'+
-      '<p>关联模式在第二次保留首个合法关联项，可能挤掉其他牌。计算不依赖局号，不计战斗结果。</p>'+
+      '<p>关联模式在第二次保留首个合法关联项。留牌模式只在两个目标同手时保留未选的目标。两种方式都可能挤掉其他牌。计算不依赖局号，不计战斗结果。</p>'+
       '<p>选带六件 · '+pool.map(id=>names[id]).join('、')+'</p></details>'+
       '<div class="buttons"><button class="minor" id="backSetup">返回组局</button>'+
       '<button class="primary" id="useOdds">选用此方案</button></div>','odds')
@@ -44,6 +44,7 @@ const TrialOddsView = (() => {
         text='<dl>'+[['取得首件',x.first],['已有首件后补齐',x.second],['两次拿齐',x.complete]].map(([label,n])=>
           '<div><dt>'+label+'</dt><dd>'+percent(n)+'</dd></div>').join('')+'</dl><p>'+explain+'。</p>'
       }
+      if (supply==='keep' && !x.reason) text+='<p>首手两个目标同手时，留另一个到第二手。只见一个就不留。</p>'
       $('oddsDetail').innerHTML='<strong>'+D.profiles[profile]+' · '+D.supplies[supply]+'</strong>'+text
     }
     function render() {

@@ -10,6 +10,7 @@ const TrialChoice = (() => {
       throw Error('尚未抵达这次选择')
     }
     const f=G.file(j)
+    if (step===1) delete f.kept
     const {rail,mortar}=f.rounds[step]?.plan || f
     return G.restore({...f,rail,mortar,rounds:f.rounds.slice(0,step),
       picks:f.picks.slice(0,step-1),reroll:f.reroll<=step?f.reroll:0})
@@ -42,6 +43,25 @@ const TrialChoice = (() => {
     if (redraw(j)?.status!=='spent') throw Error('无法回顾换牌')
     const {rail,mortar}=j.rounds.at(-1).tape.plan
     return G.restore({...G.file(j),reroll:0,rail,mortar})
+  }
+  // Looking back at the unreserved hand is only available once the last
+  // battle has finished. Never leak an alternative card before a real pick.
+  function keptHand(source) {
+    if (source.options.supply!=='keep' || source.rounds.length!==3) return null
+    const owned=source.picks.slice(0,1)
+    const natural=D.draw(source.options,owned)
+    const actual=D.draw(source.options,owned,false,source.kept)
+    return {actual,natural,removed:natural.find(id=>!actual.includes(id))||null}
+  }
+  function rekeep(source,kept) {
+    if (!keptHand(source)) throw Error('请打完第三潮再复试留牌')
+    const file=G.file(source)
+    file.picks.length=1
+    file.rounds.length=2
+    const {rail,mortar}=file.rounds[1].plan
+    if (kept===null) delete file.kept
+    else file.kept=kept
+    return G.restore({...file,rail,mortar})
   }
   function best(rows) {
     const choices=rows.filter(row=>row.id)
@@ -78,5 +98,5 @@ const TrialChoice = (() => {
     if (!a.best.length || !b.best.length) return null
     return a.best.every(id=>!b.best.includes(id))
   }
-  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,simulate,table,best,disjoint}
+  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,keptHand,rekeep,simulate,table,best,disjoint}
 })()

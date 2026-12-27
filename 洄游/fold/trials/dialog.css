@@ -215,3 +215,37 @@ dialog.veil[open] { display:flex; align-items:safe center; justify-content:cente
   #score li { font-size:13px; line-height:1.65 }
   .finish button { min-height:40px }
 }
+/* Short landscape screens keep the actual choice and its controls together.
+   A narrow column explains the coming tide. Optional details scroll below. */
+@media(min-width:540px) and (max-height:600px) and (orientation:landscape) {
+  .deal,.finish { display:grid; grid-template-columns:29% minmax(0,1fr); column-gap:2%; align-items:center; padding:10px 0 }
+  .deal { width:min(96%,1060px); grid-template-rows:1fr repeat(4,auto) 1fr auto auto }
+  #waveClear { grid-area:1/1; align-self:end }
+  #giftTitle { grid-area:2/1; font-size:clamp(21px,3.1vw,32px); margin:6px 0 13px }
+  #nextFoes { grid-area:3/1; flex-wrap:wrap; gap:6px 10px }
+  #nextFoes>span:first-child { width:100% }
+  #trialDeal { grid-area:4/1; margin:12px auto 0; max-width:95% }
+  #redrawNote { grid-area:5/1; margin-top:12px; padding:0 5px }
+  #dealNote { grid-area:6/1; align-self:start; font-size:12px; line-height:1.5 }
+  #hand { grid-area:1/2/7/3; gap:3.8%; padding:22px 0; align-items:center }
+  .rewardCard { width:min(29%,43dvh,220px); min-height:138px }
+  .rewardCard strong { font-size:12.4cqw; margin:10cqw 0 5cqw }
+  #dealControls { grid-area:7/1/8/-1; position:relative; z-index:1; gap:8px }
+  #reward #dealControls button { font-size:14px; min-height:42px; padding-inline:10px }
+  #cardInfo { grid-area:8/1/9/-1 }
+  .finish { width:min(94%,840px); grid-template-rows:1fr auto 1fr auto auto auto }
+  #outcomeStage { grid-area:1/1; align-self:end }
+  #outcomeTitle { grid-area:2/1; font-size:clamp(22px,3.3vw,30px); letter-spacing:.1em; margin:4px 0 10px }
+  #outcomeArt { grid-area:3/1; align-self:start; min-height:44px }
+  #score { grid-area:1/2/4/3; margin:0; min-width:0 }
+  #score dl { padding-inline:0 }
+  #score dd { font-size:clamp(14px,2.2vw,20px) }
+  #score li { font-size:clamp(13px,1.6vw,16px); line-height:1.7; padding-inline:8px }
+  #result #nextResult { grid-area:4/1/5/-1; margin:8px auto 0 }
+  #result .again { grid-area:5/1/6/-1; margin:14px auto 10px; gap:8px }
+  #result .buttons { grid-area:6/1/7/-1; gap:8px }
+  #result button { font-size:14px; min-height:42px; padding-inline:14px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rewardCard { animation:none }
+}

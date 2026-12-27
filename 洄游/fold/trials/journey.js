@@ -46,20 +46,26 @@ const TrialGrowth = (() => {
   const swap = j=>move(j,'rail',j.mortar)
   function hand(j) {
     if (phase(j)!=='pick') throw Error('当前没有待领取的强化')
-    return D.draw(j.options,j.picks,j.reroll===j.rounds.length)
+    return D.draw(j.options,j.picks,j.reroll===j.rounds.length,j.kept)
   }
   const canSwapHand = j=>phase(j)==='pick' && j.options.supply==='reroll' && !j.reroll
   function swapHand(j) {
     if (!canSwapHand(j)) throw Error('没有可用的换牌次数')
     return {...j,reroll:j.rounds.length}
   }
-  function pick(j,id) {
+  function pick(j,id,kept=null) {
     if (!hand(j).includes(id)) throw Error('只能领取当前三件中的一件')
+    if (kept!==null) {
+      if (j.picks.length || !D.keepable(j.options,id).includes(kept)) throw Error('只能保留首手中其余可用的一件')
+      return {...j,picks:[id],kept}
+    }
     return {...j,picks:[...j.picks,id]}
   }
   function rechoose(j) {
     if (phase(j)!=='deploy' || !j.picks.length) throw Error('无可回退的选择')
-    return {...j,picks:j.picks.slice(0,-1)}
+    const next={...j,picks:j.picks.slice(0,-1)}
+    if (!next.picks.length) delete next.kept
+    return next
   }
   function begin(j) {
     if (phase(j)!=='deploy') throw Error('请先完成布防和选择')
@@ -77,18 +83,22 @@ const TrialGrowth = (() => {
     if (!j.rounds.length) throw Error('没有可重布的潮次')
     const last = j.rounds.at(-1).tape.plan
     const index = j.rounds.length-1
-    return {...j,rounds:j.rounds.slice(0,index),picks:j.picks.slice(0,index),
+    const next={...j,rounds:j.rounds.slice(0,index),picks:j.picks.slice(0,index),
       reroll:j.reroll>index?0:j.reroll,rail:last.rail,mortar:last.mortar}
+    if (!next.picks.length) delete next.kept
+    return next
   }
   function file(j) {
     const {options,picks,reroll,rail,mortar} = j
-    return structuredClone({v:1,options,picks,reroll,rounds:j.rounds.map(r=>r.tape),rail,mortar})
+    const kept=j.kept?{kept:j.kept}:{}
+    return structuredClone({v:1,options,picks,reroll,rounds:j.rounds.map(r=>r.tape),rail,mortar,...kept})
   }
   function restore(data) {
     if (!data || typeof data!=='object' || Array.isArray(data) || data.v!==1 ||
-      Object.keys(data).length!==7 || !D.valid(data.options) || ![0,1,2].includes(data.reroll) ||
+      Object.keys(data).length!==(Object.hasOwn(data,'kept')?8:7) || !D.valid(data.options) || ![0,1,2].includes(data.reroll) ||
       !Array.isArray(data.rounds) || data.rounds.length>3 ||
       !Array.isArray(data.picks) || data.picks.length>2) throw Error('试炼记录格式无效')
+    if (Object.hasOwn(data,'kept') && (!data.picks.length || !D.all.includes(data.kept))) throw Error('留牌记录无效')
     let j = create(data.options)
     for (const tape of data.rounds) {
       if (!K.valid(tape?.plan) || tape.v!==2 || phase(j)!=='deploy') throw Error('战斗记录顺序无效')
@@ -96,7 +106,7 @@ const TrialGrowth = (() => {
       j = settle(j,R.replay(tape))
       if (phase(j)==='pick') {
         if (data.reroll===j.rounds.length) j = swapHand(j)
-        if (j.picks.length<data.picks.length) j = pick(j,data.picks[j.picks.length])
+        if (j.picks.length<data.picks.length) j = pick(j,data.picks[j.picks.length],j.picks.length?null:data.kept)
       }
     }
     if (j.picks.length!==data.picks.length || j.reroll!==data.reroll) throw Error('选择与进度不符')

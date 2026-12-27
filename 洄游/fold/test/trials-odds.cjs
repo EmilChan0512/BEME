@@ -63,7 +63,7 @@ const check=(set,pool)=>{
     assert.ok(hand.every(id=>pool.includes(id)))
   }
 }
-let cases=0, absent=0
+let cases=0, kept=0, absent=0
 for (const pack of O.hands(D.all,6)) {
   const base={...packed,pack}
   if(main.some(id=>!pack.includes(id))) absent++
@@ -98,9 +98,11 @@ for (const pack of O.hands(D.all,6)) {
         assert.ok(result.rerollFirst+result.rerollSecond<=1)
       } else assert.equal(result.complete,0)
       cases++
+      if (supply==='keep') kept++
     }
   }
 }
 assert.equal(absent,13)
-assert.equal(cases,1260)
-console.log('试炼场 · 实际槽位排除、保留关联项、换牌、先后顺序与八选六全部 1,260 个组合通过')
+assert.equal(cases-kept,1260)
+assert.equal(kept,420)
+console.log('试炼场 · 原 1,260 个组合与新增 420 组留牌，实际槽位排除、先后顺序与八选六通过')

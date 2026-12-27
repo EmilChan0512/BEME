@@ -28,6 +28,7 @@ const TrialChoicePanel=(()=>{
       name(plan.wave)+(j.picks.length?'　·　已带'+title(j.picks[0]):'')+'</div>'+
       '<div id="snapshotHand">'+belt+'</div>'+past+
       history(redraw,!active && !!source.rounds[step])+
+      (step===2?TrialKeepPanel.history(source):'')+
       '<div id="choiceActions">'+(active?'<button class="minor" id="choiceNote">写预测</button>':
         '<button class="minor" id="returnTurn">回到这手牌</button>')+
       '<button class="minor" id="choiceRecords">实验记录</button></div>'+
@@ -39,6 +40,11 @@ const TrialChoicePanel=(()=>{
       btn.onclick=()=>open(app,Number(btn.dataset.turn),!$('pressures').hidden)
     }
     $('choiceRecords').onclick=()=>TrialJournal.open(app)
+    if ($('rekeep')) $('rekeep').onclick=()=>{
+      TrialKeepPanel.offer(C.snapshot(source,1),source.picks[0],kept=>{
+        if (app.journey()===source) app.resumeChoice(C.rekeep(source,kept))
+      },()=>open(app,step),true)
+    }
     if ($('redrawBack')) $('redrawBack').onclick=()=>P.confirm('从换牌前另试',
       '当前局会先留档。按上潮结束时的星核和塔位，从原手牌重新选择。本次复试仍是全局一次换牌。',
       'confirmRedraw','开始复试',()=>{
@@ -90,8 +96,10 @@ const TrialChoicePanel=(()=>{
         $('takeOption').textContent=active?'领牌并布防':'回退并布防'
         $('takeOption').onclick=()=>{
           if (!id || !table.live) return
-          const next=G.pick(j,id)
-          apply(side==='a'?next:G.swap(next))
+          TrialKeepPanel.offer(j,id,kept=>{
+            const next=G.pick(j,id,kept)
+            apply(side==='a'?next:G.swap(next))
+          },()=>open(app,step,true))
         }
         $('viewOption').onclick=()=>{
           P.close()

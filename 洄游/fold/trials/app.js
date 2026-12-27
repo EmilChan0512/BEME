@@ -47,8 +47,8 @@ const TrialsApp = (() => {
     draw()
   }
   function deal() {
-    Deal.draw(journey(),id=>{
-      state.growth.journey=G.pick(journey(),id)
+    Deal.draw(journey(),(id,kept)=>{
+      state.growth.journey=G.pick(journey(),id,kept)
       save()
       prepare()
     },()=>{
