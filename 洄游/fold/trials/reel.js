@@ -114,7 +114,7 @@ const TrialReel = (() => {
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
     $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
-    $('exitReel').textContent=source==='machine'?'返回对照':source==='observe'?'返回观察':'返回记录'
+    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')

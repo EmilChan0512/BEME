@@ -118,20 +118,59 @@ const TrialJournal = (() => {
     const {journey:j,plan:p}=record.scene
     const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
     const parts=growth?j.picks:p.parts
+    const run=record.scene.run
+    const hint=run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
+      growth?' · '+D.courses[D.course(j.options)]:' · 布防'
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
     return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
-      '</b><small>'+labels(parts)+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
+      '</b><small>'+labels(parts)+hint+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
   }
-  function open(app) {
-    const list=records.map(item), raw=Store.originals()
+  function open(app,reference=null) {
+    const pair=!!reference, raw=Store.originals()
+    const list=records.map((log,i)=>pair && (log===reference||!readable(log)||
+      (log.mode==='growth')!==(reference.mode==='growth'))?'':item(log,i)).filter(Boolean)
     const files={session:'进度',records:'档案',drafts:'预测'}
     const warnings=Store.messages().map(text=>'<p class="storeAlert">'+escape(text)+'</p>').join('')+
       [...raw.keys()].map(key=>'<button class="minor" data-raw-file="'+key+'">导出'+files[key]+'原文</button>').join(' ')
-    P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
+    const tools=pair?'<button class="minor" id="cancelPair">返回 A</button><p>选择记录 B。三潮按潮次比较，自由对照场只和同类记录比较。</p>':
+      '<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
-      warnings+'<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
+      warnings
+    P.open(pair?'选择第二份记录':'实验记录',tools+
+      '<div class="logSearch"><input type="search" id="findRecord" class="field" placeholder="局号、部件或原话" aria-label="搜索实验记录">'+
+      '<output id="recordCount" for="findRecord"></output></div><p role="alert" id="importError"></p><div class="logList">'+
+      (list.join('')||'<p>'+(pair?'还需要同类实验的另一份记录。':'尚未留下战斗记录。可以先写预测，或保存当前配置。')+'</p>')+'</div>','records')
+    const search=[...document.querySelectorAll('.logList button')].map(button=>{
+      const log=records[Number(button.dataset.record)]
+      const words=[button.textContent,log?Object.values(log.notes).join(' '):'']
+      if (log?.mode==='growth') {
+        const o=log.scene.journey.options
+        words.push(D.profiles[o.profile],D.supplies[o.supply])
+      }
+      return {button,text:words.join(' ').toLowerCase()}
+    })
+    $('findRecord').oninput=()=>{
+      const filter=$('findRecord').value.trim().toLowerCase().split(/\s+/)
+      let count=0
+      for (const {button,text} of search) {
+        button.hidden=!filter.every(token=>text.includes(token))
+        if (!button.hidden) count++
+      }
+      $('recordCount').textContent=count+' / '+search.length
+    }
+    $('findRecord').oninput()
+    if (pair) {
+      const back=log=>detail(app,records.indexOf(log))
+      $('cancelPair').onclick=()=>back(reference)
+      for (const b of document.querySelectorAll('[data-record]')) b.onclick=()=>{
+        const other=records[Number(b.dataset.record)]
+        try { TrialPairPanel.open(app,reference,other,back,file,escape) }
+        catch (error) { $('importError').textContent='不能对照。'+error.message }
+      }
+      return
+    }
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').hidden=!['deploy','pick'].includes(app.phase())
     $('prediction').onclick=()=>edit(app,null)
@@ -192,6 +231,7 @@ const TrialJournal = (() => {
       '<div><dt>'+label+'</dt><dd>'+escape(notes[k])+'</dd></div>').join('')
     P.open(names[log.mode]+' · '+statuses[status],
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
+      '<button class="minor" id="compareRecord">对照另一份</button>'+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
       '<p>'+info+'</p><p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
@@ -200,6 +240,7 @@ const TrialJournal = (() => {
       (!notes.person||!notes.quote?'<p>待人工试玩。数据由战斗记录计算。</p>':'')+
       '<dl class="testimony">'+testimony+'</dl><button id="editNotes" class="minor">'+A.icon('note')+'记录反馈</button>','detail')
     $('allRecords').onclick=()=>open(app)
+    $('compareRecord').onclick=()=>open(app,log)
     $('editNotes').onclick=()=>edit(app,index)
     $('exportRecord').onclick=()=>download(log)
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{

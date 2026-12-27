@@ -537,6 +537,36 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 .logActions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-start; margin-bottom:15px }
 .logActions button { min-height:43px; font-size:14px }
 .logList { display:grid }
+.logSearch { display:flex; align-items:center; gap:14px }
+.logSearch output { flex:none; color:var(--pale); font-size:13px }
+#sheet[data-view=pair] { width:min(94vw,890px) }
+.pairedSelect,.pairedBoard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
+.pairedSelect>div { display:grid; gap:5px }
+.pairedSelect b,.pairedStep b { font-size:14px; color:var(--gold) }
+.pairedSelect small { color:var(--pale); font-size:12px }
+.pairedSelect .setting { grid-template-columns:42px minmax(0,1fr) }
+#sheetBody #pairKind { padding:10px 14px; margin-top:14px; background:#2e587443; border-left:2px solid var(--gold); color:#fff4dc }
+.paired { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; text-align:center }
+.paired th,.paired td { padding:8px 4px; border-bottom:1px solid var(--rule); overflow-wrap:anywhere }
+.paired th { font-weight:500; color:var(--gold) }
+.paired th:first-child { text-align:left }
+.paired td { color:var(--cream); user-select:text }
+.pairedStep { margin:4px 0 12px }
+.pairedStep>div { margin-top:8px; display:grid; gap:6px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.pairedStep button { background:#132d4b; border:1px solid #698ead9e; color:#d4f6ff; font-size:13px; font-weight:400; min-height:44px; padding:6px; white-space:normal; text-align:left; justify-content:flex-start; gap:7px; border-radius:4px }
+.pairedStep .glyph { width:17px; height:17px; flex:none }
+#sheetBody .limit { font-size:13px }
+#pairFeedback { margin-top:15px; border-top:1px solid var(--rule); padding-top:10px }
+@media(max-width:740px) {
+  .pairedBoard,.pairedSelect { grid-template-columns:1fr; gap:12px }
+  .pairedSelect .setting { font-size:13px }
+  .pairedSelect b,.pairedStep b { font-size:13px }
+  .pairedSelect>div { grid-template-columns:minmax(0,1fr) auto; gap:5px; overflow-wrap:anywhere }
+  .pairedSelect .setting { grid-column:1/-1 }
+  .pairedSelect small { font-size:11px }
+  .paired th,.paired td { padding:6px 4px; font-size:12px }
+  .pairedStep button { font-size:12px }
+}
 .logRow { display:flex; text-align:left; padding:12px 4px; border-top:1px solid #51698c8a; justify-content:space-between; font-weight:400; font-size:14px; gap:12px; white-space:normal }
 .logRow>span { display:grid; gap:7px }
 .logRow>span:last-child { flex:none; text-align:right; font-size:12px }
@@ -6109,6 +6139,76 @@ const TrialArchive = (() => {
     return {status,plan,result,journey}
   }
   return {revision,labels,intent,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
+})()
+
+// pair.js
+'use strict'
+// Compare only the common recorded interval. A different seed, hand or
+// starting core is context, not evidence for a timing advantage.
+const TrialPair=(()=>{
+  const L=TrialArchive, R=TrialRun, K=TrialKit, S=TrialStudy, D=TrialSupply, G=TrialGrowth
+  const equal=(a,b)=>{
+    if (a===b) return true
+    if (!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b)) return false
+    const keys=Object.keys(a)
+    return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && equal(a[k],b[k]))
+  }
+  function first(a,b,limit,inputs=false) {
+    const at=e=>(inputs?e?.at:e?.frame)??Infinity
+    for (let i=0;i<Math.max(a.length,b.length);i++) {
+      const frame=Math.min(at(a[i]),at(b[i]))
+      if (frame>limit) return null
+      if (equal(a[i],b[i])) continue
+      const one=e=>at(e)!==frame?null:inputs?e.command:e
+      return {frame,left:one(a[i]),right:one(b[i])}
+    }
+    return null
+  }
+  function read(log,selection) {
+    const info=L.summary(log), j=info.journey, tapes=L.tapes(log)
+    const options=tapes.map((tape,index)=>({index,label:(j?'第 '+(index+1)+' 潮 · ':'')+K.waves[tape.plan.wave].name}))
+    if (info.status==='deploy') options.push({index:-1,label:(j?'第 '+(tapes.length+1)+' 潮 · ':'')+'布防方案'})
+    const index=selection===undefined?options.at(-1).index:selection
+    if (!options.some(o=>o.index===index)) throw Error('找不到所选潮次')
+    const tape=index<0?null:tapes[index], r=tape?R.replay(tape):null
+    const plan=tape?tape.plan:info.plan, tide=j?(index===-1?tapes.length:index)+1:null
+    const core=tape?(tape.core??null):j?G.core(j):null
+    let context=null
+    if (j) {
+      const o=j.options, reroll=j.reroll<tide?j.reroll:0
+      const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1):[]
+      context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
+        pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
+        reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
+        pick:tide>1?K.parts[j.picks[tide-2]].name:'无'}
+    }
+    return {index,options,tape,plan,core,context,result:r?R.outcome(r):null,events:r?.events||[]}
+  }
+  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',reroll:'换牌',hand:'本手候选',pick:'本手领取'}
+  function compare(a,b,i,j) {
+    const left=read(a,i), right=read(b,j)
+    if (!!left.context!==!!right.context) throw Error('三潮与自由对照场模式不同，不能混算')
+    const differences=S.diff(left.plan,right.plan), context=[]
+    if (left.core!==right.core) differences.unshift({key:'core',label:'开战星核',before:left.core,after:right.core})
+    if (left.context) for (const [key,label] of Object.entries(labels)) {
+      const before=left.context[key], after=right.context[key]
+      if (before!==after) context.push({key,label,before,after})
+    }
+    const result={left,right,differences,context,limit:null,input:null,event:null,reason:'plan',shift:null}
+    if (!left.tape||!right.tape) return result
+    const limit=result.limit=Math.min(left.tape.frames,right.tape.frames)
+    result.input=first(left.tape.inputs,right.tape.inputs,limit,true)
+    result.event=first(left.events,right.events,limit)
+    if ([left,right].some(s=>!['finished','lost'].includes(s.result.status))) result.reason='unfinished'
+    else if (differences.length) result.reason='opening'
+    else if (context.length) result.reason='context'
+    else {
+      result.reason=result.input?'inputs':'same'
+      result.shift=right.result.leaks-left.result.leaks
+    }
+    return result
+  }
+  return {compare}
 })()
 
 // monsters.js
@@ -14146,20 +14246,59 @@ const TrialJournal = (() => {
     const {journey:j,plan:p}=record.scene
     const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
     const parts=growth?j.picks:p.parts
+    const run=record.scene.run
+    const hint=run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
+      growth?' · '+D.courses[D.course(j.options)]:' · 布防'
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
     return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
-      '</b><small>'+labels(parts)+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
+      '</b><small>'+labels(parts)+hint+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
   }
-  function open(app) {
-    const list=records.map(item), raw=Store.originals()
+  function open(app,reference=null) {
+    const pair=!!reference, raw=Store.originals()
+    const list=records.map((log,i)=>pair && (log===reference||!readable(log)||
+      (log.mode==='growth')!==(reference.mode==='growth'))?'':item(log,i)).filter(Boolean)
     const files={session:'进度',records:'档案',drafts:'预测'}
     const warnings=Store.messages().map(text=>'<p class="storeAlert">'+escape(text)+'</p>').join('')+
       [...raw.keys()].map(key=>'<button class="minor" data-raw-file="'+key+'">导出'+files[key]+'原文</button>').join(' ')
-    P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
+    const tools=pair?'<button class="minor" id="cancelPair">返回 A</button><p>选择记录 B。三潮按潮次比较，自由对照场只和同类记录比较。</p>':
+      '<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
-      warnings+'<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
+      warnings
+    P.open(pair?'选择第二份记录':'实验记录',tools+
+      '<div class="logSearch"><input type="search" id="findRecord" class="field" placeholder="局号、部件或原话" aria-label="搜索实验记录">'+
+      '<output id="recordCount" for="findRecord"></output></div><p role="alert" id="importError"></p><div class="logList">'+
+      (list.join('')||'<p>'+(pair?'还需要同类实验的另一份记录。':'尚未留下战斗记录。可以先写预测，或保存当前配置。')+'</p>')+'</div>','records')
+    const search=[...document.querySelectorAll('.logList button')].map(button=>{
+      const log=records[Number(button.dataset.record)]
+      const words=[button.textContent,log?Object.values(log.notes).join(' '):'']
+      if (log?.mode==='growth') {
+        const o=log.scene.journey.options
+        words.push(D.profiles[o.profile],D.supplies[o.supply])
+      }
+      return {button,text:words.join(' ').toLowerCase()}
+    })
+    $('findRecord').oninput=()=>{
+      const filter=$('findRecord').value.trim().toLowerCase().split(/\s+/)
+      let count=0
+      for (const {button,text} of search) {
+        button.hidden=!filter.every(token=>text.includes(token))
+        if (!button.hidden) count++
+      }
+      $('recordCount').textContent=count+' / '+search.length
+    }
+    $('findRecord').oninput()
+    if (pair) {
+      const back=log=>detail(app,records.indexOf(log))
+      $('cancelPair').onclick=()=>back(reference)
+      for (const b of document.querySelectorAll('[data-record]')) b.onclick=()=>{
+        const other=records[Number(b.dataset.record)]
+        try { TrialPairPanel.open(app,reference,other,back,file,escape) }
+        catch (error) { $('importError').textContent='不能对照。'+error.message }
+      }
+      return
+    }
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').hidden=!['deploy','pick'].includes(app.phase())
     $('prediction').onclick=()=>edit(app,null)
@@ -14220,6 +14359,7 @@ const TrialJournal = (() => {
       '<div><dt>'+label+'</dt><dd>'+escape(notes[k])+'</dd></div>').join('')
     P.open(names[log.mode]+' · '+statuses[status],
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
+      '<button class="minor" id="compareRecord">对照另一份</button>'+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
       '<p>'+info+'</p><p class="version">'+date.format(log.created)+'　·　'+log.revision+'</p>'+
       (tapes.length?tapes.map((t,i)=>roundInfo(t,i,j)).join(''):
@@ -14228,6 +14368,7 @@ const TrialJournal = (() => {
       (!notes.person||!notes.quote?'<p>待人工试玩。数据由战斗记录计算。</p>':'')+
       '<dl class="testimony">'+testimony+'</dl><button id="editNotes" class="minor">'+A.icon('note')+'记录反馈</button>','detail')
     $('allRecords').onclick=()=>open(app)
+    $('compareRecord').onclick=()=>open(app,log)
     $('editNotes').onclick=()=>edit(app,index)
     $('exportRecord').onclick=()=>download(log)
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{
@@ -14372,7 +14513,7 @@ const TrialReel = (() => {
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
     $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
-    $('exitReel').textContent=source==='machine'?'返回对照':source==='observe'?'返回观察':'返回记录'
+    $('exitReel').textContent=['machine','pair'].includes(source)?'返回对照':source==='observe'?'返回观察':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')
@@ -14419,6 +14560,117 @@ const TrialReel = (() => {
     else if (e.key==='ArrowRight') { e.preventDefault();jump(Math.min(current.reader.frames,current.at+(e.shiftKey?60:1))) }
   })
   return {active,open,fit,frame,pause,describe,command}
+})()
+
+'use strict'
+const TrialPairPanel=(()=>{
+  const P=TrialPanels, L=TrialArchive, K=TrialKit
+  const reasons={
+    plan:'包含未开战的布防方案。只核对条件，不比较战果。',
+    opening:'开局条件不同。请逐项核对，不能把差异归给某次操作。',
+    context:'局号、手牌或供给条件不同。暂不把差异归给某次操作。',
+    unfinished:'包含战中记录或超时。仅比较共有时间内的操作与事件。',
+    inputs:'开局相同，已记录的操作不同。',
+    same:'开局与操作一致。',
+  }
+  const status={running:'战中',finished:'结束',lost:'失守',timeout:'超时'}
+  const value=n=>n==null?'—':typeof n==='number'?String(+n.toFixed(5)):String(n)
+  const parts=p=>p.parts.map(id=>K.parts[id].name).join(' + ')||'原型'
+  const instructions=(side,command)=>{
+    if (!side) return command?'无此操作':'无此事件'
+    return command?TrialReel.command(side):TrialReel.describe(side)
+  }
+  function open(app,a,b,back,download,escape,i,j,position=0) {
+    const result=TrialPair.compare(a,b,i,j)
+    const {left,right,limit,shift,reason,input,event}=result
+    const sides=[left,right], logs=[a,b]
+    const change=shift===null?'':' 漏伤 B 减 A 为 '+(shift>0?'+':'')+shift+'。'
+    const message=reasons[reason]+change
+    const meta=(s,k)=>{
+      const t=s.context
+      const title=(t?'局号 '+t.seed+' · 第 '+t.tide+' 潮':K.waves[s.plan.wave].name)+' · '+parts(s.plan)
+      return (k?'B':'A')+'　'+title
+    }
+    const menu=(side,id,k)=>{
+      const options=Object.fromEntries(side.options.map(o=>[String(o.index),o.label]))
+      return '<div><b>'+meta(side,k)+'</b><small>'+new Date(logs[k].created).toLocaleString('zh-CN',{hour12:false})+'</small>'+
+        P.select(id,'查看',options,String(side.index))+'</div>'
+    }
+    const metrics=[
+      ['状态',s=>s.result?status[s.result.status]:'未开战'],
+      ['双弩 / 抛石',s=>(s.plan.rail+1)+' / '+(s.plan.mortar+1)],
+      ['星核',s=>s.core===null?'—':s.core+(s.result?' → '+s.result.coreLeft:'')],
+      ['漏伤 / 逃脱',s=>s.result?s.result.leaks+' / '+s.result.escaped:'—'],
+      ['剩余墙',s=>s.result?Math.ceil(s.result.wall):null],['击破',s=>s.result?.kills],
+      ['施法 / 操作',s=>s.result?s.result.casts+' / '+s.tape.inputs.length:'—'],
+      ['帧数',s=>s.result?.frame],
+    ].filter(([label])=>label!=='星核'||left.context)
+    const stats=metrics.map(([label,get])=>[label,...sides.map(side=>value(get(side)))])
+    const diffs=[...result.context,...result.differences].map(d=>[d.label,value(d.before),value(d.after)])
+    function table(rows) {
+      return '<table class="paired"><thead><tr><th scope="col">项目</th><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody>'+
+        rows.map(([label,x,y])=>'<tr><th scope="row">'+escape(label)+'</th><td>'+escape(x)+'</td><td>'+
+          escape(y)+'</td></tr>').join('')+'</tbody></table>'
+    }
+    const steps=[['pairInput','首个操作差异',input,true],['pairEvent','首个记录事件差异',event,false]]
+    function step([id,title,at,command]) {
+      const buttons=at?['left','right'].map((side,index)=>'<button data-pair-watch="'+side+
+        '" data-at="'+at.frame+'">'+TrialArt.icon('play')+'<span>'+(index?'B':'A')+' · '+
+        escape(instructions(at[side],command))+'</span></button>').join(''):''
+      return '<div class="pairedStep" id="'+id+'" '+(limit===null?'hidden':'')+'><b>'+title+' · '+
+        (at?at.frame+' 帧':'共有时段内相同')+'</b>'+(buttons?'<div>'+buttons+'</div>':'')+'</div>'
+    }
+    const notes=logs.map((l,k)=>{
+      const testimony=Object.entries(L.labels).filter(([id])=>l.notes[id]).map(([id,label])=>[label,l.notes[id]])
+      return {title:(k?'B':'A')+' · '+L.decisions[l.notes.decision],testimony}
+    })
+    const evidence=notes.map(n=>'<h3>'+n.title+'</h3><dl class="testimony">'+(n.testimony.length?
+      n.testimony.map(([label,v])=>'<div><dt>'+label+'</dt><dd>'+escape(v)+'</dd></div>').join(''):'<dd>尚未填写</dd>')+'</dl>').join('')
+    const limitText=limit===null?'':('仅核对第 0 至 '+limit+' 帧内的输入与已记录事件。事件差异不等于画面的首次变化。')
+    P.open('两份记录对照','<div class="logActions"><button id="pairBack" class="minor">返回 A</button>'+
+      '<button id="swapPair" class="minor">交换 A / B</button><button id="pairExport" class="minor">导出对照文本</button></div>'+
+      '<div class="pairedSelect">'+menu(left,'pairLeft',0)+menu(right,'pairRight',1)+'</div>'+
+      '<p id="pairKind">'+message+'</p><div class="pairedBoard"><div>'+table(stats)+'</div><div>'+
+      steps.map(step).join('')+(limitText?'<p class="limit">'+limitText+'</p>':'')+
+      '<section id="pairDifferences"><h3>开局与条件差异</h3>'+(diffs.length?table(diffs):'<p>未发现不同</p>')+'</section></div></div>'+
+      '<details id="pairFeedback"><summary>查看两份记录的预测、原话与决定</summary>'+evidence+'</details>'+
+      '<p class="limit">反馈对应整份记录。导出包含试玩人和原话，分享前请检查个人信息。</p>','pair')
+    const again=(x,y)=>open(app,a,b,back,download,escape,x,y)
+    $('pairLeft').onchange=()=>again(Number($('pairLeft').value),right.index)
+    $('pairRight').onchange=()=>again(left.index,Number($('pairRight').value))
+    $('pairBack').onclick=()=>back(a)
+    $('swapPair').onclick=()=>open(app,b,a,back,download,escape,right.index,left.index)
+    $('sheetBody').scrollTop=position
+    for (const b of document.querySelectorAll('[data-pair-watch]')) b.onclick=()=>{
+      const pos=$('sheetBody').scrollTop, side=result[b.dataset.pairWatch]
+      P.close()
+      TrialReel.open(app,side.tape,()=>{
+        open(app,logs[0],logs[1],back,download,escape,left.index,right.index,pos)
+      },Number(b.dataset.at),'pair')
+    }
+    $('pairExport').onclick=()=>{
+      const lines=['折阵 · '+(left.context?'三潮成长':'自由对照场')+' · 两份实验记录',message,limitText,'']
+      for (const [k,side] of sides.entries()) {
+        const log=logs[k]
+        lines.push(meta(side,k),'记录版本 '+log.revision+'　'+new Date(log.created).toISOString(),
+          '原始档案 fold-'+log.mode+'-'+log.created+'.json','开局配置 '+JSON.stringify(side.plan))
+        if (side.context) {
+          const c=side.context
+          lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
+        }
+        lines.push('')
+      }
+      lines.push('项目　|　A　|　B',...stats.map(r=>r.join('　|　')),'','条件差异',...(diffs.length?diffs.map(r=>r.join('　|　')):['无']))
+      if (limit!==null) for (const [,title,at,command] of steps) {
+        lines.push('',title+'　'+(at?at.frame+' 帧':'共有时段内相同'))
+        if (at) lines.push('A　'+instructions(at.left,command),'B　'+instructions(at.right,command))
+      }
+      for (const n of notes) lines.push('',n.title,...n.testimony.map(([label,v])=>label+'　'+v))
+      lines.push('','此文本用于评审。实际行动按原始档案回放核对。人工意见不自动授权集成。','')
+      download('fold-compare-'+a.created+'-'+b.created+'.txt',lines.join('\n'),'text/plain;charset=utf-8')
+    }
+  }
+  return {open}
 })()
 
 'use strict'

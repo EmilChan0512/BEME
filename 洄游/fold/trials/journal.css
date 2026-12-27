@@ -2,6 +2,36 @@
 .logActions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-start; margin-bottom:15px }
 .logActions button { min-height:43px; font-size:14px }
 .logList { display:grid }
+.logSearch { display:flex; align-items:center; gap:14px }
+.logSearch output { flex:none; color:var(--pale); font-size:13px }
+#sheet[data-view=pair] { width:min(94vw,890px) }
+.pairedSelect,.pairedBoard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
+.pairedSelect>div { display:grid; gap:5px }
+.pairedSelect b,.pairedStep b { font-size:14px; color:var(--gold) }
+.pairedSelect small { color:var(--pale); font-size:12px }
+.pairedSelect .setting { grid-template-columns:42px minmax(0,1fr) }
+#sheetBody #pairKind { padding:10px 14px; margin-top:14px; background:#2e587443; border-left:2px solid var(--gold); color:#fff4dc }
+.paired { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; text-align:center }
+.paired th,.paired td { padding:8px 4px; border-bottom:1px solid var(--rule); overflow-wrap:anywhere }
+.paired th { font-weight:500; color:var(--gold) }
+.paired th:first-child { text-align:left }
+.paired td { color:var(--cream); user-select:text }
+.pairedStep { margin:4px 0 12px }
+.pairedStep>div { margin-top:8px; display:grid; gap:6px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.pairedStep button { background:#132d4b; border:1px solid #698ead9e; color:#d4f6ff; font-size:13px; font-weight:400; min-height:44px; padding:6px; white-space:normal; text-align:left; justify-content:flex-start; gap:7px; border-radius:4px }
+.pairedStep .glyph { width:17px; height:17px; flex:none }
+#sheetBody .limit { font-size:13px }
+#pairFeedback { margin-top:15px; border-top:1px solid var(--rule); padding-top:10px }
+@media(max-width:740px) {
+  .pairedBoard,.pairedSelect { grid-template-columns:1fr; gap:12px }
+  .pairedSelect .setting { font-size:13px }
+  .pairedSelect b,.pairedStep b { font-size:13px }
+  .pairedSelect>div { grid-template-columns:minmax(0,1fr) auto; gap:5px; overflow-wrap:anywhere }
+  .pairedSelect .setting { grid-column:1/-1 }
+  .pairedSelect small { font-size:11px }
+  .paired th,.paired td { padding:6px 4px; font-size:12px }
+  .pairedStep button { font-size:12px }
+}
 .logRow { display:flex; text-align:left; padding:12px 4px; border-top:1px solid #51698c8a; justify-content:space-between; font-weight:400; font-size:14px; gap:12px; white-space:normal }
 .logRow>span { display:grid; gap:7px }
 .logRow>span:last-child { flex:none; text-align:right; font-size:12px }
