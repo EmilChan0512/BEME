@@ -112,7 +112,7 @@ const TrialJournal = (() => {
         Array.isArray(j.picks) && j.picks.length<=2 && j.picks.every(id=>D.all.includes(id))
     } catch { return false }
   }
-  function item(record,index) {
+  function item(record,index,select=false) {
     if (!readable(record)) return '<button class="logRow" data-broken="'+index+'"><span>记录 '+(index+1)+
       ' · 版本不符或内容损坏</span><span>导出原文</span></button>'
     const growth=record.mode==='growth'
@@ -124,8 +124,13 @@ const TrialJournal = (() => {
       growth?' · '+D.courses[D.course(j.options)]:' · 布防')+
       (growth && j.options.trial?' · '+TrialNextPanel.label(j.options):'')
     const status=record.notes.decision==='pending'?'待定':L.decisions[record.notes.decision]
-    return '<button class="logRow" data-record="'+index+'"><span><b>'+names[record.mode]+'　'+info+
-      '</b><small>'+labels(parts)+hint+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
+    const kind=select?'data-select-log':'data-record'
+    const notes=record.notes, excerpt=notes.action || notes.prediction || notes.goal
+    const brief=[notes.person,excerpt].filter(Boolean).join(' · ')
+    const who=select && brief?'<small class="reviewer">'+escape(brief.slice(0,58))+(brief.length>58?'…':'')+'</small>':''
+    return '<button class="logRow" '+kind+'="'+index+'"><span><b>'+names[record.mode]+'　'+info+
+      '</b><small>'+labels(parts)+hint+'</small>'+who+'</span><span><time>'+date.format(record.created)+
+      '</time><small>'+status+(select?'':'　›')+'</small></span></button>'
   }
   function open(app,reference=null) {
     const pair=!!reference, raw=Store.originals()
@@ -137,12 +142,14 @@ const TrialJournal = (() => {
     const tools=pair?'<button class="minor" id="cancelPair">返回 A</button><p>选择记录 B。三潮按潮次比较，自由对照场只和同类记录比较。</p>':
       '<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
+      '<button class="minor" id="selectRecords">勾选导出</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
       warnings
     P.open(pair?'选择第二份记录':'实验记录',tools+
       '<div class="logSearch"><input type="search" id="findRecord" class="field" placeholder="局号、部件或原话" aria-label="搜索实验记录">'+
-      '<output id="recordCount" for="findRecord"></output></div><p role="alert" id="importError"></p><div class="logList">'+
+      '<output id="recordCount" for="findRecord"></output></div><output id="importProgress" aria-live="polite"></output>'+
+      '<p role="alert" id="importError"></p><div class="logList">'+
       (list.join('')||'<p>'+(pair?'还需要同类实验的另一份记录。':'尚未留下战斗记录。可以先写预测，或保存当前配置。')+'</p>')+'</div>','records')
     const search=[...document.querySelectorAll('.logList button')].map(button=>{
       const log=records[Number(button.dataset.record)]
@@ -161,6 +168,7 @@ const TrialJournal = (() => {
         if (!button.hidden) count++
       }
       $('recordCount').textContent=count+' / '+search.length
+      if (!pair) $('selectRecords').disabled=!search.some(({button})=>!button.hidden && button.hasAttribute('data-record'))
     }
     $('findRecord').oninput()
     if (pair) {
@@ -176,14 +184,35 @@ const TrialJournal = (() => {
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').hidden=!['deploy','pick'].includes(app.phase())
     $('prediction').onclick=()=>edit(app,null)
+    const back=()=>open(app)
+    $('selectRecords').onclick=()=>{
+      const rows=search.filter(({button})=>!button.hidden && button.hasAttribute('data-record')).map(({button})=>{
+        const index=Number(button.dataset.record), row=records[index]
+        return {row,markup:item(row,index,true)}
+      })
+      if (rows.length) TrialCollectionPanel.selection(rows,back,file)
+    }
     $('importRecord').onclick=()=>$('importFile').click()
     $('importFile').onchange=async e=>{
       const file=e.target.files?.[0]
       if (!file) return
-      const error=$('importError')
+      const error=$('importError'), progress=$('importProgress'), button=$('importRecord')
+      if (button.disabled) return
+      button.disabled=true
+      error.textContent=''
       try {
-        if (file.size>3*1024*1024) throw Error('记录过大，无法载入')
+        if (file.size>TrialCollection.bytes) throw Error('记录过大，无法载入')
         const data=JSON.parse(await file.text())
+        if (!error.isConnected || !$('sheet').open) return
+        if (data?.product===TrialCollection.product) {
+          await TrialCollectionPanel.preview(data,records,progress,back,add=>{
+            records.unshift(...add)
+            const saved=Store.write('records',records)
+            open(app)
+            $('importProgress').textContent='已追加 '+add.length+' 份记录'+(saved?'':'，仅在当前页面保留')
+          })
+          return
+        }
         if (!L.valid(data)) throw Error('记录格式或战斗回放不一致')
         if (error.isConnected && $('sheet').open) {
           const snapshot=JSON.stringify(data)
@@ -192,6 +221,9 @@ const TrialJournal = (() => {
         }
       } catch (err) {
         error.textContent='导入失败。'+(err instanceof SyntaxError?'文件不是有效 JSON。':err.message)
+      } finally {
+        button.disabled=false
+        progress.textContent=''
         e.target.value=''
       }
     }

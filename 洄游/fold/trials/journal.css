@@ -1,9 +1,22 @@
-#sheet[data-view=records],#sheet[data-view=detail],#sheet[data-view=notes] { width:min(94vw,680px) }
+#sheet[data-view=records],#sheet[data-view=detail],#sheet[data-view=notes],#sheet[data-view=collection] { width:min(94vw,680px) }
 .logActions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-start; margin-bottom:15px }
 .logActions button { min-height:43px; font-size:14px }
 .logList { display:grid }
 .logSearch { display:flex; align-items:center; gap:14px }
 .logSearch output { flex:none; color:var(--pale); font-size:13px }
+.collectionTools,.includeFeedback { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px }
+.collectionTools button { min-height:42px; padding:0 12px; font-size:14px }
+#collectionCount { margin-left:auto; color:var(--gold) }
+.includeFeedback { padding:14px 0 0; border-top:1px solid var(--rule); cursor:pointer }
+.includeFeedback input { margin:0; width:20px; height:20px; accent-color:var(--gold) }
+#sheetBody #packError { color:#ffb197 }
+#importProgress:not(:empty) { display:block; color:var(--gold); font-size:14px; margin:12px 0 }
+.logRow[data-select-log] { align-items:center; padding-inline:9px }
+.logRow[data-select-log]::before { content:""; width:18px; height:18px; flex:none; border-radius:3px; border:1px solid var(--rule) }
+.logRow[data-select-log][aria-pressed=true] { background:#476a9240 }
+.logRow[data-select-log][aria-pressed=true]::before { content:"✓"; text-align:center; background:var(--gold); color:#102747; font-weight:bold }
+.logRow[data-select-log]>span:first-child { flex:1; min-width:0; overflow-wrap:anywhere }
+.logRow .reviewer { color:var(--cyan) }
 #sheet[data-view=pair] { width:min(94vw,890px) }
 .pairedSelect,.pairedBoard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
 .pairedSelect>div { display:grid; gap:5px }
