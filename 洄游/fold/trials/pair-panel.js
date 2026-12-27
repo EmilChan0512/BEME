@@ -92,7 +92,7 @@ const TrialPairPanel=(()=>{
           '原始档案 fold-'+log.mode+'-'+log.created+'.json','开局配置 '+JSON.stringify(side.plan))
         if (side.context) {
           const c=side.context
-          lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
+          lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'局间试用 '+c.trial,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
         }
         lines.push('')
       }

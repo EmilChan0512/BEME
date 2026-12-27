@@ -4,7 +4,9 @@
 const TrialSupply = (() => {
   const K = TrialKit
   const base = ['anchor','frost','spring','flare','plate','shock']
-  const all = [...base,'star','tether']
+  const extras = ['star','tether']
+  const all = [...base,...extras]
+  const offers = {random:'自然出现',reserve:'首手保留'}
   const profiles = {starter:'初始六件',expanded:'直接扩池',packed:'选带六件'}
   const supplies = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
   const courses = {auto:'随种子',charge:'先冲后翼',air:'先翼后冲'}
@@ -17,12 +19,21 @@ const TrialSupply = (() => {
   }
   const defaults = (seed=1)=>({seed,profile:'starter',supply:'free',course:'auto',pack:[...base]})
   const key = (book,id)=>typeof id==='string' && Object.hasOwn(book,id)
+  function validTrial(o) {
+    const t=o.trial
+    return o.profile==='packed' && o.supply==='free' && !!t && typeof t==='object' && !Array.isArray(t) &&
+      Object.keys(t).length===2 && Object.hasOwn(t,'id') && Object.hasOwn(t,'offer') &&
+      extras.includes(t.id) && key(offers,t.offer) && o.pack.includes(t.id) &&
+      o.pack.filter(id=>base.includes(id)).length===5
+  }
   function valid(o) {
-    return !!o && typeof o==='object' && !Array.isArray(o) && Object.keys(o).length===5 &&
+    return !!o && typeof o==='object' && !Array.isArray(o) &&
+      Object.keys(o).length===(Object.hasOwn(o,'trial')?6:5) &&
+      ['seed','profile','supply','course','pack'].every(k=>Object.hasOwn(o,k)) &&
       Number.isInteger(o.seed) && o.seed>=0 && o.seed<=0xffffffff &&
       key(profiles,o.profile) && key(supplies,o.supply) && key(courses,o.course) &&
       Array.isArray(o.pack) && o.pack.length===6 && new Set(o.pack).size===6 &&
-      [...o.pack].every(id=>all.includes(id))
+      [...o.pack].every(id=>all.includes(id)) && (!Object.hasOwn(o,'trial') || validTrial(o))
   }
   function pool(o) {
     if (!valid(o)) throw Error('供给设置无效')
@@ -43,6 +54,12 @@ const TrialSupply = (() => {
     if (!valid(o)) throw Error('试炼路线无效')
     return o.course==='auto' ? (seeded(o.seed^0x98cb7103)()<.5?'air':'charge') : o.course
   }
+  // A trial reserves an option, never a reward. The ordinary hand and the
+  // following hand use the original streams even when we replace a slot.
+  function reserved(o,owned) {
+    if (!owned.length && o.trial?.offer==='reserve') return o.trial.id
+    return owned.length && o.supply==='guided' ? companion(o,owned[0]) : null
+  }
   function draw(o,owned,redraw=false) {
     const deck = eligible(o,owned)
     if (typeof redraw!=='boolean' || (redraw && o.supply!=='reroll')) throw Error('本轮不能换牌')
@@ -53,11 +70,12 @@ const TrialSupply = (() => {
       const fresh = shuffle(random,deck.filter(id=>!hand.includes(id))).slice(0,3)
       return shuffle(random,fresh.concat(shuffle(random,hand).slice(0,3-fresh.length)))
     }
-    if (owned.length && o.supply==='guided') {
-      const link = companion(o,owned[0])
-      if (link && !hand.includes(link)) hand[Math.floor(seeded(seed^0x130ca67e)()*3)] = link
+    const link = reserved(o,owned)
+    if (link && !hand.includes(link)) {
+      const slot = seeded(seed^(owned.length?0x130ca67e:0x5f03da91))
+      hand[Math.floor(slot()*hand.length)] = link
     }
     return hand
   }
-  return {base,all,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,draw}
+  return {base,extras,all,offers,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,reserved,draw}
 })()

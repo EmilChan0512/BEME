@@ -5624,7 +5624,9 @@ const TrialStudy = (() => {
 const TrialSupply = (() => {
   const K = TrialKit
   const base = ['anchor','frost','spring','flare','plate','shock']
-  const all = [...base,'star','tether']
+  const extras = ['star','tether']
+  const all = [...base,...extras]
+  const offers = {random:'自然出现',reserve:'首手保留'}
   const profiles = {starter:'初始六件',expanded:'直接扩池',packed:'选带六件'}
   const supplies = {free:'自由三选一',guided:'保留关联项',reroll:'一次换牌'}
   const courses = {auto:'随种子',charge:'先冲后翼',air:'先翼后冲'}
@@ -5637,12 +5639,21 @@ const TrialSupply = (() => {
   }
   const defaults = (seed=1)=>({seed,profile:'starter',supply:'free',course:'auto',pack:[...base]})
   const key = (book,id)=>typeof id==='string' && Object.hasOwn(book,id)
+  function validTrial(o) {
+    const t=o.trial
+    return o.profile==='packed' && o.supply==='free' && !!t && typeof t==='object' && !Array.isArray(t) &&
+      Object.keys(t).length===2 && Object.hasOwn(t,'id') && Object.hasOwn(t,'offer') &&
+      extras.includes(t.id) && key(offers,t.offer) && o.pack.includes(t.id) &&
+      o.pack.filter(id=>base.includes(id)).length===5
+  }
   function valid(o) {
-    return !!o && typeof o==='object' && !Array.isArray(o) && Object.keys(o).length===5 &&
+    return !!o && typeof o==='object' && !Array.isArray(o) &&
+      Object.keys(o).length===(Object.hasOwn(o,'trial')?6:5) &&
+      ['seed','profile','supply','course','pack'].every(k=>Object.hasOwn(o,k)) &&
       Number.isInteger(o.seed) && o.seed>=0 && o.seed<=0xffffffff &&
       key(profiles,o.profile) && key(supplies,o.supply) && key(courses,o.course) &&
       Array.isArray(o.pack) && o.pack.length===6 && new Set(o.pack).size===6 &&
-      [...o.pack].every(id=>all.includes(id))
+      [...o.pack].every(id=>all.includes(id)) && (!Object.hasOwn(o,'trial') || validTrial(o))
   }
   function pool(o) {
     if (!valid(o)) throw Error('供给设置无效')
@@ -5663,6 +5674,12 @@ const TrialSupply = (() => {
     if (!valid(o)) throw Error('试炼路线无效')
     return o.course==='auto' ? (seeded(o.seed^0x98cb7103)()<.5?'air':'charge') : o.course
   }
+  // A trial reserves an option, never a reward. The ordinary hand and the
+  // following hand use the original streams even when we replace a slot.
+  function reserved(o,owned) {
+    if (!owned.length && o.trial?.offer==='reserve') return o.trial.id
+    return owned.length && o.supply==='guided' ? companion(o,owned[0]) : null
+  }
   function draw(o,owned,redraw=false) {
     const deck = eligible(o,owned)
     if (typeof redraw!=='boolean' || (redraw && o.supply!=='reroll')) throw Error('本轮不能换牌')
@@ -5673,13 +5690,14 @@ const TrialSupply = (() => {
       const fresh = shuffle(random,deck.filter(id=>!hand.includes(id))).slice(0,3)
       return shuffle(random,fresh.concat(shuffle(random,hand).slice(0,3-fresh.length)))
     }
-    if (owned.length && o.supply==='guided') {
-      const link = companion(o,owned[0])
-      if (link && !hand.includes(link)) hand[Math.floor(seeded(seed^0x130ca67e)()*3)] = link
+    const link = reserved(o,owned)
+    if (link && !hand.includes(link)) {
+      const slot = seeded(seed^(owned.length?0x130ca67e:0x5f03da91))
+      hand[Math.floor(slot()*hand.length)] = link
     }
     return hand
   }
-  return {base,all,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,draw}
+  return {base,extras,all,offers,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,reserved,draw}
 })()
 
 // odds.js
@@ -5708,7 +5726,7 @@ const TrialOdds = (() => {
       return fromFresh.flatMap(a=>rest.map(b=>({hand:a.concat(b),weight})))
     }
     const all=hands(deck,3), weight=1/all.length
-    const link=o.supply==='guided' && owned.length && D.companion(o,owned[0])
+    const link=D.reserved(o,owned)
     // Every existing hand keeps its mass. If the companion is absent, the
     // replaced slot has three possibilities. Identical outcomes can recur.
     return all.flatMap(hand=>!link || hand.includes(link) ? [{hand,weight}] :
@@ -6141,6 +6159,69 @@ const TrialArchive = (() => {
   return {revision,labels,intent,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
 })()
 
+// next.js
+'use strict'
+// A trial changes the choices for a fresh three-tide run. The only history
+// is what we can reconstruct from completed recordings in the journal.
+const TrialNext=(()=>{
+  const D=TrialSupply, O=TrialOdds, G=TrialGrowth, L=TrialArchive
+  function make(source,id,out,offer) {
+    if (!D.base.includes(out) || !D.extras.includes(id)) throw Error('请选择试用件和换下的初始部件')
+    const pack=[...D.base.filter(k=>k!==out),id]
+    const o={...D.defaults(source.seed),course:D.course(source),profile:'packed',pack,trial:{id,offer}}
+    if (!D.valid(o)) throw Error('试用设置无效')
+    return o
+  }
+  function removed(o) {
+    if (!D.valid(o) || !o.trial) throw Error('当前没有试用')
+    return D.base.find(k=>!o.pack.includes(k))
+  }
+  function normal(o) {
+    if (!D.valid(o)) throw Error('试用设置无效')
+    const {trial,...options}=structuredClone(o)
+    return options
+  }
+  function odds(o) {
+    const first=O.distribution(o).reduce((sum,{hand,weight})=>sum+(hand.includes(o.trial.id)?weight:0),0)
+    return {first:Math.min(1,first),old:O.measure(o,['anchor','frost'])}
+  }
+  function count(id,tape,result) {
+    return id==='star'?tape.inputs.filter(e=>e.command.type==='drop').length:result.pullbacks
+  }
+  function progress(j) {
+    const {trial}=j.options
+    if (!trial) return null
+    const id=trial.id
+    const p={id,level:0,seen:null,taken:j.picks.indexOf(id)+1||null,triggered:null,achieved:null,count:0}
+    for (const [index,{tape,result}] of j.rounds.entries()) {
+      // Only inspect actually dealt hands. A failed defense earns no pick.
+      if (index<2 && result.status==='finished' && !p.seen &&
+        D.draw(j.options,j.picks.slice(0,index)).includes(id)) p.seen=index+1
+      if (!tape.plan.parts.includes(id)) continue
+      const n=count(id,tape,result)
+      if (!n) continue
+      p.count+=n
+      p.triggered??=index+1
+      if (result.status==='finished') p.achieved??=index+1
+    }
+    p.level=p.achieved?4:p.triggered?3:p.taken?2:p.seen?1:0
+    return p
+  }
+  function history(records) {
+    const best={star:0,tether:0}
+    for (const log of records) {
+      if (log?.mode!=='growth' || !log.scene?.journey?.options?.trial || log.scene.run!==null) continue
+      let j
+      try { j=L.load(log).growth.journey } catch { continue }
+      if (!['won','lost','timeout'].includes(G.phase(j))) continue
+      const p=progress(j)
+      best[p.id]=Math.max(best[p.id],p.level)
+    }
+    return best
+  }
+  return {make,removed,normal,odds,count,progress,history}
+})()
+
 // pair.js
 'use strict'
 // Compare only the common recorded interval. A different seed, hand or
@@ -6179,12 +6260,13 @@ const TrialPair=(()=>{
       const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1):[]
       context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
         pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
+        trial:o.trial?K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]:'无试用',
         reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
         pick:tide>1?K.parts[j.picks[tide-2]].name:'无'}
     }
     return {index,options,tape,plan,core,context,result:r?R.outcome(r):null,events:r?.events||[]}
   }
-  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',reroll:'换牌',hand:'本手候选',pick:'本手领取'}
+  const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',hand:'本手候选',pick:'本手领取'}
   function compare(a,b,i,j) {
     const left=read(a,i), right=read(b,j)
     if (!!left.context!==!!right.context) throw Error('三潮与自由对照场模式不同，不能混算')
@@ -14656,7 +14738,7 @@ const TrialPairPanel=(()=>{
           '原始档案 fold-'+log.mode+'-'+log.created+'.json','开局配置 '+JSON.stringify(side.plan))
         if (side.context) {
           const c=side.context
-          lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
+          lines.push(c.course+'　'+c.profile+'　'+c.supply+'　'+c.reroll,'局间试用 '+c.trial,'候选池 '+c.pool,'本手 '+c.hand+'　领取 '+c.pick)
         }
         lines.push('')
       }

@@ -23,7 +23,7 @@ const TrialOdds = (() => {
       return fromFresh.flatMap(a=>rest.map(b=>({hand:a.concat(b),weight})))
     }
     const all=hands(deck,3), weight=1/all.length
-    const link=o.supply==='guided' && owned.length && D.companion(o,owned[0])
+    const link=D.reserved(o,owned)
     // Every existing hand keeps its mass. If the companion is absent, the
     // replaced slot has three possibilities. Identical outcomes can recur.
     return all.flatMap(hand=>!link || hand.includes(link) ? [{hand,weight}] :
