@@ -86,7 +86,7 @@ const TrialChoicePanel=(()=>{
             const el=document.querySelector('[data-option="'+key+'"]')
             el.click()
             el.focus()
-          })
+          },0,'machine')
         }
       }
       function render() {

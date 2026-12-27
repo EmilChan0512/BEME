@@ -654,6 +654,43 @@ body[data-replaying=yes] #fieldArea { top:80px; bottom:144px; left:2vw }
   #dealControls button { font-size:13px; padding-inline:5px }
   #fromFinish { margin-bottom:12px }
   #pressures .buttons button { padding-inline:12px; font-size:14px }
+}
+#sheet[data-view=timing] { width:min(95vw,660px) }
+#sheet[data-view=timing] #sheetBody { --gutter:25px; padding-bottom:0; scroll-padding-bottom:92px }
+#sheetBody #timingActions {
+  position:sticky; bottom:0; display:flex; width:calc(100% + 2 * var(--gutter)); background:#0b1c35;
+  padding:10px var(--gutter) max(13px,env(safe-area-inset-bottom)); margin:10px calc(-1 * var(--gutter)) 0;
+  border-top:1px solid var(--rule); z-index:1
+}
+#timingActions #useTiming { width:auto }
+#sheetBody #timingDetail .missedCount { color:#f2be9d }
+#timingGrid { display:grid; overflow:hidden; border:1px solid var(--rule); border-radius:5px }
+.timingLine { display:grid; grid-template-columns:minmax(120px,2fr) repeat(3,1fr) 1.3fr; text-align:center; gap:6px; align-items:center; width:100%; min-height:40px; font-size:14px; padding:6px 13px; background:#12254588; color:var(--pale) }
+.timingLine>span:first-child { text-align:left; white-space:normal }
+div.timingLine { color:var(--gold); background:#06132b }
+button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
+.timingLine b { color:var(--cream) }
+.timingLine[aria-pressed=true] { background:#254463; color:#fff5cd; box-shadow:inset 3px 0 var(--gold) }
+#timingDetail { margin:14px 0; padding-left:12px; border-left:2px solid var(--gold) }
+#timingDetail strong { font-size:15px; color:var(--gold) }
+#sheetBody #timingDetail p { margin:5px 0; font-size:13px }
+#timingEvents { max-height:150px; overflow:auto; display:grid; padding:0 5px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule) }
+#timingEvents>* { display:grid; grid-template-columns:68px 1fr 21px; align-items:center; gap:4px; min-height:38px; padding:5px 0; text-align:left; white-space:normal; color:#cfe6ff; font-size:13px; font-weight:400 }
+#timingEvents>.skipped,#timingEvents>div { color:#f2be9d }
+#timingEvents .glyph { width:18px; height:18px }
+@media(min-width:875px) {
+  #sheet[data-view=timing] { width:min(94vw,958px) }
+  #timingBoard { display:grid; grid-template-columns:minmax(405px,1.42fr) minmax(270px,1fr); align-items:start; gap:20px }
+  #timingEvents { max-height:258px }
+  #timingDetail { margin:4px 0 0 }
+}
+@media(max-width:570px) {
+  #sheet[data-view=timing] #sheetBody { --gutter:12px; padding:12px 12px 0 }
+  .timingLine { grid-template-columns:minmax(92px,2.5fr) repeat(3,1fr) 1.4fr; gap:3px; padding:5px; min-height:44px; font-size:12px }
+  #timingEvents { max-height:135px }
+  #timingEvents>* { min-height:44px; font-size:12px }
+  #sheet[data-view=timing] .buttons { gap:9px }
+  #sheet[data-view=timing] .buttons button { font-size:14px; padding:0 13px }
 }</style>
 </head>
 <body id="lab">
@@ -5886,6 +5923,13 @@ const TrialTiming=(()=>{
     if (!K.valid(plan)) throw Error('出手试验方案无效')
     return plan.parts.some(id=>K.parts[id].slot==='rune')?Object.keys(labels):['auto','front','back']
   }
+  function settings(rule) {
+    if (!Object.hasOwn(labels,rule)) throw Error('未知的出手方式')
+    const focus=rule==='front'||rule==='back'
+    const need=rule.startsWith('one')?1:rule.startsWith('three')?3:0
+    return {need,manual:!!need||rule==='off',after:rule.endsWith('Early')?30:0,
+      key:focus?'frame':'none',frame:focus?120:0}
+  }
   function focus(r,back=false) {
     const list=r.s.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
     if (!list.length) return null
@@ -5904,21 +5948,20 @@ const TrialTiming=(()=>{
   function measure(plan,core,rule) {
     if (!rules(plan).includes(rule)) throw Error('当前部件无法执行这组操作')
     const r=R.create(plan,core), s=r.s, attempts=[], casts=[]
-    const early=rule.endsWith('Early'), aim=rule==='front'||rule==='back'
-    const need=rule.startsWith('one')?1:rule.startsWith('three')?3:0
+    const {need,after,manual,key,frame}=settings(rule)
     let cursor=0
     const pending=[]
     function play(command) {
       if (!R.play(r,command)) throw Error('第 '+r.frame+' 帧出手失败 · '+command.type)
     }
-    if (need || rule==='off') play({type:'auto',on:false})
-    if (aim) pending.push({at:120,type:'focus'})
+    if (manual) play({type:'auto',on:false})
+    if (key==='frame') pending.push({at:frame,type:'focus'})
     function observe() {
       for (;cursor<r.events.length;cursor++) {
         const e=r.events[cursor]
         if (e.type!=='cast') continue
         casts.push({at:e.frame,targets:e.targets,manual:e.manual})
-        if (early) pending.push({at:e.frame+30,type:e.rune==='star'?'drop':'shatter',start:s.seal.start})
+        if (after) pending.push({at:e.frame+after,type:e.rune==='star'?'drop':'shatter',start:s.seal.start})
       }
     }
     function attempt({at,type,start}) {
@@ -5951,7 +5994,7 @@ const TrialTiming=(()=>{
     const x=health(a),y=health(b)
     return x===null || y===null ? null : Math.sign(x-y)
   }
-  return {rules,labels,missed,focus,release,measure,direction}
+  return {rules,labels,settings,missed,focus,release,measure,direction}
 })()
 
 // session.js
@@ -14307,7 +14350,7 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back,at=0) {
+  function open(app,tape,back,at=0,source='record') {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
       ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
@@ -14320,7 +14363,8 @@ const TrialReel = (() => {
     $('rangeDesk').inert=true
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
-    $('reelTitle').textContent=K.waves[p.wave].name+' · 回放'
+    $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
+    $('exitReel').textContent=source==='machine'?'返回对照':source==='observe'?'返回观察':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')
@@ -14457,7 +14501,7 @@ const TrialChoicePanel=(()=>{
             const el=document.querySelector('[data-option="'+key+'"]')
             el.click()
             el.focus()
-          })
+          },0,'machine')
         }
       }
       function render() {
@@ -14487,6 +14531,107 @@ const TrialChoicePanel=(()=>{
     }
     $('peekOptions').onclick=evaluate
     if (show) evaluate()
+  }
+  return {open}
+})()
+
+'use strict'
+// The sheet never settles a journey, saves a tape or queues a simulated move.
+// Applying a row only prepares practice stops for the next real fight.
+const TrialTimingPanel=(()=>{
+  const T=TrialTiming, P=TrialPanels, K=TrialKit, G=TrialGrowth, A=TrialArt
+  const failure=m=>m.result.status==='timeout'?'超时':m.result.status==='lost'?'失守':''
+  const count=m=>m.attempts.filter(a=>!a.missed).length
+  const ready=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+  function row(m) {
+    const b=m.result
+    const remaining=failure(m)||(b.coreLeft===null?Math.ceil(b.wall):b.coreLeft)
+    const extra=m.attempts.length?count(m)+' / '+m.attempts.length:'—'
+    return '<button class="timingLine" data-timing="'+m.rule+'" data-leaks="'+b.leaks+
+      '" data-left="'+(b.coreLeft??'')+'" data-casts="'+b.casts+'"><span>'+T.labels[m.rule]+
+      '</span><b>'+remaining+'</b><span>'+b.leaks+'</span><span>'+b.casts+'</span><span>'+extra+'</span></button>'
+  }
+  function timeline(m) {
+    const items=m.casts.map(c=>({at:c.at,text:(c.manual?'手动':'自动')+'施法 · '+c.targets.length+' 只'}))
+    for (const a of m.attempts) {
+      const text=a.missed?'未执行 · '+T.missed[a.missed]:TrialReel.command(a)
+      items.push({at:a.at,text,missed:a.missed})
+    }
+    return items.sort((a,b)=>a.at-b.at).map(a=>{
+      const label='<b>'+a.at+' 帧</b><span>'+a.text+'</span>'
+      if (a.at>m.tape.frames) return '<div>'+label+'</div>'
+      return '<button data-time-frame="'+a.at+'" class="'+(a.missed?'skipped':'')+'">'+label+A.icon('play')+'</button>'
+    }).join('')
+  }
+  function hint(id) {
+    if (id==='off') return '开局关闭自动施法。是否出手仍由你决定。'
+    if (id==='front'||id==='back') return '在第 120 帧暂停。按 '+(id==='front'?'E 选最小':'Shift + E 选最大')+'编号，或在场上点选目标。'
+    const s=T.settings(id)
+    return (s.need?'开局手动。阵内有 '+s.need+' 只时暂停。':'保留原自动。')+
+      (s.after?'施法半秒后若仍能释放就暂停，按 Q 或点主按钮。':'不设提前释放提示。')
+  }
+  async function open(app,apply) {
+    if (app.phase()!=='deploy') return
+    const plan=structuredClone(app.plan()), mode=app.state().mode
+    const core=app.growth()?G.core(app.journey()):null
+    const rules=T.rules(plan), list=[]
+    const same=()=>app.phase()==='deploy' && mode===app.state().mode && K.same(plan,app.plan()) &&
+      (!app.growth()||G.core(app.journey())===core)
+    P.open('出手对照 · 机器测算','<p role="status" id="timingProgress"></p>','timing')
+    const progress=$('timingProgress')
+    for (const rule of rules) {
+      progress.textContent='按当前布防进行独立测算　'+(list.length+1)+' / '+rules.length
+      await ready()
+      if (!progress.isConnected || !$('sheet').open || !same()) return
+      list.push(T.measure(plan,core,rule))
+    }
+    const meta=K.waves[plan.wave].name+'　双弩 '+(plan.rail+1)+' / 抛石 '+(plan.mortar+1)+
+      (core===null?'':'　星核 '+core)+'　'+(plan.parts.map(id=>K.parts[id].name).join(' + ')||'原型')
+    const how=(rules.length>3?'见一只或等三只均按阵内可命中数施法。半秒后尝试破冰或落星。':'')+
+      '集火在第 120 帧选最小或最大编号。额外操作显示实际执行数 / 尝试数。'
+    function table(initial='auto',top=0) {
+      if (!same()) return
+      P.open('出手对照 · 机器测算','<p>'+meta+'</p>'+
+        '<div id="timingBoard"><div id="timingGrid" role="group" aria-label="出手方案"><div class="timingLine"><span>出手方式</span><span>'+
+        (core===null?'剩墙':'星核')+'</span><span>漏伤</span><span>施法</span><span>额外操作</span></div>'+
+        list.map(row).join('')+'</div><section id="timingDetail" aria-live="polite"></section></div>'+
+        '<p class="machineNote">'+how+' 测算不会留档。练习仅覆盖下场的观察设置，不会代你出手。</p>'+
+        '<footer class="buttons" id="timingActions"><button class="minor" id="timingReplay">测算回放</button>'+
+        '<button class="primary" id="useTiming">用此设置练习</button></footer>','timing')
+      const rows=$('timingGrid').querySelectorAll('[data-timing]')
+      function select(m) {
+        for (const btn of rows) btn.setAttribute('aria-pressed',String(btn.dataset.timing===m.rule))
+        const b=m.result, details=$('timingDetail')
+        const desc=(failure(m)||'结束')+'　'+b.seconds.toFixed(2)+' 秒　逃脱 '+b.escaped+'　剩墙 '+Math.ceil(b.wall)
+        const special=plan.parts.includes('tether')?'　收索 '+b.tether+'　回拉 '+b.pullbacks:''
+        const events=timeline(m)
+        const missing=m.attempts.length-count(m)
+        details.innerHTML='<strong>'+T.labels[m.rule]+'</strong><p>'+desc+special+'</p>'+
+          (missing?'<p class="missedCount">未执行 '+missing+' 次 · '+[...new Set(m.attempts.filter(a=>a.missed).map(a=>T.missed[a.missed]))].join('、')+'</p>':'')+
+          (events?'<div id="timingEvents">'+events+'</div>':'')+'<p>'+hint(m.rule)+'</p>'
+        function watch(at) {
+          const pos=$('sheetBody').scrollTop
+          const scroll=$('timingEvents')?.scrollTop||0
+          P.close()
+          TrialReel.open(app,m.tape,()=>{
+            table(m.rule,pos)
+            if ($('timingEvents')) $('timingEvents').scrollTop=scroll
+          },at,'machine')
+        }
+        for (const b of details.querySelectorAll('[data-time-frame]')) b.onclick=()=>watch(Number(b.dataset.timeFrame))
+        $('timingReplay').onclick=()=>watch(0)
+        $('useTiming').onclick=()=>{
+          if (!same()) return
+          P.close()
+          apply(T.settings(m.rule))
+          app.notice('下一场练习 · '+T.labels[m.rule])
+        }
+      }
+      for (const [i,btn] of rows.entries()) btn.onclick=()=>select(list[i])
+      select(list.find(m=>m.rule===initial))
+      $('sheetBody').scrollTop=top
+    }
+    table()
   }
   return {open}
 })()
@@ -14615,7 +14760,13 @@ const TrialWatch=(()=>{
       '" max="'+R.limit+'" value="'+(c.frame>at?c.frame:Math.min(at+60,R.limit))+'"></label>'+
       (manual?'<label id="manualHead"><input type="checkbox" id="startManual" '+(c.manual?'checked':'')+'>开局关闭自动施法，记作第 0 帧操作</label>':'')+
       (options.cast?drill(c,!!r):'')+
-      '</div><p id="stopInfo"></p><div class="buttons"><button id="setStop" class="primary"></button></div>'+log,'watch')
+      '</div><p id="stopInfo"></p><div class="buttons">'+
+      (r?'':'<button class="minor" id="timingCompare">展开机器对照</button>')+
+      '<button id="setStop" class="primary"></button></div>'+log,'watch')
+    if (!r) $('timingCompare').onclick=()=>TrialTimingPanel.open(app,setup=>{
+      Object.assign(c,setup)
+      tick(app)
+    })
     function update() {
       const key=$('stopEvent').value, onFrame=key==='frame'
       $('stopAt').hidden=!onFrame
@@ -14676,7 +14827,7 @@ const TrialWatch=(()=>{
       el.querySelector('span').textContent=entry.desc
       el.onclick=()=>{
         P.close()
-        TrialReel.open(app,R.tape(r),()=>open(app),entry.at)
+        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe')
       }
       list.append(el)
     }

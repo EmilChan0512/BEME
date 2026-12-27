@@ -45,3 +45,40 @@
   #fromFinish { margin-bottom:12px }
   #pressures .buttons button { padding-inline:12px; font-size:14px }
 }
+#sheet[data-view=timing] { width:min(95vw,660px) }
+#sheet[data-view=timing] #sheetBody { --gutter:25px; padding-bottom:0; scroll-padding-bottom:92px }
+#sheetBody #timingActions {
+  position:sticky; bottom:0; display:flex; width:calc(100% + 2 * var(--gutter)); background:#0b1c35;
+  padding:10px var(--gutter) max(13px,env(safe-area-inset-bottom)); margin:10px calc(-1 * var(--gutter)) 0;
+  border-top:1px solid var(--rule); z-index:1
+}
+#timingActions #useTiming { width:auto }
+#sheetBody #timingDetail .missedCount { color:#f2be9d }
+#timingGrid { display:grid; overflow:hidden; border:1px solid var(--rule); border-radius:5px }
+.timingLine { display:grid; grid-template-columns:minmax(120px,2fr) repeat(3,1fr) 1.3fr; text-align:center; gap:6px; align-items:center; width:100%; min-height:40px; font-size:14px; padding:6px 13px; background:#12254588; color:var(--pale) }
+.timingLine>span:first-child { text-align:left; white-space:normal }
+div.timingLine { color:var(--gold); background:#06132b }
+button.timingLine { border-top:1px solid #52637b70; font-weight:400 }
+.timingLine b { color:var(--cream) }
+.timingLine[aria-pressed=true] { background:#254463; color:#fff5cd; box-shadow:inset 3px 0 var(--gold) }
+#timingDetail { margin:14px 0; padding-left:12px; border-left:2px solid var(--gold) }
+#timingDetail strong { font-size:15px; color:var(--gold) }
+#sheetBody #timingDetail p { margin:5px 0; font-size:13px }
+#timingEvents { max-height:150px; overflow:auto; display:grid; padding:0 5px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule) }
+#timingEvents>* { display:grid; grid-template-columns:68px 1fr 21px; align-items:center; gap:4px; min-height:38px; padding:5px 0; text-align:left; white-space:normal; color:#cfe6ff; font-size:13px; font-weight:400 }
+#timingEvents>.skipped,#timingEvents>div { color:#f2be9d }
+#timingEvents .glyph { width:18px; height:18px }
+@media(min-width:875px) {
+  #sheet[data-view=timing] { width:min(94vw,958px) }
+  #timingBoard { display:grid; grid-template-columns:minmax(405px,1.42fr) minmax(270px,1fr); align-items:start; gap:20px }
+  #timingEvents { max-height:258px }
+  #timingDetail { margin:4px 0 0 }
+}
+@media(max-width:570px) {
+  #sheet[data-view=timing] #sheetBody { --gutter:12px; padding:12px 12px 0 }
+  .timingLine { grid-template-columns:minmax(92px,2.5fr) repeat(3,1fr) 1.4fr; gap:3px; padding:5px; min-height:44px; font-size:12px }
+  #timingEvents { max-height:135px }
+  #timingEvents>* { min-height:44px; font-size:12px }
+  #sheet[data-view=timing] .buttons { gap:9px }
+  #sheet[data-view=timing] .buttons button { font-size:14px; padding:0 13px }
+}

@@ -122,7 +122,13 @@ const TrialWatch=(()=>{
       '" max="'+R.limit+'" value="'+(c.frame>at?c.frame:Math.min(at+60,R.limit))+'"></label>'+
       (manual?'<label id="manualHead"><input type="checkbox" id="startManual" '+(c.manual?'checked':'')+'>开局关闭自动施法，记作第 0 帧操作</label>':'')+
       (options.cast?drill(c,!!r):'')+
-      '</div><p id="stopInfo"></p><div class="buttons"><button id="setStop" class="primary"></button></div>'+log,'watch')
+      '</div><p id="stopInfo"></p><div class="buttons">'+
+      (r?'':'<button class="minor" id="timingCompare">展开机器对照</button>')+
+      '<button id="setStop" class="primary"></button></div>'+log,'watch')
+    if (!r) $('timingCompare').onclick=()=>TrialTimingPanel.open(app,setup=>{
+      Object.assign(c,setup)
+      tick(app)
+    })
     function update() {
       const key=$('stopEvent').value, onFrame=key==='frame'
       $('stopAt').hidden=!onFrame
@@ -183,7 +189,7 @@ const TrialWatch=(()=>{
       el.querySelector('span').textContent=entry.desc
       el.onclick=()=>{
         P.close()
-        TrialReel.open(app,R.tape(r),()=>open(app),entry.at)
+        TrialReel.open(app,R.tape(r),()=>open(app),entry.at,'observe')
       }
       list.append(el)
     }

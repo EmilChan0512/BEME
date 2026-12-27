@@ -36,7 +36,7 @@ function page() {
   const seals = once(read('../story/seals.js'),'Crossing.prepare(Crossing.fresh())','Lab.create(TrialKit.config(TrialKit.fresh()))')
   const labHelp = once(read('../src/bridge/lab-help.js'),"const root=$('lab')","const root=$('rangeDesk')")
   const layers = ['surface','insignia','controls','storage','hud','deal','panels','odds-view','parameters','range','compare',
-    'journal','reel','choice-panel','watch','app'].map(id=>read(id+'.js'))
+    'journal','reel','choice-panel','timing-panel','watch','app'].map(id=>read(id+'.js'))
   const js = ["'use strict'","const FoldProfile='fold.trials.v1.'",scripts(),
     ...graphics.map(visual),sound(),seals,labHelp,...layers].join('\n\n')
   const sky = fs.readFileSync(path.join(__dirname,'../studies/art/vespers.webp')).toString('base64')

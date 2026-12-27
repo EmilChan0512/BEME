@@ -100,7 +100,7 @@ const TrialReel = (() => {
     app.prepare()
     back()
   }
-  function open(app,tape,back,at=0) {
+  function open(app,tape,back,at=0,source='record') {
     const reader=R.reader(tape), p=tape.plan
     const entries=[
       ...reader.events.map(e=>({frame:e.frame,text:describe(e)})),
@@ -113,7 +113,8 @@ const TrialReel = (() => {
     $('rangeDesk').inert=true
     $('reel').hidden=false
     document.body.dataset.replaying='yes'
-    $('reelTitle').textContent=K.waves[p.wave].name+' · 回放'
+    $('reelTitle').textContent=K.waves[p.wave].name+(source==='machine'?' · 测算回放':' · 回放')
+    $('exitReel').textContent=source==='machine'?'返回对照':source==='observe'?'返回观察':'返回记录'
     $('seek').max=reader.frames
     $('frameBack').innerHTML=A.icon('previous')
     $('frameNext').innerHTML=A.icon('frame')

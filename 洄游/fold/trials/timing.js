@@ -13,6 +13,13 @@ const TrialTiming=(()=>{
     if (!K.valid(plan)) throw Error('出手试验方案无效')
     return plan.parts.some(id=>K.parts[id].slot==='rune')?Object.keys(labels):['auto','front','back']
   }
+  function settings(rule) {
+    if (!Object.hasOwn(labels,rule)) throw Error('未知的出手方式')
+    const focus=rule==='front'||rule==='back'
+    const need=rule.startsWith('one')?1:rule.startsWith('three')?3:0
+    return {need,manual:!!need||rule==='off',after:rule.endsWith('Early')?30:0,
+      key:focus?'frame':'none',frame:focus?120:0}
+  }
   function focus(r,back=false) {
     const list=r.s.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
     if (!list.length) return null
@@ -31,21 +38,20 @@ const TrialTiming=(()=>{
   function measure(plan,core,rule) {
     if (!rules(plan).includes(rule)) throw Error('当前部件无法执行这组操作')
     const r=R.create(plan,core), s=r.s, attempts=[], casts=[]
-    const early=rule.endsWith('Early'), aim=rule==='front'||rule==='back'
-    const need=rule.startsWith('one')?1:rule.startsWith('three')?3:0
+    const {need,after,manual,key,frame}=settings(rule)
     let cursor=0
     const pending=[]
     function play(command) {
       if (!R.play(r,command)) throw Error('第 '+r.frame+' 帧出手失败 · '+command.type)
     }
-    if (need || rule==='off') play({type:'auto',on:false})
-    if (aim) pending.push({at:120,type:'focus'})
+    if (manual) play({type:'auto',on:false})
+    if (key==='frame') pending.push({at:frame,type:'focus'})
     function observe() {
       for (;cursor<r.events.length;cursor++) {
         const e=r.events[cursor]
         if (e.type!=='cast') continue
         casts.push({at:e.frame,targets:e.targets,manual:e.manual})
-        if (early) pending.push({at:e.frame+30,type:e.rune==='star'?'drop':'shatter',start:s.seal.start})
+        if (after) pending.push({at:e.frame+after,type:e.rune==='star'?'drop':'shatter',start:s.seal.start})
       }
     }
     function attempt({at,type,start}) {
@@ -78,5 +84,5 @@ const TrialTiming=(()=>{
     const x=health(a),y=health(b)
     return x===null || y===null ? null : Math.sign(x-y)
   }
-  return {rules,labels,missed,focus,release,measure,direction}
+  return {rules,labels,settings,missed,focus,release,measure,direction}
 })()
