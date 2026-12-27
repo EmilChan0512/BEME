@@ -36,6 +36,9 @@
 #launch[data-title]:not([data-title="迎战"]) .glyph { fill:none }
 #launch:disabled { opacity:.84; filter:saturate(.31) }
 #seedInfo { font-size:13px; color:var(--pale) }
+#quickGuide { font-size:14px; font-weight:500; color:var(--cream); gap:7px }
+#quickGuide i { width:18px; font:700 13px/16px Georgia,serif; border:1px solid #dfc891ab; border-radius:50%; color:var(--gold) }
+#seedInfo:has(+#quickGuide)::after { content:""; width:1px; height:15px; background:var(--rule); margin-left:6px }
 #storageNote { position:fixed; z-index:5; left:50%; transform:translateX(-50%); top:var(--head); font-size:13px; width:max-content; max-width:94%; background:#432432f2; border:1px solid #ffd58f; padding:7px 16px; text-align:center; color:#fff0c9 }
 @media(max-width:950px) {
   #clock>span { display:block; margin:0 }
@@ -63,6 +66,7 @@
   #command .minor { min-height:36px }
   #command label,#padList { font-size:14px }
   #seedInfo { font-size:12px }
+  #quickGuide { font-size:13px; gap:5px }
   #launch[data-title]:not([data-title="迎战"]) { min-width:96px; font-size:14px }
 }
 @media(max-width:374px) {
@@ -71,10 +75,13 @@
   #units #exchange { width:30px }
   #actions { gap:5px }
   #prep { padding:0 8px; font-size:13px }
-  #vitals .vital { width:101px }
+  #vitals .vital { width:101px; grid-template-columns:17px 1fr auto; column-gap:2px }
   .vital b { font-size:12px }
   #transport { gap:2px }
   #forecast { left:51.5% }
+  #command:has(#quickGuide) { gap:6px }
+  #command:has(#quickGuide) #undoPick { padding-inline:7px }
+  #command:has(#quickGuide) #seedInfo .glyph { display:none }
 }
 @media(max-height:510px) and (orientation:landscape) {
   #clock>span { display:block; margin:0; text-align:right }
@@ -97,7 +104,16 @@
   #launch { min-width:86px; font-size:14px }
   #modes button { font-size:13px; padding:0 9px }
   #records .glyph { display:none }
-  #vitals .vital { width:106px }
+  #vitals .vital { width:115px; grid-template-columns:19px 1fr auto; column-gap:3px }
+  #vitals .vital b { font-size:13px }
   #waveLine { display:none }
   #transport { flex-wrap:nowrap }
+  #command:has(#quickGuide) { gap:6px }
+  #command:has(#quickGuide) #seedInfo .glyph { display:none }
+  #quickGuide { font-size:12px }
+}
+@media(min-width:711px) and (max-width:780px), (max-height:510px) and (max-width:600px) and (orientation:landscape) {
+  #command:has(#quickGuide) :is(#undoPick,#seedInfo) .glyph { display:none }
+  #command:has(#quickGuide) { gap:6px }
+  #quickGuide { font-size:12px }
 }

@@ -59,6 +59,22 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .keys>div { display:flex; align-items:center; gap:12px; padding:6px 0; font-size:14px; color:var(--pale) }
 .keys dt { width:82px; flex:none }
 .keys dd { margin:0 }
+.bridgeGuide { list-style:none; margin:0; padding:0 }
+.bridgeGuide li { display:flex; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid #82a1c632 }
+.bridgeGuide li:first-child { padding-top:0 }
+.bridgeGuide i { display:flex; flex:none; justify-content:center; color:var(--cyan); width:60px; font-size:28px }
+.bridgeGuide i .seal+.seal { margin-left:-12px; margin-top:12px }
+.bridgeGuide li:last-child i { color:var(--gold) }
+.bridgeGuide strong { color:var(--cream); font-size:16px }
+#sheetBody .bridgeGuide p { margin:5px 0 0; line-height:1.65 }
+#hideGuide { font-size:13px; color:var(--pale); padding:0 8px }
+@media(max-width:374px) {
+  .bridgeGuide li { gap:10px }
+  .bridgeGuide i { width:46px; font-size:22px }
+  .bridgeGuide i .seal { width:29px; height:29px }
+  #sheetBody .bridgeGuide p { font-size:13px }
+  #backToBridge { padding-inline:15px; min-height:44px }
+}
 kbd { background:#0a1731; padding:3px 8px; border:1px solid #596d8e; border-radius:4px; color:var(--cream); font-size:13px }
 .pairChoice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 10px }
 #sheet[data-view=odds] .setting { grid-template-columns:54px minmax(0,1fr) }

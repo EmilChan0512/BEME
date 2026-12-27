@@ -207,6 +207,9 @@ svg { flex:none; vertical-align:middle }
 #launch[data-title]:not([data-title="迎战"]) .glyph { fill:none }
 #launch:disabled { opacity:.84; filter:saturate(.31) }
 #seedInfo { font-size:13px; color:var(--pale) }
+#quickGuide { font-size:14px; font-weight:500; color:var(--cream); gap:7px }
+#quickGuide i { width:18px; font:700 13px/16px Georgia,serif; border:1px solid #dfc891ab; border-radius:50%; color:var(--gold) }
+#seedInfo:has(+#quickGuide)::after { content:""; width:1px; height:15px; background:var(--rule); margin-left:6px }
 #storageNote { position:fixed; z-index:5; left:50%; transform:translateX(-50%); top:var(--head); font-size:13px; width:max-content; max-width:94%; background:#432432f2; border:1px solid #ffd58f; padding:7px 16px; text-align:center; color:#fff0c9 }
 @media(max-width:950px) {
   #clock>span { display:block; margin:0 }
@@ -234,6 +237,7 @@ svg { flex:none; vertical-align:middle }
   #command .minor { min-height:36px }
   #command label,#padList { font-size:14px }
   #seedInfo { font-size:12px }
+  #quickGuide { font-size:13px; gap:5px }
   #launch[data-title]:not([data-title="迎战"]) { min-width:96px; font-size:14px }
 }
 @media(max-width:374px) {
@@ -242,10 +246,13 @@ svg { flex:none; vertical-align:middle }
   #units #exchange { width:30px }
   #actions { gap:5px }
   #prep { padding:0 8px; font-size:13px }
-  #vitals .vital { width:101px }
+  #vitals .vital { width:101px; grid-template-columns:17px 1fr auto; column-gap:2px }
   .vital b { font-size:12px }
   #transport { gap:2px }
   #forecast { left:51.5% }
+  #command:has(#quickGuide) { gap:6px }
+  #command:has(#quickGuide) #undoPick { padding-inline:7px }
+  #command:has(#quickGuide) #seedInfo .glyph { display:none }
 }
 @media(max-height:510px) and (orientation:landscape) {
   #clock>span { display:block; margin:0; text-align:right }
@@ -268,9 +275,18 @@ svg { flex:none; vertical-align:middle }
   #launch { min-width:86px; font-size:14px }
   #modes button { font-size:13px; padding:0 9px }
   #records .glyph { display:none }
-  #vitals .vital { width:106px }
+  #vitals .vital { width:115px; grid-template-columns:19px 1fr auto; column-gap:3px }
+  #vitals .vital b { font-size:13px }
   #waveLine { display:none }
   #transport { flex-wrap:nowrap }
+  #command:has(#quickGuide) { gap:6px }
+  #command:has(#quickGuide) #seedInfo .glyph { display:none }
+  #quickGuide { font-size:12px }
+}
+@media(min-width:711px) and (max-width:780px), (max-height:510px) and (max-width:600px) and (orientation:landscape) {
+  #command:has(#quickGuide) :is(#undoPick,#seedInfo) .glyph { display:none }
+  #command:has(#quickGuide) { gap:6px }
+  #quickGuide { font-size:12px }
 }
 dialog { color:var(--cream); max-width:100%; max-height:100%; padding:0; border:0; margin:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#917552 #09203c }
 dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
@@ -333,6 +349,22 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .keys>div { display:flex; align-items:center; gap:12px; padding:6px 0; font-size:14px; color:var(--pale) }
 .keys dt { width:82px; flex:none }
 .keys dd { margin:0 }
+.bridgeGuide { list-style:none; margin:0; padding:0 }
+.bridgeGuide li { display:flex; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid #82a1c632 }
+.bridgeGuide li:first-child { padding-top:0 }
+.bridgeGuide i { display:flex; flex:none; justify-content:center; color:var(--cyan); width:60px; font-size:28px }
+.bridgeGuide i .seal+.seal { margin-left:-12px; margin-top:12px }
+.bridgeGuide li:last-child i { color:var(--gold) }
+.bridgeGuide strong { color:var(--cream); font-size:16px }
+#sheetBody .bridgeGuide p { margin:5px 0 0; line-height:1.65 }
+#hideGuide { font-size:13px; color:var(--pale); padding:0 8px }
+@media(max-width:374px) {
+  .bridgeGuide li { gap:10px }
+  .bridgeGuide i { width:46px; font-size:22px }
+  .bridgeGuide i .seal { width:29px; height:29px }
+  #sheetBody .bridgeGuide p { font-size:13px }
+  #backToBridge { padding-inline:15px; min-height:44px }
+}
 kbd { background:#0a1731; padding:3px 8px; border:1px solid #596d8e; border-radius:4px; color:var(--cream); font-size:13px }
 .pairChoice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 10px }
 #sheet[data-view=odds] .setting { grid-template-columns:54px minmax(0,1fr) }
@@ -13718,9 +13750,11 @@ const TrialHUD = (() => {
         $('clearUnit').onclick=()=>app.select('')
       } else if (app.growth()) {
         box.innerHTML=(j.picks.length?'<button id="undoPick" class="minor">'+icon('back')+'改选</button>':'')+
-          '<button id="seedInfo" title="查看本局设置">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'
+          '<button id="seedInfo" title="查看本局设置">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'+
+          TrialPanels.hint(app)
         if ($('undoPick')) $('undoPick').onclick=app.rechoose
         $('seedInfo').onclick=app.settings
+        if ($('quickGuide')) $('quickGuide').onclick=()=>TrialPanels.guide(app)
       } else box.innerHTML='<button id="bench" class="minor">'+icon('cards')+'对照</button>'
     } else if (t) {
       box.innerHTML='<button class="minor" id="toggleHold"></button><button class="minor" id="single">单发</button>'+
@@ -14001,9 +14035,46 @@ const TrialPanels = (() => {
     }
     deck()
   }
+  let hints=TrialStorage.read('hints',value=>{
+    if (typeof value!=='boolean') throw Error('未知提示设置')
+    return value
+  },()=>true)
+  function showHints(app,value) {
+    hints=value
+    TrialStorage.write('hints',value)
+    if (app.growth() && app.phase()==='deploy' && !TrialSurface.tower()) TrialHUD.commands(app)
+  }
+  function hint(app) {
+    if (!hints || app.phase()!=='deploy') return ''
+    const line=['守住这潮，三选一','可换位，再守一潮','守住最后一潮'][app.journey().picks.length]
+    return '<button id="quickGuide" aria-label="'+line+'。查看守桥要领" aria-haspopup="dialog">'+
+      '<span>'+line+'</span><i aria-hidden="true">?</i></button>'
+  }
+  function guide(app) {
+    const j=app.journey(), items=j.picks.map(id=>K.parts[id].name)
+    const picked=items.length?'已领'+items.join('、')+'。点菱形图标看效果。':''
+    const rules=items.length===2?'这一潮守住就通关。':'前两潮守住后，各从三件强化中选一件。'
+    const row=(icon,title,body)=>'<li><i>'+icon+'</i><div><strong>'+title+'</strong><p>'+body+'</p></div></li>'
+    open('守桥要领','<ul class="bridgeGuide">'+
+      row(A.icon('health'),'守住星核 · '+G.core(j)+' / '+G.capacity,
+        '漏过桥的敌人会损耗星核。三潮共用这些耐久，归零就失守。折墙每潮重建。')+
+      row(Seals.face('rail')+Seals.face('mortar'),'布防，再迎战',
+        '拖动双弩或抛石台换位，也可以原地迎战。开战后工事自动攻击，点敌人集火。')+
+      row(A.icon('cards'),'强化 · '+items.length+' / 2',picked+rules)+'</ul>'+
+      '<div class="buttons"><button id="hideGuide" title="可从试炼设置恢复">隐藏布防提示</button>'+
+      '<button id="backToBridge" class="primary">返回桥面</button></div>','guide')
+    $('backToBridge').onclick=close
+    $('hideGuide').onclick=()=>{
+      close()
+      showHints(app,false)
+      $('launch').focus({preventScroll:true})
+      app.notice('可在试炼设置中重新打开布防提示')
+    }
+  }
   function options(app) {
     open('试炼设置','<div class="settings">'+
       select('theme','战场背景',Realms.labels,Realms.id())+
+      select('guideSetting','布防提示',{on:'显示守桥要领',off:'隐藏'},hints?'on':'off')+
       '<label class="setting"><span>音量</span><span class="seedField"><input id="volume" type="range" min="0" max="100" value="'+
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
@@ -14014,6 +14085,7 @@ const TrialPanels = (() => {
         '<div><dt><kbd>'+key+'</kbd></dt><dd>'+action+'</dd></div>').join('')+
       '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>','options')
     $('theme').onchange=()=>{Realms.choose($('theme').value);app.draw()}
+    $('guideSetting').onchange=()=>showHints(app,$('guideSetting').value==='on')
     $('volume').oninput=()=>{
       const n=$('volume').valueAsNumber
       $('volumeValue').textContent=n
@@ -14023,7 +14095,7 @@ const TrialPanels = (() => {
     }
     $('volume').onchange=()=>Chimes.interact('tap')
   }
-  return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,
+  return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,hint,guide,
     range:app=>TrialRange.open(app),compare:app=>TrialRange.compare(app),
     records:app=>TrialJournal.open(app),review:app=>TrialJournal.review(app)}
 })()

@@ -11,7 +11,7 @@ const rules=tests(`kit run parts study bench supply growth session edit archive
   page odds odds-report choice paths timing timing-report
   pair next next-report trace history suite`,'trials-')
 const browser=tests(`surface play setup range journal odds-play choice-play command watch params
-  checkpoints storage presets practice timing-play pair-play next-play trace-play history-play`,'trials-')
+  checkpoints storage presets practice timing-play pair-play next-play trace-play history-play first-play`,'trials-')
 const baseline=[
   ...builds(['bridge.cjs','story/build.cjs','studies/art/build.cjs']),
   ...tests(`lab branches physics-replay crossing crossing-mage crossing-sound

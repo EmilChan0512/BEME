@@ -131,9 +131,46 @@ const TrialPanels = (() => {
     }
     deck()
   }
+  let hints=TrialStorage.read('hints',value=>{
+    if (typeof value!=='boolean') throw Error('未知提示设置')
+    return value
+  },()=>true)
+  function showHints(app,value) {
+    hints=value
+    TrialStorage.write('hints',value)
+    if (app.growth() && app.phase()==='deploy' && !TrialSurface.tower()) TrialHUD.commands(app)
+  }
+  function hint(app) {
+    if (!hints || app.phase()!=='deploy') return ''
+    const line=['守住这潮，三选一','可换位，再守一潮','守住最后一潮'][app.journey().picks.length]
+    return '<button id="quickGuide" aria-label="'+line+'。查看守桥要领" aria-haspopup="dialog">'+
+      '<span>'+line+'</span><i aria-hidden="true">?</i></button>'
+  }
+  function guide(app) {
+    const j=app.journey(), items=j.picks.map(id=>K.parts[id].name)
+    const picked=items.length?'已领'+items.join('、')+'。点菱形图标看效果。':''
+    const rules=items.length===2?'这一潮守住就通关。':'前两潮守住后，各从三件强化中选一件。'
+    const row=(icon,title,body)=>'<li><i>'+icon+'</i><div><strong>'+title+'</strong><p>'+body+'</p></div></li>'
+    open('守桥要领','<ul class="bridgeGuide">'+
+      row(A.icon('health'),'守住星核 · '+G.core(j)+' / '+G.capacity,
+        '漏过桥的敌人会损耗星核。三潮共用这些耐久，归零就失守。折墙每潮重建。')+
+      row(Seals.face('rail')+Seals.face('mortar'),'布防，再迎战',
+        '拖动双弩或抛石台换位，也可以原地迎战。开战后工事自动攻击，点敌人集火。')+
+      row(A.icon('cards'),'强化 · '+items.length+' / 2',picked+rules)+'</ul>'+
+      '<div class="buttons"><button id="hideGuide" title="可从试炼设置恢复">隐藏布防提示</button>'+
+      '<button id="backToBridge" class="primary">返回桥面</button></div>','guide')
+    $('backToBridge').onclick=close
+    $('hideGuide').onclick=()=>{
+      close()
+      showHints(app,false)
+      $('launch').focus({preventScroll:true})
+      app.notice('可在试炼设置中重新打开布防提示')
+    }
+  }
   function options(app) {
     open('试炼设置','<div class="settings">'+
       select('theme','战场背景',Realms.labels,Realms.id())+
+      select('guideSetting','布防提示',{on:'显示守桥要领',off:'隐藏'},hints?'on':'off')+
       '<label class="setting"><span>音量</span><span class="seedField"><input id="volume" type="range" min="0" max="100" value="'+
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
@@ -144,6 +181,7 @@ const TrialPanels = (() => {
         '<div><dt><kbd>'+key+'</kbd></dt><dd>'+action+'</dd></div>').join('')+
       '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>','options')
     $('theme').onchange=()=>{Realms.choose($('theme').value);app.draw()}
+    $('guideSetting').onchange=()=>showHints(app,$('guideSetting').value==='on')
     $('volume').oninput=()=>{
       const n=$('volume').valueAsNumber
       $('volumeValue').textContent=n
@@ -153,7 +191,7 @@ const TrialPanels = (() => {
     }
     $('volume').onchange=()=>Chimes.interact('tap')
   }
-  return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,
+  return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,hint,guide,
     range:app=>TrialRange.open(app),compare:app=>TrialRange.compare(app),
     records:app=>TrialJournal.open(app),review:app=>TrialJournal.review(app)}
 })()
