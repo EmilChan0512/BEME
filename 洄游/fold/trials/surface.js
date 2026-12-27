@@ -27,9 +27,10 @@ const LabInspect = {current:()=>TrialSurface.enemy(),mark(){}}
 
 const TrialSurface = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const target = {tower:'',enemy:0}
+  const target = {tower:''}
   const tower = ()=>target.tower && stage ? Bridge.on(stage,target.tower) : null
-  const enemy = ()=>target.enemy && stage ? stage.enemies.find(e=>e.id===target.enemy) : null
+  // Focusing a foe is a recorded battle command, independent of inspecting a tower.
+  const enemy = ()=>stage?.labFocus ? stage.enemies.find(e=>e.id===stage.labFocus && e.hp) : null
   let box,base,zoom=1,dx=0,dy=0
   function fit(clear=false) {
     if (clear) { zoom=1; dx=dy=0 }
@@ -70,9 +71,8 @@ const TrialSurface = (() => {
     zoom=next
     apply()
   }
-  function select(id='',foeID=0) {
+  function select(id='') {
     target.tower=id
-    target.enemy=foeID
     lastDraw=-1e3
   }
   function set(s) {

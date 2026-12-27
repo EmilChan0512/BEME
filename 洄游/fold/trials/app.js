@@ -145,8 +145,22 @@ const TrialsApp = (() => {
     if (!live()) return
     if (id===stage.labFocus) id=0
     if (act({type:'focus',id})) {
-      Field.select('',id)
+      if (id) Chimes.interact('focus')
+    }
+  }
+  function cycle(back=false) {
+    if (!live()) return
+    const list=stage.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
+    if (!list.length) return
+    const at=list.findIndex(e=>e.id===stage.labFocus)
+    const index=at<0?(back?list.length-1:0):(at+(back?-1:1)+list.length)%list.length
+    if (at!==index) target(list[index].id)
+  }
+  function automatic() {
+    if (!live() || stage.lab.rune==='none') return
+    if (act({type:'auto',on:!stage.lab.magic.auto})) {
       Hud.commands(app)
+      if (Field.tower()) notice(stage.lab.magic.auto?'自动施法已开':'已改为手动施法')
     }
   }
   function perform() {
@@ -263,10 +277,11 @@ const TrialsApp = (() => {
     }
     requestAnimationFrame(frame)
   }
-  const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,
+  const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,cycle,automatic,
     speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
   $('launch').onclick=perform
+  $('release').onclick=()=>target(0)
   $('exchange').onclick=()=>move('rail',plan().mortar)
   for (const k of ['rail','mortar']) $(k).onclick=()=>select(Field.tower()?.k===k?'':k)
   $('speed').onclick=()=>{

@@ -121,8 +121,10 @@ const TrialControls = (() => {
         '1':()=>$('rail').click(),'2':()=>$('mortar').click(),
         'x':()=>$('speed').click(),'f':()=>field.fit(true),
         'q':()=>$('launch').click(),'.':()=>{if (!$('step').hidden) $('step').click()},
+        'a':app.automatic,'e':()=>app.cycle(e.shiftKey),
         'escape':()=>{
-          if (field.tower() || field.enemy()) app.select('')
+          if (field.tower()) app.select('')
+          else if (field.enemy()) app.target(0)
           else if (app.live()) app.pause()
         },
       }[key]

@@ -1,6 +1,8 @@
 .pack,.buttons,.increase { display:inline-flex; align-items:center; gap:6px }
 .buttons { gap:12px; justify-content:center; flex-wrap:wrap }
 .vital.critical { color:#ff8a78 }
+#release { color:var(--gold); font-size:13px; background:#0a1733ea; border:1px solid var(--rule); border-radius:5px; padding:3px 10px; gap:8px; justify-content:space-between }
+#release span:last-child { font-size:20px }
 #game button,#game select { pointer-events:auto }
 #command label { display:flex; align-items:center; gap:10px; pointer-events:auto }
 #padList { min-height:38px; background:#0a1e3dee; color:#e3f8ff; padding:0 8px; border:1px solid #7dbaca; border-radius:4px }
@@ -22,6 +24,7 @@
   #command .minor { padding:0 9px }
 }
 @media(max-width:710px) {
+  #release { font-size:12px; padding:3px 7px; min-height:36px }
   #clock { top:calc(var(--head) + 96px); right:12px; width:104px; font-size:11px; line-height:1.45 }
   #enemies .pack { gap:2px }
   #transport { max-width:90px; flex-wrap:wrap; justify-content:flex-end }
@@ -49,6 +52,7 @@
   #forecast { left:51.5% }
 }
 @media(max-height:510px) and (orientation:landscape) {
+  #release { font-size:11px; padding:2px 6px; min-height:32px }
   #clock { top:calc(var(--head) + 55px); right:var(--side); width:107px; font-size:11px }
   #belt { left:var(--side); transform:none; top:calc(var(--head) + 76px); bottom:auto; gap:4px }
   #belt .gem { width:27px; height:27px }

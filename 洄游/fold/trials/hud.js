@@ -64,7 +64,7 @@ const TrialHUD = (() => {
     tick(app)
   }
   function commands(app) {
-    const r=app.run(), t=Field.tower(), e=Field.enemy(), box=$('command')
+    const r=app.run(), t=Field.tower(), box=$('command')
     const live=app.live(), j=app.state().growth.journey
     for (const k of ['rail','mortar']) $(k).setAttribute('aria-pressed',String(t?.k===k))
     if (!live) {
@@ -91,14 +91,11 @@ const TrialHUD = (() => {
       $('single').onclick=()=>app.act({type:'single',tower:t.k})
       $('clearUnit').onclick=()=>app.select('')
       set('toggleHold',(r.held[t.k]?'恢复':'停火')+' · '+unit(t.k))
-    } else if (e) {
-      box.innerHTML='<span id="targetHP"></span><button class="minor" id="release">取消集火</button>'
-      $('release').onclick=()=>app.target(0)
     } else if (stage.lab.rune!=='none') {
       box.innerHTML='<button class="minor" id="automatic"></button>'
-      $('automatic').onclick=()=>{
-        if (app.act({type:'auto',on:!stage.lab.magic.auto})) commands(app)
-      }
+      $('automatic').onclick=app.automatic
+      $('automatic').setAttribute('aria-pressed',String(stage.lab.magic.auto))
+      $('automatic').title='切换自动施法 · A'
       set('automatic',stage.lab.magic.auto?'自动施法 · 开':'自动施法 · 关')
     } else box.innerHTML='<span>点敌人集火 · 点工事控火</span>'
     if ($('bench')) $('bench').onclick=app.compare
@@ -114,11 +111,14 @@ const TrialHUD = (() => {
     const ice = stage.enemies.filter(e=>e.iced && e.hp)
     if (ice.length) {
       const e = ice.find(q=>q.id===stage.labFocus) || ice[0]
-      return {name:'破冰',enabled:true,kind:'shatter',id:e.id}
+      return {name:'破冰 #'+e.id,enabled:true,kind:'shatter',id:e.id}
     }
     const wait = Math.max(stage.seal.next,stage.seal.until)-stage.t
-    const enabled=Magic.canCast(stage)
-    return {name:wait>0?wait.toFixed(1)+' 秒':stage.lab.rune==='star'?'升空':'冰封',enabled,kind:'cast'}
+    const targets=wait>0?[]:Magic.targets(stage)
+    const enabled=Magic.canCast(stage,false,targets)
+    const name=wait>0?(Math.ceil(wait*10)/10).toFixed(1)+' 秒':
+      !enabled?'等入阵':(stage.lab.rune==='star'?'升空 ':'冰封 ')+targets.length+' 只'
+    return {name,enabled,kind:'cast'}
   }
   function tick(app) {
     const r=app.run(), live=app.live(), wall=Bridge.on(stage,'wall')
@@ -137,12 +137,20 @@ const TrialHUD = (() => {
       btn.innerHTML='<span>'+action.name+'</span>'+icon(action.kind==='start'?'play':action.kind==='focus'?'target':'magic')
     }
     btn.disabled=!action.enabled
+    const e=live && Field.enemy()
+    show('release',!!e)
+    if (e) {
+      const text=foe[e.k].name+' #'+e.id+' · '+Math.ceil(e.hp)+' / '+e.max
+      set('targetHP',text)
+      $('release').setAttribute('aria-label','取消集火 · '+text)
+    }
     if (!live) return
     set('clock',(app.paused()?'已暂停　':'')+(r.frame/60).toFixed(1)+' 秒　余敌 '+(stage.queue.length+stage.enemies.length)+'　漏伤 '+stage.stats.leaks)
-    if ($('single')) $('single').disabled=!R.ready(r,Field.target.tower)
-    const e = Field.enemy()
-    if ($('targetHP') && e) set('targetHP',foe[e.k].name+' '+Math.ceil(e.hp)+' / '+e.max)
-    if (Field.target.enemy && !e) { Field.select(); commands(app) }
+    if ($('single')) {
+      const key=Field.target.tower, ready=R.ready(r,key), cd=Field.tower()?.cd||0
+      $('single').disabled=!ready
+      set('single',ready?'单发':!r.held[key]?'先停火':cd>0?(Math.ceil(cd*10)/10).toFixed(1)+' 秒':'等入射程')
+    }
     for (const id of ['rail','mortar']) $(id).classList.toggle('held',r.held[id])
   }
   return {init,top,state,commands,tick,spell,audio}
