@@ -1,10 +1,10 @@
 const {launch,makeOutput}=require('./browser.cjs')
 const path=require('node:path'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url')
 const out=makeOutput('bridge-play')
-const url=pathToFileURL(path.resolve(__dirname,'../../折阵·断桥.html')).href
+const url=pathToFileURL(path.resolve(process.argv[2]||path.join(__dirname,'../../折阵·断桥.html'))).href
 console.log(out)
 launch(async ({p,tap,hit,size,pos,shot})=>{
- await p.goto(url)
+ await p.goto(process.argv[2]?url+'#mine':url)
  const spot=async id=>hit(...await p.evaluate(k=>{const a=Bridge.pad(stage,k);return [a.x,a.y,a.z]},id))
  const build=async(id,k)=>{await spot(id);await tap('build',k);assert.equal(await p.evaluate(x=>Bridge.on(stage,x)?.k,id),k)}
  const wait=phase=>p.waitForFunction(k=>stage.phase===k,phase,{timeout:18000})
@@ -56,6 +56,6 @@ launch(async ({p,tap,hit,size,pos,shot})=>{
   await shot(out,'won-'+map)
  }
  assert.equal(await p.evaluate(()=>localStorage.getItem('campaign-check')),'untouched')
- assert.equal(await p.evaluate(()=>gl?.getError()||0),0)
+ assert.equal(await p.evaluate(()=>gl instanceof CanvasRenderingContext2D?Number(gl.isContextLost()):gl?.getError()||0),0)
  console.log('离线双图六波通关、重布、撤销、续玩、暂停收桥、跨层拖动与触控通过')
 }).catch(e=>{console.error(e);process.exitCode=1})

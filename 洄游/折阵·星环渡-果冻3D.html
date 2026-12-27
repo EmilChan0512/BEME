@@ -16741,7 +16741,8 @@ const Game=(()=>{
  function dialog(title,msg,actions,mode='menu'){
   Premiere.finish()
   Orders.cancel();paused=true;Chimes.hush()
-  Interlude.open({title,mode,msg,actions,label:practice?'奖励演武':'星环渡　·　第 '+(run.wave+1)+' 波',
+  const label=practice?'奖励演武':(presentation.title||'星环渡')+'　·　第 '+(run.wave+1)+' 波'
+  Interlude.open({title,mode,msg,actions,label,
    close(){paused=false;previous=0;lastDraw=-1e3}})
  }
  function reset(){

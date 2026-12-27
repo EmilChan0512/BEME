@@ -10726,7 +10726,7 @@ const VoyageUI=(()=>{
    '<label><input type="radio" name="crew" value="'+id+'" '+(id==='arc'?'checked':'')+'><span>'+icon(id)+'<b>'+formations[id].title+' · '+formations[id].name+'</b><em>'+E.pilots[id]+'</em></span></label>').join('')
   const inherited=library.size?'<label class="vInherit">传承<select id="inheritMod"><option value="">多带 3 个零件</option>'+
    [...library].map(id=>'<option value="'+id+'">'+E.mods[id][0]+' · '+E.mods[id][1]+'</option>').join('')+'</select></label>':''
-  show('断桥 · 多图远征',chart()+
+  show((presentation.title||'断桥')+' · 多图远征',chart()+
    '<div class="vCrew" role="radiogroup" aria-label="选择领队">'+crew+'</div>'+
    '<div class="vSeed"><label>种子 <input id="voyageSeed" inputmode="numeric" maxlength="10" autocomplete="off"></label>'+btn('roll',icon('swap'),'line','',false,'随机种子')+inherited+'</div>'+
    '<div id="departure" class="sub" aria-live="polite"></div><div id="departureStory" class="storySlip" aria-live="polite"></div>'+
@@ -15787,7 +15787,10 @@ const LabUI=(()=>{
    case 'labExport':{
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}))
-    link.download='折阵-'+(stage.pile?Pile.scenes[c.scene][0]:'实验参数')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);break
+    const stem=presentation.exportStem
+    const name=stem?stem+'-'+(stage.pile?c.scene:'preset'):'折阵-'+(stage.pile?Pile.scenes[c.scene][0]:'实验参数')
+    link.download=name+'.json'
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);break
    }
    case 'labImport':$('labFile').click();break
   }
@@ -16245,7 +16248,8 @@ function showOptions(id){
 function panel(title,body,closable=true){
  popup.classList.remove('atlas','journey')
  dismiss();hold=null;arenaUI.ghost=null
- $('pane').innerHTML='<div class="bar"><h2 id="panelTitle" tabindex="-1">'+title+'</h2>'+(closable?btn('close',icon('close'),'close','',false,'关闭'):'')+'</div>'+body
+ $('pane').innerHTML='<div class="bar"><h2 id="panelTitle" tabindex="-1"></h2>'+(closable?btn('close',icon('close'),'close','',false,'关闭'):'')+'</div>'+body
+ $('panelTitle').textContent=title
  if(!popup.open)popup.showModal()
  popup.scrollTop=0;$('panelTitle').focus({preventScroll:true})
 }
@@ -16274,7 +16278,7 @@ function mapsPanel(){
   const map=Terrains.maps[id]
   return btn('map',mapDiagram(id)+'<strong>0'+(i+1)+'　'+Bridge.maps[id]+'</strong><span>'+tag+'</span><small>'+(map?.note||notes[id])+'</small>','entry'+(current?' here':''),id)
  })
- panel('断桥 · 选择关卡','<div class="atlasGrid">'+entries.join('')+'</div>'+
+ panel((presentation.title||'断桥')+' · 选择关卡','<div class="atlasGrid">'+entries.join('')+'</div>'+
   '<div class="row">'+(stage.run?'':btn('restart','重开「'+Bridge.maps[stage.map]+'」','line'))+
    btn('labOpen',icon('tool')+'实验室','line')+btn(stage.run?'close':'voyage',stage.run?'返回远征':VoyageUI.label(),'solid')+'</div>')
  popup.classList.add('atlas')
@@ -16560,6 +16564,9 @@ function releaseStage(e){
  }
 }
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,releaseStage)
+// A canvas tap is handled on pointerup. Its compatibility click can otherwise
+// hit a button in the menu that just opened under the same finger.
+canvas.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 canvas.addEventListener('wheel',e=>{
  e.preventDefault()
  zoomAt(view.zoom*Math.exp(-e.deltaY*.0011),e.clientX,e.clientY)

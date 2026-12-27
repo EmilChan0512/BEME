@@ -13,7 +13,12 @@ function build(theme,{out=path.resolve(__dirname,'../..'),check=process.argv.inc
  if(!/^[a-z][a-z0-9-]*$/.test(id)||!tag||/[\\/:*?"<>|]/.test(tag+name))throw Error('Invalid theme identifier or title')
  const load=file=>read(path.resolve(dir,file))
  const join=files=>files.map(load).join('\n\n')
- const links=Object.fromEntries(Object.entries(entries).map(([entry,e])=>[entry,e.name+'-'+tag+'.html']))
+ const links=Object.fromEntries(Object.entries(entries).map(([entry,e])=>{
+  const file=theme.files?.[entry]??e.name+'-'+tag+'.html'
+  if(!/^[^\\/:*?"<>|]+\.html$/i.test(file))throw Error('Invalid entry filename')
+  return [entry,file]
+ }))
+ if(links.crossing.toLowerCase()===links.bridge.toLowerCase())throw Error('Duplicate entry filename')
  const library=(theme.license?'/*\n'+load(theme.license)+'\n*/\n':'')+join(vendor)
  const code=join(scripts)
  const adapter=read(path.join(__dirname,'runtime.js'))
@@ -25,12 +30,18 @@ function build(theme,{out=path.resolve(__dirname,'../..'),check=process.argv.inc
  for(const [entry,host] of Object.entries(entries)){
   const {html,js,css:base}=host.page({illustrations})
   const options={entry,links,assets}
+  const title=theme.titles?.[entry]
+  const slots=[]
+  if(scene.length)slots.push('createScene')
+  if(scripts.length)slots.push('...createUI()')
+  if(title)slots.push('title:'+json(title))
+  if(entry==='bridge'&&theme.files?.bridge)slots.push('exportStem:'+json(path.parse(links.bridge).name))
   const view=[
    "'use strict'",
    'const FoldProfile='+json('fold.'+id+'.'+entry+'.v1.'),
    'const FoldAppearance=(()=>{',adapter,
    'const {entry,links,assets}='+json(options),code,render,
-   'return install({'+(scene.length?'createScene,':'')+(scripts.length?'...createUI()':'')+'})',
+   'return install({'+slots.join(',')+'})',
    '})()'
   ].join('\n')
   const parts=[library,view,js].filter(Boolean)
@@ -38,10 +49,12 @@ function build(theme,{out=path.resolve(__dirname,'../..'),check=process.argv.inc
    if(/<\/script|LAB_AUDIO_BANK/i.test(block))throw Error('Unresolved inline script or sound bank')
    Function(block)
   }
-  const sheet=[theme.styles?.common,theme.styles?.[entry],base,join(css.common||[]),join(css[entry]||[])].filter(Boolean).join('\n')
+  const sheet=[theme.styles?.common,theme.styles?.[entry],theme.baseCSS!==false&&base,join(css.common||[]),join(css[entry]||[])].filter(Boolean).join('\n')
   if(/<\/style|@asset\(|ANGEL_PLATES/i.test(sheet))throw Error('Unresolved theme styles')
   // Only substitute designated HTML template slots. Scripts are opaque.
-  const body=html.replace('</title>','　'+name+'</title>')
+  const template=title==null?html.replace('</title>','　'+name+'</title>'):
+   html.replace(/<title>[^<]*<\/title>/,()=>'<title>'+title.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</title>')
+  const body=template
    .replace(/(<meta name="theme-color" content=")#[\da-f]+/i,(m,p)=>color?p+color:m)
    .replace('/* styles */',()=>sheet)
    .replace('/* scripts */',()=>parts.join('\n</script>\n<script>\n'))+'\n'

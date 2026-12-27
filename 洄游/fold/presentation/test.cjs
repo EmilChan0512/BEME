@@ -21,7 +21,9 @@ fs.writeFileSync(path.join(out,'sample.js'),`function openScene(canvas){
 async function verify(){
  const base={id:'sample',tag:'sample',dir:out,css:{common:['sample.css']}}
  const css=build(base,{out})
- const fake=build({...base,id:'probe',tag:'probe',scene:['sample.js']},{out})
+ const fake=build({...base,id:'probe',tag:'probe',scene:['sample.js'],
+  files:{crossing:'DEMO-TEST.html',bridge:'DEMO-TEST-LAB.html'},
+  titles:{crossing:'DEMO TEST',bridge:'DEMO TEST LAB'}},{out})
  for(const [entry,file] of Object.entries(css)){
   const {js}=require(entry==='crossing'?'../story/build.cjs':'../studies/art/build.cjs').page()
   for(const name of [file,fake[entry]]){
@@ -82,6 +84,38 @@ async function verify(){
    baseline=result.values
    if(!probe)scores[entry]=result.score
    else assert.deepEqual(result.score,scores[entry])
+   if(probe){
+    assert.equal(await p.title(),story?'DEMO TEST':'DEMO TEST LAB')
+    if(story){
+     await p.locator('#pause').evaluate(button=>button.click())
+     assert.match(await p.locator('#dialogKicker').innerText(),/^DEMO TEST/)
+    }else{
+     const [download]=await Promise.all([
+      p.waitForEvent('download'),
+      p.locator('[data-act=labExport]').evaluate(button=>button.click())
+     ])
+     assert.equal(download.suggestedFilename(),'DEMO-TEST-LAB-heroes.json')
+     await p.goto(url(page[entry])+'#mine')
+     await p.locator('#mapName').click()
+     assert.equal(await p.locator('#panelTitle').textContent(),'DEMO TEST LAB · 选择关卡')
+     await p.locator('#pane [data-act="voyage"]').click()
+     assert.equal(await p.locator('#panelTitle').textContent(),'DEMO TEST LAB · 多图远征')
+     // A tall build menu may place a button under the just-released finger.
+     await p.setViewportSize({width:390,height:844})
+     await p.goto(url(page[entry])+'#valley')
+     await p.reload()
+     await p.addStyleTag({content:`
+      #options:not([hidden]){position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important}
+      #options [data-arg="rail"]{position:absolute;inset:0;z-index:5;width:100%;height:100%}
+     `})
+     const pos=await p.evaluate(()=>[...screenPt(Bridge.pad(stage,'east')),stage.money])
+     await p.touchscreen.tap(pos[0],pos[1])
+     assert.equal(await p.evaluate(()=>stage.money),pos[2],'opening a menu must not purchase a tower')
+     assert.equal(await p.evaluate(()=>arenaUI.pick),'east')
+     await p.locator('#options [data-arg="rail"]').tap()
+     assert.equal(await p.evaluate(()=>Bridge.on(stage,'east')?.k),'rail')
+    }
+   }
   }
  })
  console.log('CSS-only and scene-only extensions, unmodified application, immutable display frames, independent storage ✓')

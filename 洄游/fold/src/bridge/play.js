@@ -204,7 +204,8 @@ function showOptions(id){
 function panel(title,body,closable=true){
  popup.classList.remove('atlas','journey')
  dismiss();hold=null;arenaUI.ghost=null
- $('pane').innerHTML='<div class="bar"><h2 id="panelTitle" tabindex="-1">'+title+'</h2>'+(closable?btn('close',icon('close'),'close','',false,'关闭'):'')+'</div>'+body
+ $('pane').innerHTML='<div class="bar"><h2 id="panelTitle" tabindex="-1"></h2>'+(closable?btn('close',icon('close'),'close','',false,'关闭'):'')+'</div>'+body
+ $('panelTitle').textContent=title
  if(!popup.open)popup.showModal()
  popup.scrollTop=0;$('panelTitle').focus({preventScroll:true})
 }
@@ -233,7 +234,7 @@ function mapsPanel(){
   const map=Terrains.maps[id]
   return btn('map',mapDiagram(id)+'<strong>0'+(i+1)+'　'+Bridge.maps[id]+'</strong><span>'+tag+'</span><small>'+(map?.note||notes[id])+'</small>','entry'+(current?' here':''),id)
  })
- panel('断桥 · 选择关卡','<div class="atlasGrid">'+entries.join('')+'</div>'+
+ panel((presentation.title||'断桥')+' · 选择关卡','<div class="atlasGrid">'+entries.join('')+'</div>'+
   '<div class="row">'+(stage.run?'':btn('restart','重开「'+Bridge.maps[stage.map]+'」','line'))+
    btn('labOpen',icon('tool')+'实验室','line')+btn(stage.run?'close':'voyage',stage.run?'返回远征':VoyageUI.label(),'solid')+'</div>')
  popup.classList.add('atlas')
@@ -519,6 +520,9 @@ function releaseStage(e){
  }
 }
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,releaseStage)
+// A canvas tap is handled on pointerup. Its compatibility click can otherwise
+// hit a button in the menu that just opened under the same finger.
+canvas.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 canvas.addEventListener('wheel',e=>{
  e.preventDefault()
  zoomAt(view.zoom*Math.exp(-e.deltaY*.0011),e.clientX,e.clientY)

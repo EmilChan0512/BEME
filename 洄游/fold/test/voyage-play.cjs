@@ -2,7 +2,7 @@
 const {launch,makeOutput}=require('./browser.cjs')
 const {orders,gates,parse,choose}=require('./voyage-sweep.cjs')
 const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=require('node:assert/strict')
-const out=makeOutput('voyage'),url=pathToFileURL(path.resolve(__dirname,'../../折阵·断桥.html')).href
+const out=makeOutput('voyage'),url=pathToFileURL(path.resolve(process.argv[2]||path.join(__dirname,'../../折阵·断桥.html'))).href
 console.log(out)
 launch(async({p,hit,tap,size,shot})=>{
  await p.goto(url+'#mine')

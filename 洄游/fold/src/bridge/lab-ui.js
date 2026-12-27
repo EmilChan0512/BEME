@@ -563,7 +563,10 @@ const LabUI=(()=>{
    case 'labExport':{
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}))
-    link.download='折阵-'+(stage.pile?Pile.scenes[c.scene][0]:'实验参数')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);break
+    const stem=presentation.exportStem
+    const name=stem?stem+'-'+(stage.pile?c.scene:'preset'):'折阵-'+(stage.pile?Pile.scenes[c.scene][0]:'实验参数')
+    link.download=name+'.json'
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);break
    }
    case 'labImport':$('labFile').click();break
   }

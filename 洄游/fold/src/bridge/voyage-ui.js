@@ -86,7 +86,7 @@ const VoyageUI=(()=>{
    '<label><input type="radio" name="crew" value="'+id+'" '+(id==='arc'?'checked':'')+'><span>'+icon(id)+'<b>'+formations[id].title+' · '+formations[id].name+'</b><em>'+E.pilots[id]+'</em></span></label>').join('')
   const inherited=library.size?'<label class="vInherit">传承<select id="inheritMod"><option value="">多带 3 个零件</option>'+
    [...library].map(id=>'<option value="'+id+'">'+E.mods[id][0]+' · '+E.mods[id][1]+'</option>').join('')+'</select></label>':''
-  show('断桥 · 多图远征',chart()+
+  show((presentation.title||'断桥')+' · 多图远征',chart()+
    '<div class="vCrew" role="radiogroup" aria-label="选择领队">'+crew+'</div>'+
    '<div class="vSeed"><label>种子 <input id="voyageSeed" inputmode="numeric" maxlength="10" autocomplete="off"></label>'+btn('roll',icon('swap'),'line','',false,'随机种子')+inherited+'</div>'+
    '<div id="departure" class="sub" aria-live="polite"></div><div id="departureStory" class="storySlip" aria-live="polite"></div>'+

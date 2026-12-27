@@ -1,0 +1,319 @@
+body.laboratory{--deck:clamp(320px,26.5vw,380px);--gap:12px;--rail:calc(var(--deck) + 32px);--ivory:#f6dfa9;--btn:linear-gradient(150deg,#233037,#111a1e);font-size:13px;font-variant-numeric:tabular-nums}
+.laboratory .frieze{inset:7px}.laboratory .frieze i{width:24px;height:24px}
+.laboratory :is(button,a){gap:5px;padding:7px 10px;box-shadow:inset 0 0 0 1px #0006;white-space:nowrap;min-width:0}
+.laboratory button:not(.primary,.solid){background:var(--btn);border-color:#9c794980}
+.laboratory button:is([aria-pressed=true],[aria-expanded=true],.active,.chosen,.ready){background:linear-gradient(#8b4b28,#5e2a18);border-color:#dfb765;box-shadow:inset 0 0 12px #ffd06416;color:#fff4d8}
+.laboratory button:disabled{opacity:.52}
+.laboratory :is(select,input[type=number]){max-width:100%;min-width:0;color:#ffedc8;border:1px solid #796241;background:#111b20;border-radius:1px;padding:4px 5px}
+.laboratory :is(input[type=checkbox],input[type=range]){min-width:0;cursor:pointer;margin:0}
+.laboratory input[type=checkbox]{width:15px;height:15px}
+.laboratory input[type=range]{width:100%;height:19px}
+.laboratory input[type=number]{width:59px;font-size:12px}
+.laboratory .icon{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;color:#f2c373}
+.laboratory .icon.shape{fill:#dab674;stroke-width:1.2}
+.laboratory :is(#labDesk,#labReport,#heroStrip,.labToolbar,#labInspect,#options,#dialog,#omen,#phaseBar){background:var(--panel);box-shadow:var(--sh);border:1px solid #b9935a}
+body.testing>:is(header,footer,#phaseBar,#readout,#omen,#shiftAction,#cargoAction,#options){display:none}
+.laboratory :is(#lab,.labScroll,#pane,#labInspect,#options){scrollbar-color:#916b3e #0c171c;scrollbar-width:thin}
+#lab{position:absolute;inset:0;pointer-events:none;z-index:2}
+#lab>:is(section,div,button){pointer-events:auto}
+#labDesk{display:flex;flex-direction:column;position:absolute;inset:16px auto 16px 16px;width:var(--deck);padding:4px;box-shadow:inset 0 0 0 2px #0f1919,inset 0 0 0 3px #896232,0 6px 24px #0104058c!important}
+#labDesk>header,#labDesk>header b,.labToolbar,.labActions,.studioBar,.labFiles,.pileStrip,.labLevels,.labExtras,.labFlags,.labScope,.labGates,.labMap,.poseDetail,.labBranches,.heroTop,.heroTimers,.labFigures,.labTitle,.heroSeek,.heroPriority,.labCheck,.labFlag,#labDesk nav,.heroSkillRow,.labChoice,.inspectHead,.inspectActions,.listenRow,.soundTabs,.mixLine,.mixSelect,.mounts{display:flex;align-items:center;gap:4px}
+#labDesk>header{flex:none;padding:9px 8px;background:linear-gradient(130deg,#281f16ea,#0f171ddb),var(--stone) center/cover;border-bottom:1px solid #916b3e;color:#ffe9bb}
+#labDesk>header b{font:600 16px var(--serif);margin-right:auto;white-space:nowrap;gap:7px}
+#labDesk>header b:before{content:'N-08';color:var(--light);font:16px var(--serif);letter-spacing:.03em}
+#labDesk>header>.icon{display:none}
+.labScroll{flex:1;padding:8px 10px 12px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.labScroll>*+*,.labScroll #labEdit>*+*,#studioEdit{margin-top:7px}
+#labDesk button,.inspectActions button,.labToolbar button{padding:6px 5px;font-size:12px}
+#labDesk .small{padding:5px}
+#labDesk button:hover{border-color:#ffdb91}
+#labDesk :is(.labActions,.labFiles,.labExtras,.labBranches,.labScope,.labLevels,.labGates,.studioBar,.labChoice,.labMap,.soundTabs,nav)>*{flex:1}
+.scenePicker,.heroList,.pileStrip,.labWave,.studioGrid,.labChoice,.labBranches,.mixSelect,.mounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.scenePicker{grid-template-columns:28px 1fr 28px}.scenePicker select{text-align:center;font-family:var(--serif);font-weight:bold;font-size:14px}
+#labDesk .scenePicker button{padding:0;font:22px var(--serif)}
+.studioGrid,.labBranches,.labChoice,.mixSelect,.mounts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.studioBar button,.labFiles button{background:#152227!important}
+.studioBar button[aria-expanded=true]{background:#562717!important}
+.poseDetail{justify-content:space-between}
+.labWave{grid-template-columns:1fr 1fr;gap:10px}
+.labValue{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 59px;gap:4px;align-items:center;margin:3px 0}
+.labValue>span,.labCheck>span,.labFlag>span{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+#labDesk button.labHelp{padding:0 2px;box-shadow:none;background:none;border:0;color:#d9aa67;font-family:var(--serif);min-width:18px}
+.labWave .labValue{grid-template-columns:minmax(0,1fr) 51px}
+.labWave .labValue>span{grid-column:span 2}
+.labNote,.heroRule,.heroBio span,.heroOutcome,.heroLog,.labCheck,.labFlag,.branchTuning,.listenRow{font-size:12px;line-height:1.52;color:#d5c9b3}
+.labNote{grid-column:1/-1;background:#463119;padding:6px}
+.labActions{padding:9px;border-top:1px solid #886d46;flex:none}
+#labDesk .labActions button{height:36px;font:600 14px var(--serif)}
+#labDesk nav{padding-top:7px;border-top:1px solid #685438}
+#labDesk nav>*{padding:6px 1px;gap:2px}
+#labDesk nav svg{display:none}
+.heroSeek>select{flex:1}.heroSeek label{white-space:nowrap;margin-right:5px}
+.heroBio{border-left:2px solid #be904b;padding:5px 8px;background:#d6913d0d}
+.heroBio b{color:#f3c488;margin-right:9px}
+.heroLabels,.heroSkillRow summary{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 48px 34px 60px;font-size:12px}
+.heroLabels{color:#dfb56f}
+.heroSkillRow{align-items:flex-start;border-bottom:1px solid #c1934736;gap:0}
+.heroSkillRow details{flex:1;min-width:0}
+.heroSkillRow summary{grid-template-columns:minmax(0,1fr) 48px 34px;min-height:28px}
+.heroSkillRow .sigil,.heroSeek svg{color:#e4bb77;margin-right:4px}
+.ultimate{color:#ee996a;font-size:10px;padding-left:4px}
+.heroPriority{width:60px;justify-content:space-between;padding-right:6px}
+#labDesk .heroPriority button{padding:3px;box-shadow:none}
+details summary{cursor:pointer;line-height:1.75;color:#ffdfa1}
+details summary:hover{color:white}
+.labTitle{color:var(--ivory);font-size:13px}
+.labTitle i{font-style:normal;color:var(--light);margin-left:5px}
+.labTitle>span{margin-left:auto}
+.heroCompare,.heroLog,#studioEdit{padding:6px;background:#101b1f}
+.heroCompare table{font-size:11px;width:100%}
+.heroCompare td{text-align:center}
+#heroHistory>div{display:flex;flex-wrap:wrap;gap:4px;padding-top:5px}
+.labToolbar{position:absolute;top:17px;right:18px;padding:6px;max-width:calc(100% - var(--rail) - 21px)}
+.labToolbar button{min-width:30px}
+#labTime{font:16px var(--serif);color:var(--light);min-width:56px;text-align:center}
+#labReport{position:absolute;left:var(--rail);bottom:17px;right:18px;padding:9px 15px}
+#labReport .small{padding:2px 6px;font-size:12px}
+.labFigures{margin:5px 0}
+.labFigures>div{flex:1;text-align:center;border-left:1px solid #b58b483b;font-size:12px;color:#dacdb4}
+.labFigures b{font:22px var(--serif);color:var(--light);margin-left:6px}
+.labFigures small{margin-left:4px;color:#b29264}
+.lastLab{color:#dfcea9;text-align:center;font-size:12px}
+#heroStrip{position:absolute;left:var(--rail);top:17px;width:clamp(285px,31vw,456px);padding:6px 10px}
+.heroMove,.heroName{font:600 14px var(--serif);padding:5px 9px!important}
+.heroHealth,.heroTimers>div{flex:1;position:relative;display:flex;justify-content:space-between;padding:1px 5px 5px;font-size:12px}
+.heroHealth{margin:0 5px}
+.heroTimers{margin:6px 0 2px}
+.heroTimers i,.heroHealth i,#remaining i,.unitLife i,.barFill{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,#946630,#f6d17c)}
+.heroHealth i{background:#de6741}
+.heroTimers .casting{color:#efbd62}
+.folded #labDesk{display:none}.folded{--rail:18px}
+.labCast{position:absolute;bottom:132px;right:20px}
+#labInspect{position:fixed;z-index:6;max-height:80vh;width:min(290px,90vw);overflow:auto;padding:14px}
+.inspectState{margin-left:auto}
+.inspectStats{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.inspectStats>div{display:flex;justify-content:space-between}
+.inspectStats b{color:var(--light)}
+.unitLife{height:5px;background:#331e15;margin:6px 0;position:relative}
+.inspectActions{flex-wrap:wrap;margin-top:8px}
+.mixLine{flex-wrap:wrap}
+.mixLine input[type=range]{flex:1}
+.listenList{max-height:215px;overflow:auto}
+.listenRow{padding:3px 0}
+.listenRow input{flex:1}.listenRow b{max-width:100px}
+.labFlags,.labCheck,.labFlag,.labExtras,.labScope{flex-wrap:wrap}
+#labDesk .labFlags button,#labDesk .labChoice button,#labDesk .labBranches button{white-space:normal}
+#labDesk .heroList button{padding:5px 1px;gap:3px}
+#labDesk .heroList svg,#labDesk .pileStrip svg{display:none}
+#labDesk [data-act=labHero]:not([data-arg=""]):before,#labDesk [data-act=labTower]:before{display:block;content:'';flex:none;width:19px;height:22px;background:var(--vanguard) 0 0/400% 300%}
+#labDesk [data-act=labTower]:before{background-image:var(--arsenal)}
+#labDesk [data-act=labHero]:nth-child(2):before,#labDesk [data-arg=mortar]:before{background-position:33.333% 0}
+#labDesk [data-act=labHero]:nth-child(3):before{background-position:66.666% 0}
+#labDesk [data-act=labHero]:nth-child(4):before,#labDesk [data-arg=wall]:before{background-position:100% 0}
+#labDesk [data-act=labHero]:nth-child(5):before,#labDesk [data-arg=bell]:before{background-position:0 50%}
+#labDesk [data-act=labHero]:nth-child(6):before,#labDesk [data-arg=saw]:before{background-position:33.333% 50%}
+#labDesk [data-act=labHero]:nth-child(7):before,#labDesk [data-arg=pod]:before{background-position:66.666% 50%}
+#labDesk [data-arg=well]:before{background-position:100% 50%}
+#labDesk .pileStrip button{gap:2px;padding:4px 1px}
+.pileStrip i{position:absolute;right:3px;top:3px;border-radius:50%;width:4px;height:4px;background:#f5bf45}
+/* Trial maps and expedition */
+#hud,#bottomBar,.tools,#devControls,#meter,#meter span,#phaseBar,.bar,.vCrew,.vStats,.vChoices,.row,.vTrail,.vMod,.ranks,.hand,.findLine,.skillLine{display:flex;gap:6px;align-items:center}
+#hud,#bottomBar{position:absolute;left:20px;right:20px;top:20px;justify-content:space-between;pointer-events:none}
+#hud>*,#bottomBar>*{pointer-events:auto}
+#meter{font:21px var(--serif);padding:0 8px;gap:13px;text-shadow:0 2px 5px black}
+#meter svg{width:20px}
+#phaseBar{position:absolute;left:21px;top:68px;padding:10px 14px;gap:14px;pointer-events:none}
+#phaseBar strong{font:600 15px var(--serif)}#forecast{color:#f7d392}
+#remaining{position:absolute;bottom:0;left:0;right:0}
+#bottomBar{top:auto;bottom:20px}
+#go{min-width:94px;font:600 17px var(--serif)}
+#trigger{min-width:150px;height:48px;font-size:16px}
+#trigger.live{background:var(--wine)}#trigger.ready{box-shadow:0 0 25px #fbb537ab}
+#readout{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);pointer-events:none;text-shadow:1px 2px 6px #000;background:#071216bb;padding:5px 9px;color:#f1d196}
+#omen{position:absolute;right:20px;top:78px;padding:12px;width:min(260px,43vw)}
+#omen span{display:block;margin:6px 0}
+#omen button{white-space:normal}
+#cargoAction,#shiftAction{position:absolute;bottom:84px;right:20px}
+#options,#dialog{padding:13px;overflow:auto;color:#f4dfb6;font-size:14px;line-height:1.7}
+#options{position:fixed;width:min(310px,92vw);max-height:calc(100vh - 128px)}
+#options button:not(.close){white-space:normal}
+#dialog{width:min(590px,94vw);max-height:87vh;padding:20px}
+#dialog.journey,#dialog.atlas{width:min(950px,94vw)}
+#dialog::backdrop{background:#08191ce0;backdrop-filter:blur(4px)}
+#dialog button{white-space:normal;margin:3px}
+.bar{justify-content:space-between;border-bottom:1px solid #99713f;padding-bottom:8px;margin-bottom:8px}
+.bar :is(h2,h3){margin:0;font-family:var(--serif)}
+#options :is(.row,.towerStats),#pane :is(.row,.vChoices,.vTrail,.vMod,.vCrew,.ranks,.hand,.skillLine){flex-wrap:wrap;margin:7px 0}
+#pane :is(h3,h4,b),#options b{color:#f3cf86}
+#pane :is(small,.sub),#options small{display:block;color:#e5d7bd;font-size:12px;font-weight:400}
+#pane p,#options p{margin:8px 0}
+#pane canvas{max-width:100%;height:auto}
+.atlasGrid,.modBook,.fieldBook,.branchTree,.vChart,.angelBook,.blueprint{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:8px}
+.mapSketch{fill:none;stroke:#e6bc74;stroke-width:2;width:46px;height:46px}.mapSketch .low{stroke:#89c9c7}
+#options [data-act=build],#pane [data-act=map]{display:flex;justify-content:flex-start;gap:7px;width:100%;margin:5px 0;text-align:left}
+#options [data-act=build] b{margin-left:auto}
+@media(max-width:1130px){
+ .withHero:not(.folded) .labToolbar{right:auto;left:var(--rail);top:95px}
+ .withHero:not(.folded) #heroStrip{width:min(435px,calc(100% - var(--rail) - 20px))}
+ #hud{flex-wrap:wrap}
+ #devControls{position:absolute;top:47px;right:0}
+ #phaseBar{top:68px}
+ .labFigures b{display:block;font-size:19px;margin:0}
+}
+@media(max-width:799px){
+ body.laboratory{--deck:calc(100vw - 24px);--rail:12px}
+ .labToolbar,.withHero:not(.folded) .labToolbar{left:12px;right:auto;top:12px;padding:4px;max-width:calc(100% - 24px);gap:3px}
+ .labToolbar button{padding:3px;min-width:25px;height:26px}
+ .labToolbar #labTime{font-size:13px;min-width:42px}
+ #heroStrip,.withHero:not(.folded) #heroStrip{width:min(424px,calc(100% - 24px));top:54px;padding:4px 7px}
+ .heroTimers{margin:2px 0 0}
+ #heroStrip button{padding:3px 5px!important}
+ #labDesk{inset:auto 12px 10px;height:min(378px,48vh)}
+ #labReport{bottom:calc(min(378px,48vh) + 16px);left:12px;right:12px;padding:6px 10px}
+ .lastLab{display:none}
+ .folded #labReport{bottom:12px}
+ .labFigures{margin:1px}.labTitle,.labFigures>div{font-size:11px}.labFigures b{font-size:16px}
+ .labCast{bottom:calc(min(378px,48vh) + 98px)}
+ .folded .labCast{bottom:100px}
+ #hud,#bottomBar{left:10px;right:10px;top:12px}
+ #hud{font-size:11px;gap:3px}
+ #hud :is(button,a),#bottomBar button{padding:5px}
+ #meter{font-size:16px;gap:6px;padding:0}
+ #devControls{top:36px}
+ #phaseBar{left:10px;top:84px;padding:5px;font-size:11px}
+ #phaseBar strong{font-size:12px}
+ #bottomBar{top:auto;bottom:12px}
+ #bottomBar .tools{gap:3px}
+ #readout{bottom:54px;font-size:12px}
+ #trigger{min-width:108px;height:38px;font-size:13px}
+ #go{font-size:13px;min-width:64px}
+ #omen{top:125px;right:9px}
+}
+@media(max-width:680px){
+ #playback{position:absolute;top:33px;left:0}
+ #devControls{top:0;flex-direction:column;align-items:stretch}
+ #phaseBar{top:79px}
+ #devControls button{font-size:10px}
+ #hud .tools{gap:3px}
+ #meter span{gap:2px}
+ #meter svg{width:16px}
+}
+@media(max-width:799px) and (max-height:700px){#labDesk{height:min(269px,41.6vh)}#labReport{bottom:calc(min(269px,41.6vh) + 12px)}}
+@media(max-height:480px){
+ body.laboratory{--deck:285px;--rail:307px}
+ #labDesk{inset:10px auto 10px 10px;height:auto}
+ #labReport{bottom:9px;left:var(--rail);padding:6px}
+ .lastLab{display:none}.labToolbar{left:var(--rail);right:auto;top:8px}
+ #heroStrip,.withHero:not(.folded) #heroStrip{top:54px}
+ .withHero:not(.folded) .labToolbar{top:8px}
+ .heroTimers{display:none}
+ #labDesk>header b:before{display:none}
+}
+.heroLabels{white-space:nowrap;letter-spacing:-.7px}.heroLabels span:last-child{font-size:11px}
+.labToolbar .icon{flex-shrink:0}
+#labDesk .heroSkillRow details[open] .labValue{grid-template-columns:1.55fr 1fr 52px}
+#labDesk .heroSkillRow details[open]{background:#e2af5109}
+@media(max-width:390px){#labDesk>header b:before{display:none}#labDesk>header{padding:6px}#labDesk .labActions button{font-size:12px}}
+/* Portrait plates and campaign atlas */
+#lab[data-portrait=mage]{--portrait:0 0}
+#lab[data-portrait=guard]{--portrait:33.333% 0}
+#lab[data-portrait=ranger]{--portrait:66.666% 0}
+#lab[data-portrait=frost]{--portrait:100% 0}
+#lab[data-portrait=smith]{--portrait:0 100%}
+#lab[data-portrait=shade]{--portrait:33.333% 100%}
+#lab[data-portrait=oath]{--portrait:66.666% 100%}
+.heroName svg{display:none}
+.heroName:before{content:'';position:absolute;left:8px;top:3px;width:51px;height:51px;background:var(--gallery) var(--portrait)/400% 200%;border:1px solid #e6bb76;border-radius:50%;box-shadow:0 0 0 2px #19110c,0 0 0 3px #8f6c3e}
+#heroStrip{padding-left:75px}
+.heroName{position:static}
+#labDesk .heroList [data-act=labHero]:not([data-arg=""]):before{background-image:var(--gallery);background-size:400% 200%;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px #ae8751}
+#labDesk [data-act=labHero]:nth-child(n+5):before{background-position-y:100%}
+#labDesk .heroList [data-act=labHero]{gap:5px}
+#labDesk .heroBio{line-height:1.55}
+.laboratory #options [data-act=build] svg:first-child{display:none}
+#options [data-act=build]:before{content:'';display:block;width:45px;height:45px;background:var(--arsenal) 0 0/400% 300%}
+#options [data-act=build][data-arg=wall]:before{background-position:100% 0}
+#options [data-act=build][data-arg=mortar]:before{background-position:33.333% 0}
+#options [data-act=build][data-arg=saw]:before{background-position:33.333% 50%}
+#options [data-act=build][data-arg=bell]:before{background-position:0 50%}
+#options [data-act=build] span{margin-right:auto}
+@media(max-width:760px),(max-height:620px){
+ #options .towerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:0}
+ #options .towerGrid [data-act=build]{gap:3px;min-height:60px;margin:0;padding:5px;font-size:13px}
+ #options .towerGrid [data-act=build]:before{flex:none;width:34px;height:34px}
+ #options .towerGrid small{font-size:11px;line-height:1.35}
+}
+#panelTitle:focus{outline:none}
+#dialog .atlasGrid{grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:5px}
+#dialog [data-act=map]{display:grid;grid-template-columns:57px 1fr auto;padding:10px;margin:0}
+#dialog [data-act=map].here{background:var(--wine)}
+.mapSketch{grid-row:span 2;overflow:hidden}
+#dialog [data-act=map] small{grid-column:2/-1}
+#dialog .vChart{display:flex;position:relative;align-items:flex-end;justify-content:space-around;height:132px;width:100%;margin-bottom:13px;border:1px solid #83633c;background:linear-gradient(#10212c3d,#031217bb),var(--hellespont) center 48%/cover}
+.vChart>svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.vChart>svg path{stroke:#f6cb80}
+.vChart>svg circle{fill:#786643}
+.vChart>svg path[fill]{fill:#f4cd8a}
+.vChart>b{padding:0 2px 6px;position:relative;font-size:12px;letter-spacing:.15em;text-shadow:0 2px 2px #000}
+#pane .vCrew{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-block:14px}
+.vCrew label{position:relative;cursor:pointer}
+.vCrew input{position:absolute;right:5px;bottom:6px;z-index:1}
+.vCrew label span{height:100%;display:block;padding:11px 26px 8px 84px;background:#1a2224;border:1px solid #81643f}
+.vCrew label span:before{content:'';position:absolute;left:10px;width:62px;height:62px;top:50%;transform:translateY(-50%);border-radius:50%;background:var(--gallery) 33.333% 0/400% 200%;border:1px solid #e6bb76}
+.vCrew label:nth-child(2) span:before{background-position:0 100%}.vCrew label:nth-child(3) span:before{background-position:66.666% 0}
+.vCrew svg{display:none}
+.vCrew label:hover span,.vCrew input:focus-visible+span{border-color:#ffeab3}
+.vCrew input:checked+span{background:linear-gradient(90deg,#752818,#311711);border-color:#efb25c}
+.vCrew b{font:600 16px var(--serif);display:block;margin-bottom:4px}
+.vCrew em{display:block;color:#ffefcc;font-size:12px;font-style:normal;line-height:1.65}
+.vSeed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}
+#voyageSeed{padding:5px 9px;width:130px;border:1px solid #996f3c;background:#0e1518;user-select:text}
+#pane .row{justify-content:flex-end}
+#pane .row button{min-height:39px}
+#pane .row button.solid{min-width:135px}
+#pane details{display:block;padding:6px 12px;border-top:1px solid #b1935544}
+#pane summary{color:#ebc889;font:600 15px/1.8 var(--serif)}
+#pane summary svg{margin-right:5px}
+#pane summary span{margin-left:8px}
+.storySlip,.inscription,.reply{color:#e2c99e;font:14px/1.7 var(--serif);padding:6px 10px;border-left:2px solid #b6823f;background:#c585410b;margin:7px 0}
+#pane .fieldEntry{display:grid;grid-template-columns:85px 1fr;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid #836d4455}
+.fieldEntry canvas,.angelPaint,.sealed{background:radial-gradient(ellipse,#774926,#0a171d);border-radius:50%;border:1px solid #ba8f50}
+.angelPaint,.sealed{width:88px;height:88px;display:grid;place-items:center}
+.sealed{font-size:30px}
+.angelPaint{background:var(--gallery) 66.667% 100%/400% 200%}
+.angelPaint.rail{background-position:100% 100%}
+.angelPage{display:flex;gap:14px;margin:11px 0;align-items:center}
+.angelPage>div:first-child{flex:none}
+.angelPage h3{margin:2px 0}
+.vChoices>button{flex:1;flex-direction:column;align-self:stretch;line-height:1.6;min-height:148px;margin:2px;font:15px/1.5 var(--text)}
+.vChoices>button>svg{font-size:25px}
+.vChoices .sub{padding:0}
+.vStats,.vTrail{gap:16px;margin-block:12px;flex-wrap:wrap}
+.vMod,.skillLine{border-top:1px solid #92693e55;padding:7px}
+.skillLine>span{flex:1}
+.vStats svg,.vMod svg{margin-right:6px}
+@media(max-width:850px){
+ #pane .vCrew{grid-template-columns:1fr}
+ .vCrew label span{padding:6px 20px 6px 65px;min-height:65px}
+ .vCrew label span:before{width:45px;height:45px;left:8px}
+ .vCrew b{font-size:14px}
+ .heroName:before{height:40px;width:40px;top:8px}
+ #heroStrip,.withHero:not(.folded) #heroStrip{padding-left:61px}
+ #pane .vChart{height:100px}
+ .vChart>b{font-size:10px;letter-spacing:0}
+ #dialog{padding:12px}
+ #pane .vChoices{display:grid;grid-template-columns:1fr}
+ .vChoices>button{min-height:75px}
+}
+@media(max-width:430px){
+ #panelTitle{font-size:clamp(16px,5vw,21px);line-height:1.35}
+ #dialog .atlasGrid [data-act=map]{grid-template-columns:42px 1fr auto;column-gap:5px;padding:8px}
+ #dialog .mapSketch{width:100%}
+ #dialog .atlasGrid strong{white-space:nowrap}
+ #dialog .atlasGrid span{font-size:12px}
+}
+@media(max-height:480px){.heroName:before{width:28px;height:28px}#heroStrip,.withHero:not(.folded) #heroStrip{padding-left:52px}}
+.vChart>svg{overflow:hidden}.vChart>svg g:first-child{opacity:.13}
+.storySlip>b{margin-right:1em}
+#labDesk .heroList [data-act=labHero]:nth-child(n+5):before{background-position-y:100%}
+@media(min-width:851px) and (max-width:1210px){#heroStrip{width:333px}.labToolbar{gap:2px}.labToolbar button{padding:5px 3px}}
