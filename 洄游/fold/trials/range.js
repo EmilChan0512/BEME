@@ -14,7 +14,7 @@ const TrialRange = (() => {
     anchor:'anchor',tether:'tether',spring:'spring',sticky:'sticky',magnet:'magnet',forge:'forge',
     threshold:'frost',breakPower:'frost',shardRadius:'frost',altitude:'star',plunge:'star',
   }
-  const display=n=>typeof n==='number'?String(+n.toFixed(5)):n
+  const Params=TrialParameters, display=Params.display
   let folded=false, current='', mobile=false
   function layout(app) {
     const small=compact()
@@ -47,12 +47,7 @@ const TrialRange = (() => {
     return +(K.value(stage.lab,key)-K.gain(app.plan().parts,key)).toFixed(8)
   }
   function control(app,key) {
-    const [label,,min,max,step]=K.controls[key]
-    const n=display(value(app,key)), gain=K.gain(app.plan().parts,key)
-    const attributes='min="'+min+'" max="'+max+'" value="'+n+'" '+(app.live() && !R.liveKeys.includes(key)?'disabled':'')
-    return '<div class="control" data-param="'+key+'"><label for="n-'+key+'">'+label+
-      (gain?' <b>+'+gain+'</b>':'')+'</label><input id="n-'+key+'" type="number" step="'+(step===1?'1':'any')+'" '+attributes+'>'+
-      '<input type="range" aria-label="'+label+'" step="'+step+'" '+attributes+'></div>'
+    return Params.row(key,value(app,key),app.plan().parts,app.live())
   }
   function section(app,id,title,keys,opened) {
     const fields=keys.filter(k=>!hiddenWhenMissing[k] || app.plan().parts.includes(hiddenWhenMissing[k]))
@@ -77,7 +72,8 @@ const TrialRange = (() => {
         '" '+(disabled?'disabled':'')+'>'+A.gem(id)+'<span>'+part.name+
         (replacement?'<small>替换'+K.parts[replacement].name+'</small>':'')+'</span></button>'
     })
-    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　17 零件</legend>'+
+    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　17 零件'+
+      (p.parts.length && !app.live()?'　·　点已装部件卸下':'')+'</legend>'+
       '<div class="tools presets">'+buttons.join('')+'</div><div class="parts">'+cards.join('')+'</div></fieldset>'+
       '<div class="descriptions">'+p.parts.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')+'</div>'
   }
@@ -110,25 +106,27 @@ const TrialRange = (() => {
     $('compareDesk').disabled=app.live()
     $('applyLast').disabled=!app.run()?.inputs.some(i=>i.command.type==='tune')
   }
-  function modify(app,input,commit) {
+  function modify(app,input,commit,exact) {
     const parent=input.closest('[data-param]')
     if (!parent || input.disabled) return
     const key=parent.dataset.param
     const number=parent.querySelector('input[type=number]'), slider=parent.querySelector('input[type=range]')
-    let n=input.valueAsNumber
+    let n=exact??input.valueAsNumber
+    if (input===slider && !commit) n=Params.snap(key,n)
     if (!K.inRange(key,n)) {
       if (!commit) { number.setAttribute('aria-invalid','true');return }
       n=value(app,key)
-    } else if (Math.abs(n-value(app,key))>1e-7) {
+    } else if (exact!==undefined || Math.abs(n-value(app,key))>1e-7) {
       if (app.live()) {
         if (!app.act({type:'tune',key,value:n})) n=value(app,key)
-        $('applyLast').disabled=false
+        $('applyLast').disabled=!app.run().inputs.some(i=>i.command.type==='tune')
       } else app.retune(K.tuned(app.plan(),key,n))
       $('quickReport').hidden=true
     }
     number.removeAttribute('aria-invalid')
     if (input!==number || commit) number.value=display(n)
-    if (input!==slider || commit) slider.value=String(n)
+    slider.value=display(n)
+    $('effective-'+key).textContent='生效值 '+display(K.value(stage.lab,key))
   }
   function init(app) {
     $('closeDesk').innerHTML=A.icon('close')
@@ -140,9 +138,19 @@ const TrialRange = (() => {
     }
     desk.addEventListener('close',()=>{ if (!desk.open) { layout(app);TrialSurface.fit() } })
     $('deskToggle').onclick=()=>open(app)
+    desk.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && desk.querySelector('.labHelp[aria-expanded=true]')) e.preventDefault()
+    },true)
+    box.addEventListener('keydown',e=>Params.keyStep(e,(key,n)=>modify(app,$('n-'+key),true,n)))
     box.addEventListener('click',e=>{
       const b=e.target.closest('button')
-      if (!b || app.live() || b.matches(':disabled')) return
+      if (!b || b.matches(':disabled')) return
+      if (b.dataset.default) {
+        const key=b.dataset.default
+        modify(app,$('n-'+key),true,Params.defaults(app.plan(),key))
+        return
+      }
+      if (app.live()) return
       if (b.dataset.part) changed(app,K.equip(app.plan(),b.dataset.part))
       if (b.dataset.preset) changed(app,{...structuredClone(app.plan()),parts:[...(K.routes[b.dataset.preset]||[])]})
     })

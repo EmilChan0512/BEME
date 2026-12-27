@@ -443,15 +443,23 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 .parts small { display:block; margin-top:3px; font-size:11px; color:#a5c1dc }
 .parts .poolCard[aria-pressed=false]:enabled .gem { filter:none; opacity:.86 }
 #rangeDesk fieldset:disabled button[aria-pressed=true] { opacity:1 }
+#rangeDesk fieldset button:disabled:not([aria-pressed=true]) { opacity:.84; color:#acc2de; background:#07132760 }
+#rangeDesk .poolCard[aria-pressed=false]:disabled .gem { opacity:.7 }
 #rangeDesk details { border-top:1px solid #6581a44d }
 #rangeDesk summary { font-weight:600; letter-spacing:.05em; padding:13px 0; cursor:pointer }
 #rangeDesk details[open] summary { color:var(--gold) }
 #rangeDesk .control { display:grid; grid-template-columns:1fr 84px; align-items:center; gap:1px 12px; margin-bottom:6px; font-size:13px }
 .control input[type=range] { width:100%; margin:0; grid-column:1 / -1; min-height:27px; accent-color:#73d5e1; cursor:pointer; touch-action:pan-y }
 .control input[type=number] { border:1px solid #54708f; background:#05112b; min-height:30px; padding:3px 6px; width:100%; border-radius:4px; font:14px Consolas,monospace; color:var(--cyan) }
-.control input:disabled,.control:has(input:disabled) label,#chooseWave:disabled { opacity:.55; cursor:default }
+.control input:disabled,.control:has(input:disabled) label,#chooseWave:disabled { opacity:.77; cursor:default }
+.paramTitle { display:flex; gap:5px; align-items:center }
+.labHelp { color:var(--cyan); width:32px; min-height:34px; font-weight:bold; font-size:15px; border-radius:4px }
+.labHelp[aria-expanded=true] { color:var(--gold); background:#c58b3a29 }
+.labNote { grid-column:1/-1; padding:10px 12px; background:#06132bd9; border-left:2px solid #7acddb; color:#d6e7f9; font-size:13px; line-height:1.7; margin:0 0 7px }
+.labNote>div { display:flex; align-items:center; justify-content:space-between; padding-top:6px; color:var(--cyan) }
+.labNote .minor { min-height:34px; padding-inline:10px; font-size:13px }
 .control input[aria-invalid=true] { color:#ffbdaf; border-color:#fa806e }
-#deskToggle { position:absolute; right:var(--side); top:calc(var(--head) + 116px); min-height:36px; padding:0 13px; font-size:13px }
+#deskToggle { position:absolute; right:var(--side); bottom:calc(var(--foot) + 18px); min-height:40px; padding:0 13px; font-size:13px }
 #sheet[data-view=compare] { width:min(94vw,790px) }
 .comparisonTabs { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:16px }
 .comparisonTabs button { font-size:14px; padding:0 10px; border-bottom:2px solid #546785; color:var(--pale) }
@@ -470,7 +478,8 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 #differences b { text-align:right; font-weight:500; color:#fff1d6 }
 @media(max-width:1090px),(max-height:610px) {
   #rangeDesk { inset:0 auto 0 0; width:min(94vw,408px); height:100%; max-height:100dvh }
-  #deskToggle { top:calc(var(--head) + 140px) }
+  #deskToggle { bottom:calc(var(--foot) + 22px) }
+  .labHelp { min-height:40px; width:40px }
   #rangeDesk>footer { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
   #rangeDesk>header { padding-top:max(10px,env(safe-area-inset-top)) }
 }
@@ -12534,6 +12543,148 @@ const Seals=(()=>{
 })()
 
 'use strict'
+// Explanations stay in the scrollable editor so they work with touch and zoom.
+const LabHelp=(()=>{
+ const notes={
+  stackLimit:'全场共用，含最底层。设为 1 就不能叠人，层数越多，轻怪越容易够到墙顶。',
+  gravity:'敌人腾空后每秒增加的下落速度。相同起跳速度下，重力越大，飞得越低、落得越快。',
+  mass:'所有敌人的质量乘以此值，重甲再乘 1.65。越重越难掀飞，同速撞墙时冲击越强。',
+  inertia:'地面敌人被震钟击飞时保留的前进速度比例。0 表示不带入，1 表示全部保留。',
+  impact:'放大落地自伤、砸伤、滑行碰撞和空中撞墙的伤害。1 为原值，0 只保留动作。',
+  radius:'敌人摔落时，以落点为中心能砸到周围地面敌人的距离，单位为格。重甲落地半径再乘 1.4。',
+  transfer:'滑行中的敌人撞上同伴时，数值越大，传给对方的冲量越大。0 关闭滑行碰撞。',
+  drag:'敌人被撞开后滑行速度衰减的快慢。数值越大，滑得越短。',
+  stride:'这种地面重甲每前进多少格重踏一次。步幅越小，落脚越频繁。每只独立累计路程。',
+  tremor:'从重甲落脚点向外量的格数。范围内的折墙会受震，轻怪可能被掀飞。越远越弱，设为 0 关闭两种效果。',
+  quake:'这种重甲落脚时对范围内折墙的基础伤害。质量越大、离墙越近，伤害越高。设为 0 仍可掀飞轻怪。',
+  shove:'这种重甲落脚时掀飞附近地面轻怪的力度。离落脚点越近，飞得越高。设为 0 仍能震伤折墙。',
+  ram:'这种地面敌人撞墙时，实际速度至少 3 格/秒且蓄力超过 25% 才能冲撞。倍率越高越伤墙，0 关闭冲撞。',
+  runup:'这种敌人从零蓄力到满力要前进的格数。距离越短，越快积满冲撞威力。',
+  recoil:'这种敌人冲撞后若墙还在，按撞击速度的多少倍弹回。弹墙分支另有反弹倍率。',
+  sway:'这种飞行敌人左右偏离航线的幅度，单位为格。越大越容易躲开直射弩箭。',
+  bob:'这种飞行敌人上下起伏的幅度，单位为格。0 表示保持飞行高度。',
+  flutter:'这种飞行敌人每秒摆动的基础频率。越大变向越快，0 让摆动停在固定位置。',
+  air:'该敌种沿空中路线飞行，地面的重踏和助跑冲撞暂停生效。',
+  pulse:'震钟敲响后，声波每秒向外扩散多少格。越快越早命中，不改变攻速和射程。下一道声波生效。',
+  lift:'原型震钟命中地面敌人时向上抛起的力度，也用于详情里的手动击飞。越大飞得越高，重甲更难抛起。',
+  lead:'双弩发射有飞行时间的弩箭时，按飞行敌人预计前进距离的百分比提前瞄准。0 瞄准原位，弹速为 0 时无效。',
+  push:'双弩命中被抛到空中的敌人时向后推的力度。每次腾空只推一次，0 关闭击退。',
+  arc:'抛石台炮弹在弹道中点额外抬高的格数。只改变弧线，不改变爆炸范围或飞行时间。',
+  gust:'抛石台爆炸时将地面敌人向外推、把悬空敌人往下砸的力度。越靠近爆心，地面推力越大。',
+  burn:'抛石台爆炸命中后，每秒对该敌人造成的灼烧伤害。设为 0 不再点燃。',
+  bleed:'飞锯命中后，敌人每移动一格受到的裂伤伤害。停在原地不扣血，0 关闭裂伤。',
+  chain:'花舱原型命中后，每次电弧能传到多少格内的另一名敌人，最多再传两次。0 关闭传导。',
+  jolt:'花舱原型命中、传导或雷引电网触发后，敌人麻痹的秒数。麻痹期间无法前进，飞行摆幅也会减小。',
+  count:'本次出场的敌人总数，包含混编敌人。',
+  spacing:'相邻两名敌人出场相隔的秒数。越小，队伍越密集。',
+  every:'每隔这么多只就把其中最后一只换成混编敌人。例如设为 5，第 5、10、15 只都会替换。',
+  support:'启用后，在主塔旁放置一座辅助双弩。总伤害包含它的输出。',
+  opening:'本场开战后，这座塔最早可以第一次开火的秒数。开火后再改，下次试打生效。',
+  height:'折墙顶端离地的格数。轻怪叠得够高就能攀越，腾空敌人低于墙顶时会撞墙。',
+  damage:'当前等级的单次基础伤害，实际伤害还受命中方式、目标和分支效果影响。',
+  rate:'每秒的基础开火次数。实际开火还需要有可攻击的目标。',
+  range:'从塔到目标的最大作用距离，单位为格。回收井在这个范围内收集残片。',
+  aimed:'双弩俯射或对空射击时每次命中的基础伤害。',
+  width:'攻击轨迹的判定半径，单位为格。数值越大，偏离轨迹的敌人也越容易被命中。',
+  blades:'飞锯原型每轮发射的锯片数量，单片往返各可命中一次。',
+  delay:'同一轮相邻两片飞锯发射的时间差，单位为秒。',
+  spread:'一轮飞锯的散射角度，单位为弧度。数值越大，覆盖越宽。',
+  blast:'抛石台炮弹落点周围的爆炸半径，单位为格。',
+  blind:'离抛石台不足这个格数的敌人不能被选为炮击目标。',
+  fuse:'抛石台锁定落点后，炮弹飞出前等待的秒数。',
+  slow:'震钟命中后，敌人减速持续的秒数。',slowPct:'震钟命中后，敌人移速降低的百分比。',
+  stun:'命中后让敌人眩晕的秒数。0 表示不附加眩晕。',
+  guard:'折墙受到攻击、重踏或地面冲撞时减免的伤害百分比。',
+  crash:'腾空敌人撞上折墙时，墙减免的伤害百分比。',
+  scrap:'回收范围内每击败一名普通敌人获得的残片数。',heavyScrap:'回收范围内每击败一名重甲敌人获得的残片数。',
+  per:'回收井每兑换一个零件或触发一次分支能力需要的残片数。',cap:'原型回收井在这次试打中最多兑换的零件数。',
+  cost:'建造或升至当前等级需要的零件数，用于统计累计造价。',
+  speed:'该敌种每秒前进的基础格数，减速和阻挡会影响实际速度。',
+  hit:'这种敌人到达终点时对核心造成的伤害。',bite:'这种敌人贴住折墙时每秒造成的持续伤害，与冲撞分开计算。',
+  r:'该敌种的碰撞半径，单位为格。影响占位、堆叠和命中判定。',
+  cutInterval:'驻锯停下后，相邻两次切割之间的秒数。',jumpRange:'弹锯每次寻找下一个地面目标的最大距离，单位为格。',
+  jumpPower:'弹锯每次命中的伤害相对于基础伤害的倍数。',pitStop:'进入弹坑时停止移动的秒数，重甲停顿更短。',
+  pitGrace:'敌人脱坑后，免疫其他弹坑的秒数。',
+  anchor:'锚箭命中地面敌人后，将其钉在原地的秒数。命中冰棺时不会破冰。',
+  tether:'牵索收紧时把前后两个目标拉向彼此的力度，重甲受到的拉力效果更小。',
+  gather:'引潮把地面轻怪拉向震钟的最高速度，单位为格/秒。',
+  hammer:'落槌将飞行或腾空的敌人压向地面时的最低下落速度，单位为格/秒。',
+  rotor:'驻锯抵达目标后留在原地切割的秒数。',bounce:'一片弹锯最多命中的不同地面敌人数，含首次命中。',
+  sticky:'寄雷附着在敌人身上等待撞墙或落地引爆的最长秒数。',pit:'炮击后弹坑留在地面上的秒数。',
+  seed:'寄生目标死亡后，藤蔓留在原地拦截后续敌人的秒数。',arcnet:'两名目标间的电网维持多少秒，穿线的敌人受到电击。',
+  spring:'弹墙挡住冲撞时，按敌人当时移速的多少倍将其弹回。',echo:'声波撞上鸣墙后，从墙面向周围再扩散多少格。',
+  magnet:'磁井消耗残片后，附近地面重甲被拉向井的初始速度，单位为格/秒。',forge:'每次消耗残片修复的折墙耐久值。墙已倒塌时无法修复。',
+  auto:'法阵冷却结束且满足触发条件时自动施放。关闭后可手动施放。',
+  site:'法阵中心沿道路的坐标，单位为格。数值越大，越靠近终点。',area:'法阵中心向外生效的距离，单位为格。',
+  period:'两次施法之间至少间隔的秒数，上一个法阵结束后才能再次施放。',holdTime:'每次施法后法阵维持的秒数。',
+  exitX:'敌人穿过入口后返回的道路坐标，必须在入口后方。',threshold:'达到此单次伤害即可破冰，落地和碎冰波及也能破冰。',
+  breakPower:'每次碎冰对周围敌人造成的伤害。',shardRadius:'碎冰时可波及周围敌人的距离，单位为格。',
+  altitude:'星井将敌人抬起的目标高度，单位为格。质量越大，抬得越低。',plunge:'星井释放时，敌人开始下落的速度，单位为格/秒。',
+  share:'每名被连接的同伴额外承受实际损血的百分比。',links:'一次施法最多连接的敌人数。'
+ }
+ function describe(id,tower){
+  if(id==='heavy')return tower?'双弩平射命中重甲时的基础伤害倍数。':'该敌种按重甲处理。物理实验中质量乘 1.65，走在地面时可以重踏。'
+  if(id==='hp')return tower?'折墙可承受的最大伤害，耐久为 0 时倒塌。':'该敌种每只的最大生命。试打中修改会保留当前生命比例。'
+  if(id==='duration')return (tower==='saw'?'飞锯的裂伤':'抛石台的灼烧')+'每次命中后持续的秒数，再次命中刷新时长。'
+  if(id==='velocity')return '弹体每秒飞行的格数。'+(['rail','pod'].includes(tower)?'设为 0 时立即命中。':'越高越快到达目标。')
+  return notes[id]
+ }
+ const heroNotes={
+  hp:'英雄的最大生命，耗尽后暂时倒下。',speed:'英雄前往驻点时每秒移动的格数。',revive:'英雄倒下后等待复起的秒数。',
+  reach:'英雄寻找敌人的距离，单位为格。近战普攻还需要贴近目标。',rate:'英雄每秒可进行的基础普攻次数，施法时会暂停普攻。',
+  block:'英雄同时拦下的地面敌人数。设为 0 就不再阻拦。',power:'每次命中的基础伤害，连击或范围攻击分别结算。',
+  cooldown:'技能出手后到下次可用的间隔秒数。',cast:'从开始施法到技能出手的秒数。移动会打断施法。',
+  time:'技能效果持续的秒数。',min:'发动技能所需的最少目标数，还要满足技能的位置条件。',
+  radius:'技能搜索或影响周围目标的半径，单位为格。',blast:'每颗落星命中时造成伤害的半径，单位为格。',
+  gap:'同一轮中两次落星或机蜂齐射之间的秒数。',count:'一次施法产生的落星或机蜂数量。',width:'贯穿路线两侧各覆盖多少格。',
+  pull:'引星涡向中心拉动地面敌人的最高速度，重甲更难拉动。',push:'反撞时推开目标的力度。',lift:'崩山击中地面敌人时的上抛力度。',
+  shield:'列盾生效后可抵消的伤害量。',heal:'一次铸补最多恢复的折墙耐久，无法修复已倒塌的墙。',
+  limit:'生命降到该百分比或更低时，满足技能的血量条件。',boost:'超频为出手时圈内开火的攻击塔增加的攻速百分比。',
+  bleed:'割脉持续期间，目标每秒损失的生命。',line:'敌人前进到此横坐标时触发禁行。',vulnerable:'被烙印的目标受到工事攻击时额外承受的伤害百分比。',
+  freeze:'命中后将敌人冻结的秒数。',lead:'施法时，按目标在前摇期间预计移动距离的百分比提前选择落点。'
+ }
+ function hero(id,slot,k){
+  if(k==='trait')return Heroes.book[id].rule+'，数值表示'+Heroes.book[id].bonus+'。'
+  if(slot==='net'&&k==='speed')return '地面目标的基础移速达到此值时也可触发缚翼，飞行目标不限移速。'
+  if(['repair','verdict'].includes(slot)&&k==='limit')return '折墙耐久降到该百分比或更低时，满足技能的耐久条件。'
+  if(slot==='overdrive'&&k==='radius')return '以珀铃为中心的覆盖距离，单位为格。出手时锁定圈内开火的攻击塔，移出后仍持续到期。'
+  return heroNotes[k]
+ }
+ function button(id,label){
+  return '<button type="button" class="labHelp" aria-label="'+label+'说明" aria-expanded="false" aria-controls="help-'+id+'">?</button>'
+ }
+ const note=(id,text)=>'<div class="labNote" hidden id="help-'+id+'">'+text+'</div>'
+ function row(id,name,text,inputs,label=name){
+  return '<div class="labValue"><span>'+name+button(id,label)+'</span>'+inputs+note(id,text)+'</div>'
+ }
+ function check(id,name,text,input){
+  return '<div class="labFlag"><label class="labCheck">'+input+name+'</label>'+button(id,name)+note(id,text)+'</div>'
+ }
+ function toggle(b){
+  const prev=root.querySelector('.labHelp[aria-expanded=true]')
+  if(prev&&prev!==b){
+   $(prev.getAttribute('aria-controls')).hidden=true
+   prev.setAttribute('aria-expanded','false')
+  }
+  const panel=$(b.getAttribute('aria-controls'))
+  panel.hidden=!panel.hidden
+  b.setAttribute('aria-expanded',String(!panel.hidden))
+  if(!panel.hidden)panel.parentElement.scrollIntoView({block:'nearest'})
+ }
+ const root=$('rangeDesk')
+ root.addEventListener('click',e=>{
+  const b=e.target.closest('.labHelp')
+  if(b)toggle(b)
+ })
+ root.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return
+  const b=root.querySelector('.labHelp[aria-expanded=true]')
+  if(b){e.stopPropagation();toggle(b);b.focus()}
+ })
+ return {describe,hero,row,check}
+})()
+
+'use strict'
 // The bridge renderer and the trial host share CSS-pixel projection. All
 // controls, inspection and art state live outside the saved battle inputs.
 let stage,hold=null,lastDraw=-1e3,audioContext
@@ -13332,6 +13483,75 @@ const TrialOddsView = (() => {
 })()
 
 'use strict'
+// Reuse the explanations and disclosure controls in the original physics lab.
+// Here the actual time of effect can differ from that lab's sandbox.
+const TrialParameters=(()=>{
+  const K=TrialKit,R=TrialRun
+  const overrides={
+    hp:'主力每只的最大生命。不会改变混编敌种的生命。',
+    aimed:'双弩对空或高差射击的单发基础伤害。地面平射不变。',
+    railRange:'双弩能选中目标的最远距离，单位为格。',
+    mortarRange:'抛石台能锁定地面目标的最远距离，单位为格。盲区大于射程时没有目标可选。',
+    wellRange:'回收井能拾取残片的最远距离，单位为格。磁井还要求目标在范围内。',
+    railDelay:'从开战算起，双弩最早能开第一箭的秒数。',
+    mortarDelay:'从开战算起，抛石台最早能开始瞄准的秒数。',
+  }
+  function explanation(key) {
+    const [,path]=K.controls[key], [kind,object,,field]=path.split('.')
+    return overrides[key] || (kind==='towers'?LabHelp.describe(field,object):LabHelp.describe(key))
+  }
+  const timing={
+    railRate:'下次装填时生效，不重算当前冷却。',mortarRate:'下次装填时生效，不重算当前冷却。',
+    mortarVelocity:'下次锁定落点时生效，已发出的炮弹不变。',
+    fuse:'下次锁定落点时生效，已开火的炮弹不变。',blast:'下次锁定落点时生效，已开火的炮弹不变。',
+    aimed:'下一次仰射出手时生效。',sticky:'下次挂雷时生效，原来挂上的雷仍按原时限。',
+    anchor:'下次命中时生效。',spring:'下次折墙扛住冲撞时生效。',tether:'下次收索时生效。',
+    period:'从下次施法起计算冷却。',holdTime:'从下次施法起计算持续时间。',
+    site:'影响法阵位置和后续目标筛选。',area:'下次施法时按新半径选择目标。',
+    altitude:'影响下一帧仍在升空的目标。',plunge:'下次落星时采用新速度。',
+    per:'下次消耗残片时生效。',forge:'下次铸补时生效。',magnet:'下次牵引时生效。',
+  }
+  const display=n=>String(+n.toFixed(5))
+  function detail(key) {
+    const [,,min,max,step]=K.controls[key]
+    const when=R.liveKeys.includes(key)?'战中可调 · '+(timing[key] || '后续判定采用新值。'):'仅布防时可调。'
+    return explanation(key)+'<br>'+when+'<br>范围 '+min+' – '+max+'　步长 '+step
+  }
+  function row(key,base,parts,live) {
+    const [label,,min,max,step]=K.controls[key]
+    const n=display(base), gain=K.gain(parts,key)
+    const off=live && !R.liveKeys.includes(key)?'disabled':''
+    const attrs='min="'+min+'" max="'+max+'" value="'+n+'" '+off
+    return '<div class="control" data-param="'+key+'"><div class="paramTitle"><label for="n-'+key+'">'+label+
+      (gain?' <b>+'+gain+'</b>':'')+'</label><button type="button" class="labHelp" data-guide="'+key+
+      '" aria-expanded="false" aria-controls="help-'+key+'" aria-label="'+label+'说明">?</button></div>'+
+      '<input id="n-'+key+'" type="number" step="'+(step===1?'1':'any')+'" '+attrs+'>'+
+      '<input type="range" aria-label="'+label+'" step="any" '+attrs+'>'+
+      '<div class="labNote" id="help-'+key+'" hidden>'+detail(key)+
+      '<div><output id="effective-'+key+'">生效值 '+display(base+gain)+'</output>'+
+      '<button class="minor" data-default="'+key+'" '+off+'>还原此项</button></div></div></div>'
+  }
+  function defaults(plan,key) {
+    const original={...plan,tune:{},parts:plan.parts.filter(id=>K.parts[id].stat!==key)}
+    return K.value(K.config(original),key)
+  }
+  function snap(key,n) {
+    const [,,min,max,step]=K.controls[key]
+    return clamp(+(min+Math.round((n-min)/step)*step).toFixed(8),min,max)
+  }
+  function keyStep(e,apply) {
+    const node=e.target, key=node.closest('[data-param]')?.dataset.param
+    if (!key || node.type!=='range' || node.disabled || e.altKey || e.ctrlKey || e.metaKey) return
+    const [,,min,max,step]=K.controls[key]
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,PageDown:-10,PageUp:10}[e.key]
+    if (!delta) return
+    e.preventDefault()
+    apply(key,clamp(+(node.valueAsNumber+step*delta).toFixed(8),min,max))
+  }
+  return {row,defaults,snap,keyStep,display}
+})()
+
+'use strict'
 const TrialRange = (() => {
   const K=TrialKit, R=TrialRun, S=TrialStudy, A=TrialArt, P=TrialPanels
   const desk=$('rangeDesk'), box=$('deskBody')
@@ -13347,7 +13567,7 @@ const TrialRange = (() => {
     anchor:'anchor',tether:'tether',spring:'spring',sticky:'sticky',magnet:'magnet',forge:'forge',
     threshold:'frost',breakPower:'frost',shardRadius:'frost',altitude:'star',plunge:'star',
   }
-  const display=n=>typeof n==='number'?String(+n.toFixed(5)):n
+  const Params=TrialParameters, display=Params.display
   let folded=false, current='', mobile=false
   function layout(app) {
     const small=compact()
@@ -13380,12 +13600,7 @@ const TrialRange = (() => {
     return +(K.value(stage.lab,key)-K.gain(app.plan().parts,key)).toFixed(8)
   }
   function control(app,key) {
-    const [label,,min,max,step]=K.controls[key]
-    const n=display(value(app,key)), gain=K.gain(app.plan().parts,key)
-    const attributes='min="'+min+'" max="'+max+'" value="'+n+'" '+(app.live() && !R.liveKeys.includes(key)?'disabled':'')
-    return '<div class="control" data-param="'+key+'"><label for="n-'+key+'">'+label+
-      (gain?' <b>+'+gain+'</b>':'')+'</label><input id="n-'+key+'" type="number" step="'+(step===1?'1':'any')+'" '+attributes+'>'+
-      '<input type="range" aria-label="'+label+'" step="'+step+'" '+attributes+'></div>'
+    return Params.row(key,value(app,key),app.plan().parts,app.live())
   }
   function section(app,id,title,keys,opened) {
     const fields=keys.filter(k=>!hiddenWhenMissing[k] || app.plan().parts.includes(hiddenWhenMissing[k]))
@@ -13410,7 +13625,8 @@ const TrialRange = (() => {
         '" '+(disabled?'disabled':'')+'>'+A.gem(id)+'<span>'+part.name+
         (replacement?'<small>替换'+K.parts[replacement].name+'</small>':'')+'</span></button>'
     })
-    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　17 零件</legend>'+
+    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　17 零件'+
+      (p.parts.length && !app.live()?'　·　点已装部件卸下':'')+'</legend>'+
       '<div class="tools presets">'+buttons.join('')+'</div><div class="parts">'+cards.join('')+'</div></fieldset>'+
       '<div class="descriptions">'+p.parts.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')+'</div>'
   }
@@ -13443,25 +13659,27 @@ const TrialRange = (() => {
     $('compareDesk').disabled=app.live()
     $('applyLast').disabled=!app.run()?.inputs.some(i=>i.command.type==='tune')
   }
-  function modify(app,input,commit) {
+  function modify(app,input,commit,exact) {
     const parent=input.closest('[data-param]')
     if (!parent || input.disabled) return
     const key=parent.dataset.param
     const number=parent.querySelector('input[type=number]'), slider=parent.querySelector('input[type=range]')
-    let n=input.valueAsNumber
+    let n=exact??input.valueAsNumber
+    if (input===slider && !commit) n=Params.snap(key,n)
     if (!K.inRange(key,n)) {
       if (!commit) { number.setAttribute('aria-invalid','true');return }
       n=value(app,key)
-    } else if (Math.abs(n-value(app,key))>1e-7) {
+    } else if (exact!==undefined || Math.abs(n-value(app,key))>1e-7) {
       if (app.live()) {
         if (!app.act({type:'tune',key,value:n})) n=value(app,key)
-        $('applyLast').disabled=false
+        $('applyLast').disabled=!app.run().inputs.some(i=>i.command.type==='tune')
       } else app.retune(K.tuned(app.plan(),key,n))
       $('quickReport').hidden=true
     }
     number.removeAttribute('aria-invalid')
     if (input!==number || commit) number.value=display(n)
-    if (input!==slider || commit) slider.value=String(n)
+    slider.value=display(n)
+    $('effective-'+key).textContent='生效值 '+display(K.value(stage.lab,key))
   }
   function init(app) {
     $('closeDesk').innerHTML=A.icon('close')
@@ -13473,9 +13691,19 @@ const TrialRange = (() => {
     }
     desk.addEventListener('close',()=>{ if (!desk.open) { layout(app);TrialSurface.fit() } })
     $('deskToggle').onclick=()=>open(app)
+    desk.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && desk.querySelector('.labHelp[aria-expanded=true]')) e.preventDefault()
+    },true)
+    box.addEventListener('keydown',e=>Params.keyStep(e,(key,n)=>modify(app,$('n-'+key),true,n)))
     box.addEventListener('click',e=>{
       const b=e.target.closest('button')
-      if (!b || app.live() || b.matches(':disabled')) return
+      if (!b || b.matches(':disabled')) return
+      if (b.dataset.default) {
+        const key=b.dataset.default
+        modify(app,$('n-'+key),true,Params.defaults(app.plan(),key))
+        return
+      }
+      if (app.live()) return
       if (b.dataset.part) changed(app,K.equip(app.plan(),b.dataset.part))
       if (b.dataset.preset) changed(app,{...structuredClone(app.plan()),parts:[...(K.routes[b.dataset.preset]||[])]})
     })

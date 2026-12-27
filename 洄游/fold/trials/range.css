@@ -30,15 +30,23 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 .parts small { display:block; margin-top:3px; font-size:11px; color:#a5c1dc }
 .parts .poolCard[aria-pressed=false]:enabled .gem { filter:none; opacity:.86 }
 #rangeDesk fieldset:disabled button[aria-pressed=true] { opacity:1 }
+#rangeDesk fieldset button:disabled:not([aria-pressed=true]) { opacity:.84; color:#acc2de; background:#07132760 }
+#rangeDesk .poolCard[aria-pressed=false]:disabled .gem { opacity:.7 }
 #rangeDesk details { border-top:1px solid #6581a44d }
 #rangeDesk summary { font-weight:600; letter-spacing:.05em; padding:13px 0; cursor:pointer }
 #rangeDesk details[open] summary { color:var(--gold) }
 #rangeDesk .control { display:grid; grid-template-columns:1fr 84px; align-items:center; gap:1px 12px; margin-bottom:6px; font-size:13px }
 .control input[type=range] { width:100%; margin:0; grid-column:1 / -1; min-height:27px; accent-color:#73d5e1; cursor:pointer; touch-action:pan-y }
 .control input[type=number] { border:1px solid #54708f; background:#05112b; min-height:30px; padding:3px 6px; width:100%; border-radius:4px; font:14px Consolas,monospace; color:var(--cyan) }
-.control input:disabled,.control:has(input:disabled) label,#chooseWave:disabled { opacity:.55; cursor:default }
+.control input:disabled,.control:has(input:disabled) label,#chooseWave:disabled { opacity:.77; cursor:default }
+.paramTitle { display:flex; gap:5px; align-items:center }
+.labHelp { color:var(--cyan); width:32px; min-height:34px; font-weight:bold; font-size:15px; border-radius:4px }
+.labHelp[aria-expanded=true] { color:var(--gold); background:#c58b3a29 }
+.labNote { grid-column:1/-1; padding:10px 12px; background:#06132bd9; border-left:2px solid #7acddb; color:#d6e7f9; font-size:13px; line-height:1.7; margin:0 0 7px }
+.labNote>div { display:flex; align-items:center; justify-content:space-between; padding-top:6px; color:var(--cyan) }
+.labNote .minor { min-height:34px; padding-inline:10px; font-size:13px }
 .control input[aria-invalid=true] { color:#ffbdaf; border-color:#fa806e }
-#deskToggle { position:absolute; right:var(--side); top:calc(var(--head) + 116px); min-height:36px; padding:0 13px; font-size:13px }
+#deskToggle { position:absolute; right:var(--side); bottom:calc(var(--foot) + 18px); min-height:40px; padding:0 13px; font-size:13px }
 #sheet[data-view=compare] { width:min(94vw,790px) }
 .comparisonTabs { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:16px }
 .comparisonTabs button { font-size:14px; padding:0 10px; border-bottom:2px solid #546785; color:var(--pale) }
@@ -57,7 +65,8 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 #differences b { text-align:right; font-weight:500; color:#fff1d6 }
 @media(max-width:1090px),(max-height:610px) {
   #rangeDesk { inset:0 auto 0 0; width:min(94vw,408px); height:100%; max-height:100dvh }
-  #deskToggle { top:calc(var(--head) + 140px) }
+  #deskToggle { bottom:calc(var(--foot) + 22px) }
+  .labHelp { min-height:40px; width:40px }
   #rangeDesk>footer { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
   #rangeDesk>header { padding-top:max(10px,env(safe-area-inset-top)) }
 }
