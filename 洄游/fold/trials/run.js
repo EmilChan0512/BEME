@@ -33,7 +33,11 @@ const TrialRun = (() => {
     try { return fn() } finally { r.source = old }
   }
   function cast(r,manual) {
-    record(r,'cast',{manual,targets:r.s.seal.group.map(e=>e.id)})
+    record(r,'cast',{manual,rune:r.s.lab.rune,targets:r.s.seal.group.map(e=>e.id)})
+  }
+  function drop(r,before,manual) {
+    const count = r.s.stats.drops-before
+    if (count) record(r,'drop',{count,manual})
   }
   observe(Magic,'tick',(r,fn)=>{
     const {seal,stats,t} = r.s
@@ -41,8 +45,9 @@ const TrialRun = (() => {
       const ids = seal.group.filter(e=>e.hp && e.iced).map(e=>e.id)
       if (ids.length) record(r,'thaw',{targets:ids})
     }
-    const n = stats.casts
+    const n = stats.casts, drops = stats.drops
     const result = fn()
+    drop(r,drops,false)
     if (stats.casts>n) cast(r,false)
     return result
   })
@@ -126,11 +131,15 @@ const TrialRun = (() => {
   })
   observe(Branches,'finish',(r,fn)=>{
     const {stats} = r.s
-    const n = stats.trapHits, spent = stats.spent, hp = stats.patchHP
+    const n = stats.trapHits, spent = stats.spent, hp = stats.patchHP, tether = stats.tether
     const busy = r.s.lab.branches.well==='magnet' && stats.scrap>=Bridge.on(r.s,'well').spec.per
       ? r.s.enemies.filter(e=>e.magnetUntil>r.s.t) : []
     const result = context(r,fn,'sticky')
     if (stats.trapHits>n) record(r,'blast',{hits:stats.trapHits-n})
+    if (stats.tether>tether) {
+      const {u,v} = r.s.trial.snap
+      record(r,'tether',{targets:[u.id,v.id]})
+    }
     if (stats.spent>spent) {
       const change = {spent:stats.spent-spent,left:stats.scrap}
       if (stats.patchHP>hp) record(r,'forge',{...change,amount:stats.patchHP-hp,wall:Bridge.on(r.s,'wall').hp})
@@ -142,12 +151,15 @@ const TrialRun = (() => {
     return result
   })
 
-  function create(plan) {
+  const coreValid = n=>Number.isInteger(n) && n>0 && n<=999
+  function create(plan,core=null) {
     const c = K.config(plan)
+    if (core!==null && !coreValid(core)) throw Error('星核耐久无效')
     if (!Lab.valid(c)) throw Error('战斗配置无效')
     const s = Lab.create(c)
+    if (core!==null) s.hp = core
     Bridge.start(s)
-    const r = {plan:structuredClone(plan),s,frame:0,inputs:[],events:[],crossed:new Set(),
+    const r = {plan:structuredClone(plan),s,core,frame:0,inputs:[],events:[],crossed:new Set(),
       held:{rail:false,mortar:false},bombs:new Set(),source:null,blast:null,flight:null,damage:0,airEscaped:0}
     watch.set(s,r)
     return r
@@ -192,13 +204,15 @@ const TrialRun = (() => {
     const status = active(r)?'running':s.phase==='fight'?'timeout':s.phase==='lost'?'lost':'finished'
     const wall = Bridge.on(s,'wall')
     return {status,frame,seconds:frame*dt,leaks:b.leaks,escaped:b.escaped,kills:b.kills,
+      coreStart:r.core,coreLeft:r.core===null?null:s.hp,
       wall:wall.hp,wallMax:wall.max,alive:s.enemies.length,queued:s.queue.length,
       budget:b.cost,damage:b.damage,shots:b.shots,shells:Bridge.on(s,'mortar').strikes,
       casts:b.casts,frozen:b.frozen,protect:b.anchorIce,shatters:b.shatters,chain:b.chainPeak,
       planted:b.planted,triggered:b.sticky,hits:b.trapHits,bombs:r.bombs.size,
       spring:b.spring,rams:b.rams,collisions:b.collisions,airHits:b.airHits,airEscaped:r.airEscaped,
       blastHits:b.blastHits,frostDamage:b.frostDamage,found:b.spent+b.scrap,spent:b.spent,
-      repair:b.patchHP,magnet:b.magnet,heavyPassed:r.crossed.size}
+      repair:b.patchHP,magnet:b.magnet,heavyPassed:r.crossed.size,
+      tether:b.tether,pullbacks:b.pullbacks,grabs:b.grabs,drops:b.drops}
   }
   const target = (s,id) => s.enemies.find(e=>e.hp && e.id===id)
   function ready(r,tower) {
@@ -222,9 +236,9 @@ const TrialRun = (() => {
         s.labFocus = c.id
         return true
       case 'tune':
-        if (!shape(c,['type','key','value']) || !liveKeys.includes(c.key) ||
-          !K.inRange(c.key,c.value) || K.value(s.lab,c.key)===c.value) return false
-        K.configure(s.lab,c.key,c.value)
+        if (r.core!==null || !shape(c,['type','key','value']) || !liveKeys.includes(c.key) ||
+          !K.inRange(c.key,c.value) || K.value(s.lab,c.key)===c.value+K.gain(r.plan.parts,c.key)) return false
+        K.configure(s.lab,c.key,c.value,r.plan.parts)
         return true
       case 'auto':
         if (!shape(c,['type','on']) || s.lab.rune==='none' || typeof c.on!=='boolean' ||
@@ -235,6 +249,13 @@ const TrialRun = (() => {
         if (!shape(c,['type']) || !Magic.cast(s)) return false
         cast(r,true)
         return true
+      case 'drop': {
+        if (!shape(c,['type']) || s.lab.rune!=='star' || !s.seal.group.some(e=>e.hp && e.orbit)) return false
+        const before = s.stats.drops
+        Magic.release(s)
+        drop(r,before,true)
+        return true
+      }
       case 'shatter': {
         if (!shape(c,['type','id'])) return false
         const e = target(s,c.id)
@@ -252,14 +273,18 @@ const TrialRun = (() => {
     return true
   }
   function tape(r) {
-    return structuredClone({v:1,plan:r.plan,frames:r.frame,inputs:r.inputs})
+    const header = r.core===null ? {v:1} : {v:2,core:r.core}
+    return structuredClone({...header,plan:r.plan,frames:r.frame,inputs:r.inputs})
   }
   function replay(t,until=t?.frames) {
-    if (!shape(t,['v','plan','frames','inputs']) || t.v!==1 || !K.valid(t.plan) ||
+    const fields = ['v','plan','frames','inputs']
+    const validHeader = t?.v===1 ? shape(t,fields) :
+      t?.v===2 && shape(t,[...fields,'core']) && coreValid(t.core)
+    if (!validHeader || !K.valid(t.plan) ||
       !Number.isInteger(t.frames) || t.frames<0 || t.frames>limit ||
       !Number.isInteger(until) || until<0 || until>t.frames ||
       !Array.isArray(t.inputs) || t.inputs.length>maxInputs) throw Error('回放格式无效')
-    const r = create(t.plan)
+    const r = create(t.plan,t.v===2?t.core:null)
     let prior = 0
     for (const input of t.inputs) {
       if (!shape(input,['at','command']) || !Number.isInteger(input.at) ||
