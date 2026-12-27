@@ -31,12 +31,30 @@ const TrialJournal = (() => {
     Store.write('records',records)
     return 0
   }
+  function clearDraft(key) {
+    drafts[key]=L.notes()
+    Store.write('drafts',drafts)
+  }
   function capture(app,consume=false) {
     const key=scope(app)
     const record=L.capture(app.state(),drafts[key])
     const index=add(record)
-    if (consume) { drafts[key]=L.notes();Store.write('drafts',drafts) }
+    if (consume) clearDraft(key)
     return index
+  }
+  // Store a branch point once. Two completed plays of the same battle still
+  // receive separate records, since their human feedback can be different.
+  function checkpoint(app,{mode=app.state().mode,predictedOnly=false,skipFresh=false}={}) {
+    const key=mode==='growth'?'growth':'range'
+    const draft=drafts[key], written=Object.keys(L.labels).some(id=>draft[id].trim())
+    if (predictedOnly && !written) return
+    const record=L.capture({...app.state(),mode},draft)
+    const scene=JSON.stringify(record.scene)
+    if (skipFresh && !written && scene===JSON.stringify(TrialSession.file(TrialSession.fresh())[key])) return
+    const saved=records.some(other=>other.mode===mode && JSON.stringify(other.scene)===scene &&
+      (!written || Object.keys(L.labels).every(id=>!draft[id] || draft[id]===other.notes[id])))
+    if (!saved) add(record)
+    if (written) clearDraft(key)
   }
   function fields(ids,comments) {
     return ids.map(id=>{
@@ -91,7 +109,7 @@ const TrialJournal = (() => {
     P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
-      '<p>战斗结束自动留档。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
+      '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
       '<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').onclick=()=>edit(app,null)
@@ -153,7 +171,7 @@ const TrialJournal = (() => {
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{
       const before=app.state(), next=L.apply(log,before)
       const mode=log.mode
-      add(L.capture({...before,mode}))
+      checkpoint(app,{mode})
       app.restore(next)
     })
     for (const b of document.querySelectorAll('[data-watch]')) b.onclick=()=>{
@@ -173,5 +191,5 @@ const TrialJournal = (() => {
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }
-  return {capture,open,review,revealNote,predict:app=>edit(app,null)}
+  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null)}
 })()

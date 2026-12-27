@@ -36,10 +36,12 @@ const TrialRange = (() => {
     TrialSurface.fit()
     if (!mobile) $('closeDesk').focus()
   }
-  function changed(app,p) {
+  function changed(app,p,baseline=app.state().range.baseline) {
     if (app.live() || !K.valid(p)) return
+    if (!K.same(app.plan(),p)) TrialJournal.checkpoint(app,{predictedOnly:true})
     const slot=app.state().range
     slot.plan=p
+    slot.baseline=baseline
     slot.run=null
     app.refresh()
   }
@@ -168,16 +170,14 @@ const TrialRange = (() => {
     }
     $('swapBaseline').onclick=()=>{
       const range=app.state().range, p=range.baseline
-      if (p && !app.live()) {
-        range.baseline=structuredClone(range.plan)
-        changed(app,p)
-      }
+      if (p && !app.live()) changed(app,p,structuredClone(range.plan))
     }
     $('resetValues').onclick=()=>changed(app,{...structuredClone(app.plan()),tune:{}})
     $('applyLast').onclick=()=>{
       app.pause(true)
-      P.confirm('以终值重新布防','从开局就使用刚才调出的数值。停火、集火与施法指令不会自动执行。','confirmLast','采用终值',()=>{
+      P.confirm('以终值重新布防','先保存当前战斗，再从开局使用刚才调出的数值。停火、集火与施法指令不会自动执行。','confirmLast','采用终值',()=>{
         const p=R.finalPlan(app.run())
+        TrialJournal.checkpoint(app)
         app.state().range.run=null
         changed(app,p)
       })

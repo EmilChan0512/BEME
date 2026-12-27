@@ -13300,7 +13300,7 @@ const TrialPanels = (() => {
     $('cancelAction').focus()
   }
   const confirmRetry=app=>confirm(app.growth()?'重布这一潮':'重新布防',
-    app.growth()?'保留手牌和开战前的星核耐久，回到本潮布防。':'保留初始配置，撤销本场战斗中的操作和调参。',
+    app.growth()?'先保存当前战斗。保留手牌和开战前的星核耐久，回到本潮布防。':'先保存当前战斗，再按初始配置重新布防。可从记录找回本场操作和调参。',
     'goBack','返回布防',app.retry)
   const help = {
     free:'每次从可用部件中等机会抽取三件，选择其中一件。',
@@ -13359,7 +13359,7 @@ const TrialPanels = (() => {
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]
       if (!D.valid(o)) return
       if (j.rounds.length || app.live()) {
-        confirm('开始新一局','将替换当前三潮进度。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
+        confirm('开始新一局','当前三潮进度会先留档。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
       } else { close();app.restart(o) }
     }
     deck()
@@ -13589,10 +13589,12 @@ const TrialRange = (() => {
     TrialSurface.fit()
     if (!mobile) $('closeDesk').focus()
   }
-  function changed(app,p) {
+  function changed(app,p,baseline=app.state().range.baseline) {
     if (app.live() || !K.valid(p)) return
+    if (!K.same(app.plan(),p)) TrialJournal.checkpoint(app,{predictedOnly:true})
     const slot=app.state().range
     slot.plan=p
+    slot.baseline=baseline
     slot.run=null
     app.refresh()
   }
@@ -13721,16 +13723,14 @@ const TrialRange = (() => {
     }
     $('swapBaseline').onclick=()=>{
       const range=app.state().range, p=range.baseline
-      if (p && !app.live()) {
-        range.baseline=structuredClone(range.plan)
-        changed(app,p)
-      }
+      if (p && !app.live()) changed(app,p,structuredClone(range.plan))
     }
     $('resetValues').onclick=()=>changed(app,{...structuredClone(app.plan()),tune:{}})
     $('applyLast').onclick=()=>{
       app.pause(true)
-      P.confirm('以终值重新布防','从开局就使用刚才调出的数值。停火、集火与施法指令不会自动执行。','confirmLast','采用终值',()=>{
+      P.confirm('以终值重新布防','先保存当前战斗，再从开局使用刚才调出的数值。停火、集火与施法指令不会自动执行。','confirmLast','采用终值',()=>{
         const p=R.finalPlan(app.run())
+        TrialJournal.checkpoint(app)
         app.state().range.run=null
         changed(app,p)
       })
@@ -13853,12 +13853,30 @@ const TrialJournal = (() => {
     Store.write('records',records)
     return 0
   }
+  function clearDraft(key) {
+    drafts[key]=L.notes()
+    Store.write('drafts',drafts)
+  }
   function capture(app,consume=false) {
     const key=scope(app)
     const record=L.capture(app.state(),drafts[key])
     const index=add(record)
-    if (consume) { drafts[key]=L.notes();Store.write('drafts',drafts) }
+    if (consume) clearDraft(key)
     return index
+  }
+  // Store a branch point once. Two completed plays of the same battle still
+  // receive separate records, since their human feedback can be different.
+  function checkpoint(app,{mode=app.state().mode,predictedOnly=false,skipFresh=false}={}) {
+    const key=mode==='growth'?'growth':'range'
+    const draft=drafts[key], written=Object.keys(L.labels).some(id=>draft[id].trim())
+    if (predictedOnly && !written) return
+    const record=L.capture({...app.state(),mode},draft)
+    const scene=JSON.stringify(record.scene)
+    if (skipFresh && !written && scene===JSON.stringify(TrialSession.file(TrialSession.fresh())[key])) return
+    const saved=records.some(other=>other.mode===mode && JSON.stringify(other.scene)===scene &&
+      (!written || Object.keys(L.labels).every(id=>!draft[id] || draft[id]===other.notes[id])))
+    if (!saved) add(record)
+    if (written) clearDraft(key)
   }
   function fields(ids,comments) {
     return ids.map(id=>{
@@ -13913,7 +13931,7 @@ const TrialJournal = (() => {
     P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
-      '<p>战斗结束自动留档。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
+      '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
       '<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').onclick=()=>edit(app,null)
@@ -13975,7 +13993,7 @@ const TrialJournal = (() => {
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{
       const before=app.state(), next=L.apply(log,before)
       const mode=log.mode
-      add(L.capture({...before,mode}))
+      checkpoint(app,{mode})
       app.restore(next)
     })
     for (const b of document.querySelectorAll('[data-watch]')) b.onclick=()=>{
@@ -13995,7 +14013,7 @@ const TrialJournal = (() => {
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }
-  return {capture,open,review,revealNote,predict:app=>edit(app,null)}
+  return {capture,checkpoint,open,review,revealNote,predict:app=>edit(app,null)}
 })()
 
 'use strict'
@@ -14470,7 +14488,9 @@ const TrialsApp = (() => {
       save()
       prepare()
     },()=>{
-      state.growth.journey=G.swapHand(journey())
+      const next=G.swapHand(journey())
+      TrialJournal.checkpoint(app)
+      state.growth.journey=next
       save()
       Chimes.interact('flip')
       deal()
@@ -14479,7 +14499,7 @@ const TrialsApp = (() => {
   }
   function resumeChoice(j,sameHand=false) {
     if (!growth() || live() || !['pick','deploy'].includes(G.phase(j))) return
-    if (!sameHand) TrialJournal.capture(app,true)
+    if (!sameHand) TrialJournal.checkpoint(app)
     state.growth.journey=j
     save()
     prepare()
@@ -14602,6 +14622,7 @@ const TrialsApp = (() => {
     prepare()
   }
   function retry() {
+    TrialJournal.checkpoint(app)
     if (!live() && growth() && journey().rounds.length) state.growth.journey=G.retry(journey())
     branch().run=null
     Chimes.hush()
@@ -14609,7 +14630,9 @@ const TrialsApp = (() => {
     prepare()
   }
   function restart(options) {
-    state.growth={journey:G.create(options),run:null}
+    const next=G.create(options)
+    TrialJournal.checkpoint(app,{mode:'growth',skipFresh:true})
+    state.growth={journey:next,run:null}
     state.mode='growth'
     updateHash()
     Chimes.hush()
@@ -14618,6 +14641,7 @@ const TrialsApp = (() => {
   }
   function rechoose() {
     if (!growth() || phase()!=='deploy' || !journey().picks.length) return
+    TrialJournal.checkpoint(app)
     state.growth.journey=G.rechoose(journey())
     save()
     prepare()

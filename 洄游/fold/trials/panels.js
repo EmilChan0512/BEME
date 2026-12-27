@@ -27,7 +27,7 @@ const TrialPanels = (() => {
     $('cancelAction').focus()
   }
   const confirmRetry=app=>confirm(app.growth()?'重布这一潮':'重新布防',
-    app.growth()?'保留手牌和开战前的星核耐久，回到本潮布防。':'保留初始配置，撤销本场战斗中的操作和调参。',
+    app.growth()?'先保存当前战斗。保留手牌和开战前的星核耐久，回到本潮布防。':'先保存当前战斗，再按初始配置重新布防。可从记录找回本场操作和调参。',
     'goBack','返回布防',app.retry)
   const help = {
     free:'每次从可用部件中等机会抽取三件，选择其中一件。',
@@ -86,7 +86,7 @@ const TrialPanels = (() => {
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]
       if (!D.valid(o)) return
       if (j.rounds.length || app.live()) {
-        confirm('开始新一局','将替换当前三潮进度。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
+        confirm('开始新一局','当前三潮进度会先留档。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
       } else { close();app.restart(o) }
     }
     deck()

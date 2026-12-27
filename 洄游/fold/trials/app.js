@@ -52,7 +52,9 @@ const TrialsApp = (() => {
       save()
       prepare()
     },()=>{
-      state.growth.journey=G.swapHand(journey())
+      const next=G.swapHand(journey())
+      TrialJournal.checkpoint(app)
+      state.growth.journey=next
       save()
       Chimes.interact('flip')
       deal()
@@ -61,7 +63,7 @@ const TrialsApp = (() => {
   }
   function resumeChoice(j,sameHand=false) {
     if (!growth() || live() || !['pick','deploy'].includes(G.phase(j))) return
-    if (!sameHand) TrialJournal.capture(app,true)
+    if (!sameHand) TrialJournal.checkpoint(app)
     state.growth.journey=j
     save()
     prepare()
@@ -184,6 +186,7 @@ const TrialsApp = (() => {
     prepare()
   }
   function retry() {
+    TrialJournal.checkpoint(app)
     if (!live() && growth() && journey().rounds.length) state.growth.journey=G.retry(journey())
     branch().run=null
     Chimes.hush()
@@ -191,7 +194,9 @@ const TrialsApp = (() => {
     prepare()
   }
   function restart(options) {
-    state.growth={journey:G.create(options),run:null}
+    const next=G.create(options)
+    TrialJournal.checkpoint(app,{mode:'growth',skipFresh:true})
+    state.growth={journey:next,run:null}
     state.mode='growth'
     updateHash()
     Chimes.hush()
@@ -200,6 +205,7 @@ const TrialsApp = (() => {
   }
   function rechoose() {
     if (!growth() || phase()!=='deploy' || !journey().picks.length) return
+    TrialJournal.checkpoint(app)
     state.growth.journey=G.rechoose(journey())
     save()
     prepare()
