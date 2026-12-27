@@ -191,5 +191,5 @@ const TrialRange = (() => {
     $('compareDesk').onclick=()=>compare(app)
   }
   const compare=app=>TrialCompare.open(app)
-  return {init,layout,sync,open,compact,compare}
+  return {init,layout,sync,open,compact,compare,applyPlan:changed}
 })()

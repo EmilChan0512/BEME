@@ -71,10 +71,15 @@ const TrialJournal = (() => {
   }
   function edit(app,index) {
     const before=index===null
+    if (before && !['deploy','pick'].includes(app.phase())) return
     const comments=before?drafts[scope(app)]:records[index].notes
-    const ids=Object.keys(L.labels).slice(0,before?4:undefined)
+    const ids=before?L.intent:Object.keys(L.labels).filter(id=>!L.intent.includes(id))
+    const intent=before?'':L.intent.filter(id=>comments[id]).map(id=>
+      '<div><dt>'+L.labels[id]+'</dt><dd>'+escape(comments[id])+'</dd></div>').join('')
     P.open(before?'记录试玩前的预测':'试玩反馈',
       '<p>'+(before?'预测会随这个模式的下一场结算留档。':'只填写实际发生的行动和真人反馈。人工意见不会改变正式游戏，也不授权集成。')+'</p>'+
+      (before?'':intent?'<h3>事前记录 · 只读</h3><dl class="testimony">'+intent+'</dl>':'<p>本场没有事前记录。可在下次布防或选牌时写预测。</p>')+
+      (before?'':'<p>请在行动里注明是否使用练习暂停、减速或机器提示。</p>')+
       '<div class="notesForm">'+fields(ids,comments)+'</div><p role="alert" id="noteError"></p>'+
       '<footer><button id="saveNotes" class="primary">保存记录</button></footer>','notes')
     for (const id of ids) $('note-'+id).value=comments[id]
@@ -128,6 +133,7 @@ const TrialJournal = (() => {
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
       warnings+'<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
     $('pinRecord').onclick=()=>detail(app,capture(app))
+    $('prediction').hidden=!['deploy','pick'].includes(app.phase())
     $('prediction').onclick=()=>edit(app,null)
     $('importRecord').onclick=()=>$('importFile').click()
     $('importFile').onchange=async e=>{
@@ -215,7 +221,7 @@ const TrialJournal = (() => {
     detail(app,found<0?add(log):found)
   }
   function revealNote() {
-    const active=['goal','hypothesis','counter','prediction'].some(k=>drafts.growth[k].trim())
+    const active=L.intent.some(k=>drafts.growth[k].trim())
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }

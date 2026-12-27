@@ -62,10 +62,9 @@ const TrialCompare = (() => {
       '<p>点方案名带回布防。机器观测不代表人工体验结论。</p>','compare')
     for (const b of document.querySelectorAll('[data-comparison]')) b.onclick=()=>open(app,b.dataset.comparison)
     for (const b of document.querySelectorAll('[data-use]')) b.onclick=()=>{
-      range.plan=structuredClone(data.rows[Number(b.dataset.use)].plan)
-      range.run=null
+      const selected=structuredClone(data.rows[Number(b.dataset.use)].plan)
       P.close()
-      app.refresh()
+      TrialRange.applyPlan(app,selected)
     }
   }
   return {open,comparison}

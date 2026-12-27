@@ -10,6 +10,7 @@ const TrialArchive = (() => {
     observation:'与机器观测一致或相反的证据',basis:'判断依据与下一步',
   }
   const decisions={pending:'待定',iterate:'迭代',drop:'淘汰',accept:'接受'}
+  const intent=['goal','hypothesis','counter','prediction']
   const notes=()=>({...Object.fromEntries(Object.keys(labels).map(id=>[id,''])),decision:'pending'})
   const keys=(data,list)=>!!data && typeof data==='object' && !Array.isArray(data) &&
     Object.keys(data).length===list.length && list.every(k=>Object.hasOwn(data,k))
@@ -53,7 +54,9 @@ const TrialArchive = (() => {
   }
   function annotate(log,comments) {
     inspect(log)
-    return {...log,notes:review(comments)}
+    const notes=review(comments)
+    if (intent.some(k=>notes[k]!==log.notes[k])) throw Error('反馈不能改写事前记录')
+    return {...log,notes}
   }
   function valid(log) {
     try { load(log);return true } catch { return false }
@@ -71,5 +74,5 @@ const TrialArchive = (() => {
     const plan=game?G.plan(journey):state.range.plan
     return {status,plan,result,journey}
   }
-  return {revision,labels,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
+  return {revision,labels,intent,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
 })()

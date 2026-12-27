@@ -6044,6 +6044,7 @@ const TrialArchive = (() => {
     observation:'与机器观测一致或相反的证据',basis:'判断依据与下一步',
   }
   const decisions={pending:'待定',iterate:'迭代',drop:'淘汰',accept:'接受'}
+  const intent=['goal','hypothesis','counter','prediction']
   const notes=()=>({...Object.fromEntries(Object.keys(labels).map(id=>[id,''])),decision:'pending'})
   const keys=(data,list)=>!!data && typeof data==='object' && !Array.isArray(data) &&
     Object.keys(data).length===list.length && list.every(k=>Object.hasOwn(data,k))
@@ -6087,7 +6088,9 @@ const TrialArchive = (() => {
   }
   function annotate(log,comments) {
     inspect(log)
-    return {...log,notes:review(comments)}
+    const notes=review(comments)
+    if (intent.some(k=>notes[k]!==log.notes[k])) throw Error('反馈不能改写事前记录')
+    return {...log,notes}
   }
   function valid(log) {
     try { load(log);return true } catch { return false }
@@ -6105,7 +6108,7 @@ const TrialArchive = (() => {
     const plan=game?G.plan(journey):state.range.plan
     return {status,plan,result,journey}
   }
-  return {revision,labels,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
+  return {revision,labels,intent,decisions,notes,review,capture,inspect,load,valid,apply,annotate,tapes,summary}
 })()
 
 // monsters.js
@@ -13948,7 +13951,7 @@ const TrialRange = (() => {
     $('compareDesk').onclick=()=>compare(app)
   }
   const compare=app=>TrialCompare.open(app)
-  return {init,layout,sync,open,compact,compare}
+  return {init,layout,sync,open,compact,compare,applyPlan:changed}
 })()
 
 'use strict'
@@ -14015,10 +14018,9 @@ const TrialCompare = (() => {
       '<p>点方案名带回布防。机器观测不代表人工体验结论。</p>','compare')
     for (const b of document.querySelectorAll('[data-comparison]')) b.onclick=()=>open(app,b.dataset.comparison)
     for (const b of document.querySelectorAll('[data-use]')) b.onclick=()=>{
-      range.plan=structuredClone(data.rows[Number(b.dataset.use)].plan)
-      range.run=null
+      const selected=structuredClone(data.rows[Number(b.dataset.use)].plan)
       P.close()
-      app.refresh()
+      TrialRange.applyPlan(app,selected)
     }
   }
   return {open,comparison}
@@ -14097,10 +14099,15 @@ const TrialJournal = (() => {
   }
   function edit(app,index) {
     const before=index===null
+    if (before && !['deploy','pick'].includes(app.phase())) return
     const comments=before?drafts[scope(app)]:records[index].notes
-    const ids=Object.keys(L.labels).slice(0,before?4:undefined)
+    const ids=before?L.intent:Object.keys(L.labels).filter(id=>!L.intent.includes(id))
+    const intent=before?'':L.intent.filter(id=>comments[id]).map(id=>
+      '<div><dt>'+L.labels[id]+'</dt><dd>'+escape(comments[id])+'</dd></div>').join('')
     P.open(before?'记录试玩前的预测':'试玩反馈',
       '<p>'+(before?'预测会随这个模式的下一场结算留档。':'只填写实际发生的行动和真人反馈。人工意见不会改变正式游戏，也不授权集成。')+'</p>'+
+      (before?'':intent?'<h3>事前记录 · 只读</h3><dl class="testimony">'+intent+'</dl>':'<p>本场没有事前记录。可在下次布防或选牌时写预测。</p>')+
+      (before?'':'<p>请在行动里注明是否使用练习暂停、减速或机器提示。</p>')+
       '<div class="notesForm">'+fields(ids,comments)+'</div><p role="alert" id="noteError"></p>'+
       '<footer><button id="saveNotes" class="primary">保存记录</button></footer>','notes')
     for (const id of ids) $('note-'+id).value=comments[id]
@@ -14154,6 +14161,7 @@ const TrialJournal = (() => {
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
       warnings+'<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
     $('pinRecord').onclick=()=>detail(app,capture(app))
+    $('prediction').hidden=!['deploy','pick'].includes(app.phase())
     $('prediction').onclick=()=>edit(app,null)
     $('importRecord').onclick=()=>$('importFile').click()
     $('importFile').onchange=async e=>{
@@ -14241,7 +14249,7 @@ const TrialJournal = (() => {
     detail(app,found<0?add(log):found)
   }
   function revealNote() {
-    const active=['goal','hypothesis','counter','prediction'].some(k=>drafts.growth[k].trim())
+    const active=L.intent.some(k=>drafts.growth[k].trim())
     $('dealNote').textContent=active?'预测已记录 · 随下一潮留档':''
     $('dealNote').hidden=!active
   }
