@@ -66,12 +66,7 @@ const TrialGrowth = (() => {
     return R.create(plan(j),core(j))
   }
   function matches(j,r) {
-    if (phase(j)!=='deploy' || r.core!==core(j)) return false
-    const a = plan(j), b = r.plan
-    return K.valid(b) && a.wave===b.wave && a.rail===b.rail && a.mortar===b.mortar &&
-      a.parts.length===b.parts.length && a.parts.every((id,i)=>id===b.parts[i]) &&
-      Object.keys(a.tune).length===Object.keys(b.tune).length &&
-      Object.keys(a.tune).every(k=>a.tune[k]===b.tune[k])
+    return phase(j)==='deploy' && r.core===core(j) && K.same(plan(j),r.plan)
   }
   function settle(j,r) {
     if (!matches(j,r) || R.active(r)) throw Error('此场战斗无法用于当前潮次的结算')

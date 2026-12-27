@@ -86,6 +86,12 @@ const TrialKit = (() => {
   function fresh(wave='dense', items=[]) {
     return {v:1, wave, rail:4, mortar:9, parts:[...items], tune:{}}
   }
+  function same(a,b) {
+    return valid(a) && valid(b) && a.wave===b.wave && a.rail===b.rail && a.mortar===b.mortar &&
+      a.parts.length===b.parts.length && a.parts.every((id,i)=>id===b.parts[i]) &&
+      Object.keys(a.tune).length===Object.keys(b.tune).length &&
+      Object.keys(a.tune).every(k=>a.tune[k]===b.tune[k])
+  }
   function swap(p) {
     return {...structuredClone(p),rail:p.mortar,mortar:p.rail}
   }
@@ -149,5 +155,5 @@ const TrialKit = (() => {
     }
     return c
   }
-  return {routes,parts,waves,controls,fresh,valid,available,legal,config,move,swap,split,value,gain,configure,inRange}
+  return {routes,parts,waves,controls,fresh,valid,same,available,legal,config,move,swap,split,value,gain,configure,inRange}
 })()
