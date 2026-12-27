@@ -154,11 +154,8 @@ const TrialsApp = (() => {
   }
   function cycle(back=false) {
     if (!live()) return
-    const list=stage.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
-    if (!list.length) return
-    const at=list.findIndex(e=>e.id===stage.labFocus)
-    const index=at<0?(back?list.length-1:0):(at+(back?-1:1)+list.length)%list.length
-    if (at!==index) target(list[index].id)
+    const command=TrialTiming.focus(run(),back)
+    if (command) target(command.id)
   }
   function automatic() {
     if (!live() || stage.lab.rune==='none') return

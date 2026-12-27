@@ -105,14 +105,9 @@ const TrialHUD = (() => {
     if (stage.lab.rune==='none') {
       return {name:stage.labFocus?'取消集火':'集火前锋',enabled:stage.enemies.length>0,kind:'focus'}
     }
-    if (stage.lab.rune==='star' && stage.seal.group.some(e=>e.hp && e.orbit)) {
-      return {name:'落星',enabled:true,kind:'drop'}
-    }
-    const ice = stage.enemies.filter(e=>e.iced && e.hp)
-    if (ice.length) {
-      const e = ice.find(q=>q.id===stage.labFocus) || ice[0]
-      return {name:'破冰 #'+e.id,enabled:true,kind:'shatter',id:e.id}
-    }
+    const action=TrialTiming.release(r)
+    if (action?.type==='drop') return {name:'落星',enabled:true,kind:'drop'}
+    if (action?.type==='shatter') return {name:'破冰 #'+action.id,enabled:true,kind:'shatter',id:action.id}
     const wait = Math.max(stage.seal.next,stage.seal.until)-stage.t
     const targets=wait>0?[]:Magic.targets(stage)
     const enabled=Magic.canCast(stage,false,targets)

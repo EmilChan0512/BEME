@@ -5833,6 +5833,90 @@ const TrialChoice = (() => {
   return {offsets,threats,snapshot,other,simulate,table,best,disjoint}
 })()
 
+// timing.js
+'use strict'
+// Each observation is an isolated fight. The controller sees only the same
+// frame, focus order, live targets and active seal available to a player.
+const TrialTiming=(()=>{
+  const R=TrialRun, K=TrialKit
+  const labels={
+    auto:'原自动',off:'不施法',one:'见一只',three:'等三只',
+    autoEarly:'原自动 · 半秒后',oneEarly:'见一只 · 半秒后',threeEarly:'等三只 · 半秒后',
+    front:'集火前排',back:'集火后排',
+  }
+  const missed={ended:'战斗已结束',released:'已无可释放的目标',noTarget:'当时没有目标'}
+  function rules(plan) {
+    if (!K.valid(plan)) throw Error('出手试验方案无效')
+    return plan.parts.some(id=>K.parts[id].slot==='rune')?Object.keys(labels):['auto','front','back']
+  }
+  function focus(r,back=false) {
+    const list=r.s.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
+    if (!list.length) return null
+    const at=list.findIndex(e=>e.id===r.s.labFocus)
+    const index=at<0?(back?list.length-1:0):(at+(back?-1:1)+list.length)%list.length
+    return at===index?null:{type:'focus',id:list[index].id}
+  }
+  function release(r) {
+    const s=r.s
+    if (s.lab.rune==='star' && s.seal.group.some(e=>e.hp && e.orbit)) return {type:'drop'}
+    const ice=s.enemies.filter(e=>e.iced && e.hp)
+    if (!ice.length) return null
+    const e=ice.find(q=>q.id===s.labFocus)||ice[0]
+    return {type:'shatter',id:e.id}
+  }
+  function measure(plan,core,rule) {
+    if (!rules(plan).includes(rule)) throw Error('当前部件无法执行这组操作')
+    const r=R.create(plan,core), s=r.s, attempts=[], casts=[]
+    const early=rule.endsWith('Early'), aim=rule==='front'||rule==='back'
+    const need=rule.startsWith('one')?1:rule.startsWith('three')?3:0
+    let cursor=0
+    const pending=[]
+    function play(command) {
+      if (!R.play(r,command)) throw Error('第 '+r.frame+' 帧出手失败 · '+command.type)
+    }
+    if (need || rule==='off') play({type:'auto',on:false})
+    if (aim) pending.push({at:120,type:'focus'})
+    function observe() {
+      for (;cursor<r.events.length;cursor++) {
+        const e=r.events[cursor]
+        if (e.type!=='cast') continue
+        casts.push({at:e.frame,targets:e.targets,manual:e.manual})
+        if (early) pending.push({at:e.frame+30,type:e.rune==='star'?'drop':'shatter',start:s.seal.start})
+      }
+    }
+    function attempt({at,type,start}) {
+      if (!R.active(r)) { attempts.push({at,type,missed:'ended'});return }
+      const c=type==='focus'?focus(r,rule==='back'):start===s.seal.start?release(r):null
+      if (!c || c.type!==type) {
+        attempts.push({at,type,missed:type==='focus'?'noTarget':'released'})
+        return
+      }
+      play(c)
+      attempts.push({at,...c})
+    }
+    while (R.active(r)) {
+      R.step(r)
+      observe()
+      if (pending[0]?.at===r.frame) attempt(pending.shift())
+      if (need && R.active(r) && Magic.ready(s)) {
+        const targets=Magic.targets(s)
+        if (targets.length>=need && Magic.canCast(s,false,targets)) {
+          play({type:'cast'})
+          observe()
+        }
+      }
+    }
+    for (const task of pending) attempt(task)
+    return {rule,casts,attempts,tape:R.tape(r),result:R.outcome(r)}
+  }
+  function direction(a,b) {
+    const health=({result:r})=>r.status==='finished'?r.coreLeft:r.status==='lost'?0:null
+    const x=health(a),y=health(b)
+    return x===null || y===null ? null : Math.sign(x-y)
+  }
+  return {rules,labels,missed,focus,release,measure,direction}
+})()
+
 // session.js
 'use strict'
 // Growth and the two views of the free range share no active battle state.
@@ -13161,14 +13245,9 @@ const TrialHUD = (() => {
     if (stage.lab.rune==='none') {
       return {name:stage.labFocus?'取消集火':'集火前锋',enabled:stage.enemies.length>0,kind:'focus'}
     }
-    if (stage.lab.rune==='star' && stage.seal.group.some(e=>e.hp && e.orbit)) {
-      return {name:'落星',enabled:true,kind:'drop'}
-    }
-    const ice = stage.enemies.filter(e=>e.iced && e.hp)
-    if (ice.length) {
-      const e = ice.find(q=>q.id===stage.labFocus) || ice[0]
-      return {name:'破冰 #'+e.id,enabled:true,kind:'shatter',id:e.id}
-    }
+    const action=TrialTiming.release(r)
+    if (action?.type==='drop') return {name:'落星',enabled:true,kind:'drop'}
+    if (action?.type==='shatter') return {name:'破冰 #'+action.id,enabled:true,kind:'shatter',id:action.id}
     const wait = Math.max(stage.seal.next,stage.seal.until)-stage.t
     const targets=wait>0?[]:Magic.targets(stage)
     const enabled=Magic.canCast(stage,false,targets)
@@ -14626,11 +14705,8 @@ const TrialsApp = (() => {
   }
   function cycle(back=false) {
     if (!live()) return
-    const list=stage.enemies.filter(e=>e.hp).sort((a,b)=>a.id-b.id)
-    if (!list.length) return
-    const at=list.findIndex(e=>e.id===stage.labFocus)
-    const index=at<0?(back?list.length-1:0):(at+(back?-1:1)+list.length)%list.length
-    if (at!==index) target(list[index].id)
+    const command=TrialTiming.focus(run(),back)
+    if (command) target(command.id)
   }
   function automatic() {
     if (!live() || stage.lab.rune==='none') return
