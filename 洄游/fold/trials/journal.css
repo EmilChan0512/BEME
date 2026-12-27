@@ -8,7 +8,9 @@
 .logRow b { color:var(--gold) }
 .logRow small { color:var(--pale); font-size:13px }
 .logRow time,.version { color:#adc2e2 }
-#sheetBody #importError,#sheetBody #noteError { color:#ffb197 }
+#sheetBody #importError,#sheetBody #noteError,#sheetBody .storeAlert,.logRow[data-broken] { color:#ffb197 }
+.logRow[data-broken] { min-height:46px; align-items:center }
+[data-raw-file] { margin:3px 0; font-size:13px; padding:0 10px }
 #sheetBody .version { font-size:12px; letter-spacing:.06em }
 .logRound { border-top:1px solid var(--rule); padding:12px 0 }
 .logRound header { display:flex; align-items:center; justify-content:space-between; gap:8px }

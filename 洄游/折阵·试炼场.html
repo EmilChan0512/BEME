@@ -506,7 +506,9 @@ body[data-dock=yes] #fieldArea { top:calc(var(--head) + 98px) }
 .logRow b { color:var(--gold) }
 .logRow small { color:var(--pale); font-size:13px }
 .logRow time,.version { color:#adc2e2 }
-#sheetBody #importError,#sheetBody #noteError { color:#ffb197 }
+#sheetBody #importError,#sheetBody #noteError,#sheetBody .storeAlert,.logRow[data-broken] { color:#ffb197 }
+.logRow[data-broken] { min-height:46px; align-items:center }
+[data-raw-file] { margin:3px 0; font-size:13px; padding:0 10px }
 #sheetBody .version { font-size:12px; letter-spacing:.06em }
 .logRound { border-top:1px solid var(--rule); padding:12px 0 }
 .logRound header { display:flex; align-items:center; justify-content:space-between; gap:8px }
@@ -13000,10 +13002,14 @@ const TrialControls = (() => {
 // and its export remains available in memory. Never erase a broken save.
 const TrialStorage = (() => {
   const held = new Map(), seen = new Map(), reserved = new Set()
-  function alert(text) {
+  const rawFiles = new Map(), issues = new Map()
+  const messages = ()=>[...new Set(issues.values())]
+  function report(id,text) {
+    if (text) issues.set(id,text)
+    else if (!issues.delete(id)) return
     const banner = $('storageNote')
-    banner.textContent=text
-    banner.hidden=false
+    banner.textContent=messages().at(-1)||''
+    banner.hidden=!issues.size
   }
   function read(id,decode,create) {
     const key=FoldProfile+id
@@ -13014,13 +13020,14 @@ const TrialStorage = (() => {
         raw=localStorage.getItem(key)
         seen.set(id,raw)
       } catch {
-        alert('此浏览器未允许本地存储，进度仅保留在当前页面。')
+        report(id,'此浏览器未允许本地存储，进度仅保留在当前页面。请在记录中导出。')
       }
     }
     if (raw==null) return create()
     try { return decode(JSON.parse(raw)) } catch {
       reserved.add(id)
-      alert('本地记录无法验证。已保留原文，本页改动请导出保存。')
+      rawFiles.set(id,raw)
+      report(id,'本地记录无法验证。已保留原文，本页改动请导出保存。')
       return create()
     }
   }
@@ -13030,20 +13037,21 @@ const TrialStorage = (() => {
     if (reserved.has(id)) return false
     try {
       const previous=localStorage.getItem(key)
-      if (seen.has(id) && previous!==seen.get(id)) {
+      if (previous!==(seen.get(id)??null)) {
         reserved.add(id)
-        alert('另一页已更改记录。为保留两个版本，本页请导出后再刷新。')
+        report(id,'另一页已更改记录。为保留两个版本，本页请导出后再刷新。')
         return false
       }
       if (raw!==previous) localStorage.setItem(key,raw)
       seen.set(id,raw)
+      report(id,'')
       return true
-    } catch {
-      alert('本地存储不可用，进度仅保留在当前页面。请导出记录。')
+    } catch (error) {
+      report(id,(error.name==='QuotaExceededError'?'本地存储已满':'本地存储不可用')+'，进度仅保留在当前页面。请导出记录。')
       return false
     }
   }
-  return {read,write}
+  return {read,write,messages,originals:()=>new Map(rawFiles)}
 })()
 
 'use strict'
@@ -13828,7 +13836,9 @@ const TrialJournal = (() => {
   const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',won:'守住三潮',lost:'失守',timeout:'超时'}
   const records=Store.read('records',list=>{
     if (!Array.isArray(list)) throw Error('无效记录')
-    return list.map(L.inspect)
+    // Validate each row when rendering. An unreadable entry stays in place
+    // and can be exported separately without hiding everyone else's notes.
+    return list
   },()=>[])
   const drafts=Store.read('drafts',data=>({range:L.review(data.range),growth:L.review(data.growth)}),
     ()=>({range:L.notes(),growth:L.notes()}))
@@ -13838,16 +13848,18 @@ const TrialJournal = (() => {
     return String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
   }
   const labels=parts=>parts.map(id=>K.parts[id].name).join(' + ')||'原型'
-  function download(value) {
-    const blob=new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'})
+  function file(name,text,type='application/json') {
+    const blob=new Blob([text],{type})
     const link=document.createElement('a'), url=URL.createObjectURL(blob)
     link.href=url
-    link.download='fold-'+value.mode+'-'+value.created+'.json'
+    link.download=name
     document.body.append(link)
     link.click()
     link.remove()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
+  const json=value=>JSON.stringify(value,null,2)+'\n'
+  const download=value=>file('fold-'+value.mode+'-'+value.created+'.json',json(value))
   function add(record) {
     records.unshift(record)
     Store.write('records',records)
@@ -13873,8 +13885,8 @@ const TrialJournal = (() => {
     const record=L.capture({...app.state(),mode},draft)
     const scene=JSON.stringify(record.scene)
     if (skipFresh && !written && scene===JSON.stringify(TrialSession.file(TrialSession.fresh())[key])) return
-    const saved=records.some(other=>other.mode===mode && JSON.stringify(other.scene)===scene &&
-      (!written || Object.keys(L.labels).every(id=>!draft[id] || draft[id]===other.notes[id])))
+    const saved=records.some(other=>other?.mode===mode && other.revision===L.revision && JSON.stringify(other.scene)===scene &&
+      (!written || Object.keys(L.labels).every(id=>!draft[id] || draft[id]===other.notes?.[id])) && readable(other))
     if (!saved) add(record)
     if (written) clearDraft(key)
   }
@@ -13915,7 +13927,18 @@ const TrialJournal = (() => {
       } catch (error) { $('noteError').textContent=error.message }
     }
   }
+  function readable(record) {
+    try {
+      L.inspect(record)
+      if (record.mode!=='growth') return K.valid(record.scene.plan)
+      const j=record.scene.journey
+      return D.valid(j.options) && Array.isArray(j.rounds) && j.rounds.length<=3 &&
+        Array.isArray(j.picks) && j.picks.length<=2 && j.picks.every(id=>D.all.includes(id))
+    } catch { return false }
+  }
   function item(record,index) {
+    if (!readable(record)) return '<button class="logRow" data-broken="'+index+'"><span>记录 '+(index+1)+
+      ' · 版本不符或内容损坏</span><span>导出原文</span></button>'
     const growth=record.mode==='growth'
     const {journey:j,plan:p}=record.scene
     const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
@@ -13925,14 +13948,15 @@ const TrialJournal = (() => {
       '</b><small>'+labels(parts)+'</small></span><span><time>'+date.format(record.created)+'</time><small>'+status+'　›</small></span></button>'
   }
   function open(app) {
-    const list=records.map((log,i)=>{
-      try { return item(log,i) } catch { return '<p>记录 '+(i+1)+' 无法预览，已保留本地原文。</p>' }
-    })
+    const list=records.map(item), raw=Store.originals()
+    const files={session:'进度',records:'档案',drafts:'预测'}
+    const warnings=Store.messages().map(text=>'<p class="storeAlert">'+escape(text)+'</p>').join('')+
+      [...raw.keys()].map(key=>'<button class="minor" data-raw-file="'+key+'">导出'+files[key]+'原文</button>').join(' ')
     P.open('实验记录','<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<input type="file" id="importFile" accept=".json,application/json" hidden></div>'+
       '<p>结算和中途重布会自动留档。换牌、换局或载入前的预测留在原方案。记录只保存在本浏览器，导出后可跨设备复查。</p>'+
-      '<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
+      warnings+'<p role="alert" id="importError"></p><div class="logList">'+(list.join('')||'<p>尚未留下战斗记录。可以先写预测，或保存当前配置。</p>')+'</div>','records')
     $('pinRecord').onclick=()=>detail(app,capture(app))
     $('prediction').onclick=()=>edit(app,null)
     $('importRecord').onclick=()=>$('importFile').click()
@@ -13944,13 +13968,25 @@ const TrialJournal = (() => {
         if (file.size>3*1024*1024) throw Error('记录过大，无法载入')
         const data=JSON.parse(await file.text())
         if (!L.valid(data)) throw Error('记录格式或战斗回放不一致')
-        if (error.isConnected && $('sheet').open) detail(app,add(data))
+        if (error.isConnected && $('sheet').open) {
+          const snapshot=JSON.stringify(data)
+          const index=records.findIndex(r=>r?.created===data.created && JSON.stringify(r)===snapshot)
+          detail(app,index<0?add(data):index)
+        }
       } catch (err) {
         error.textContent='导入失败。'+(err instanceof SyntaxError?'文件不是有效 JSON。':err.message)
         e.target.value=''
       }
     }
     for (const b of document.querySelectorAll('[data-record]')) b.onclick=()=>detail(app,Number(b.dataset.record))
+    for (const b of document.querySelectorAll('[data-broken]')) b.onclick=()=>{
+      const i=Number(b.dataset.broken)
+      file('fold-unreadable-'+(i+1)+'.json',json(records[i]))
+    }
+    for (const b of document.querySelectorAll('[data-raw-file]')) b.onclick=()=>{
+      const id=b.dataset.rawFile
+      file('fold-unreadable-'+id+'.txt',raw.get(id),'text/plain;charset=utf-8')
+    }
   }
   function roundInfo(tape,i,j) {
     const {plan,inputs,frames}=tape, b=j?.rounds[i]?.result || R.outcome(R.replay(tape))
@@ -14005,7 +14041,7 @@ const TrialJournal = (() => {
   function review(app) {
     const log=L.capture(app.state())
     const key=JSON.stringify(log.scene)
-    const found=records.findIndex(r=>r.mode===log.mode && JSON.stringify(r.scene)===key)
+    const found=records.findIndex(r=>r?.mode===log.mode && JSON.stringify(r.scene)===key && readable(r))
     detail(app,found<0?add(log):found)
   }
   function revealNote() {
