@@ -105,6 +105,33 @@ const TrialKit = (() => {
     const [a,b] = routes[route]
     return [[],[a],[b],[a,b]].map(items=>({...structuredClone(p),parts:items}))
   }
+  function equip(p,id) {
+    if (!known(parts,id)) throw Error('未知部件')
+    const next = structuredClone(p)
+    const at = p.parts.findIndex(k=>parts[k].slot===parts[id].slot)
+    if (at<0) next.parts.push(id)
+    else if (p.parts[at]===id) next.parts.splice(at,1)
+    else next.parts[at]=id
+    if (!valid(next)) throw Error('请先卸下一件，或切换对应遭遇')
+    return next
+  }
+  const threatKeys=['count','spacing','hp','speed','bite','ram','runup','recoil','every']
+  function wave(p,id) {
+    if (!known(waves,id)) throw Error('未知遭遇')
+    if (p.wave===id) return structuredClone(p)
+    // The well reserves a pad. Never silently move a tower into its place.
+    if ([id,p.wave].includes('salvage')) return fresh(id)
+    const next={...structuredClone(p),wave:id}
+    for (const k of threatKeys) delete next.tune[k]
+    return next
+  }
+  function tuned(p,key,n) {
+    if (!known(controls,key) || (n!==null && !inRange(key,n))) throw Error('参数超出范围')
+    const next=structuredClone(p)
+    delete next.tune[key]
+    if (n!==null && value(config(next),key)!==n+gain(p.parts,key)) next.tune[key]=n
+    return next
+  }
   function field(c,key) {
     const path = controls[key][1].split('.')
     const id = path.pop()
@@ -155,5 +182,6 @@ const TrialKit = (() => {
     }
     return c
   }
-  return {routes,parts,waves,controls,fresh,valid,same,available,legal,config,move,swap,split,value,gain,configure,inRange}
+  return {routes,parts,waves,controls,threatKeys,fresh,valid,same,available,legal,config,
+    move,swap,split,equip,wave,tuned,value,gain,configure,inRange}
 })()

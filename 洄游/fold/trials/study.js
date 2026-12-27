@@ -34,5 +34,18 @@ const TrialStudy = (() => {
   function repeats(a,b) {
     return a.reversal && b.reversal && a.delta.every((n,i)=>n*b.delta[i]>0)
   }
-  return {evaluate,measure,interaction,deployment,repeats}
+  function diff(a,b) {
+    const left=K.config(a), right=K.config(b), rows=[]
+    function add(key,label,before,after) {
+      if (before!==after) rows.push({key,label,before,after})
+    }
+    const parts=p=>p.parts.slice().sort().map(id=>K.parts[id].name).join(' + ')||'原型'
+    add('wave','遭遇',K.waves[a.wave].name,K.waves[b.wave].name)
+    add('rail','双弩位置',a.rail+1,b.rail+1)
+    add('mortar','抛石位置',a.mortar+1,b.mortar+1)
+    add('parts','部件',parts(a),parts(b))
+    for (const [key,[label]] of Object.entries(K.controls)) add(key,label,K.value(left,key),K.value(right,key))
+    return rows
+  }
+  return {evaluate,measure,interaction,deployment,repeats,diff}
 })()

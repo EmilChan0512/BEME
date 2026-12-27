@@ -276,6 +276,15 @@ const TrialRun = (() => {
     const header = r.core===null ? {v:1} : {v:2,core:r.core}
     return structuredClone({...header,plan:r.plan,frames:r.frame,inputs:r.inputs})
   }
+  // Carry only final values into a fresh start. A replay always retains the
+  // original plan and the exact timing of every subsequent adjustment.
+  function finalPlan(r) {
+    const last=new Map()
+    for (const {command:c} of r.inputs) if (c.type==='tune') last.set(c.key,c.value)
+    let p=structuredClone(r.plan)
+    for (const [key,n] of last) p=K.tuned(p,key,n)
+    return p
+  }
   function replay(t,until=t?.frames) {
     const fields = ['v','plan','frames','inputs']
     const validHeader = t?.v===1 ? shape(t,fields) :
@@ -298,5 +307,24 @@ const TrialRun = (() => {
     if (r.frame!==until) throw Error('战斗已提前结束')
     return r
   }
-  return {limit,maxInputs,liveKeys,create,active,step,finish,ready,play,outcome,tape,replay}
+  // Validate the entire recording once. Forward playback only advances
+  // additional ticks. Seeking backwards reconstructs the state from inputs.
+  function reader(input) {
+    const file=structuredClone(input)
+    const last=replay(file)
+    let r=replay(file,0)
+    function seek(at) {
+      if (!Number.isInteger(at) || at<0 || at>file.frames) throw Error('回放时间超出范围')
+      if (at<r.frame) r=replay(file,at)
+      while (r.inputs.length<file.inputs.length) {
+        const next=file.inputs[r.inputs.length]
+        if (next.at>at) break
+        step(r,next.at-r.frame)
+        if (!play(r,next.command)) throw Error('回放指令与当前战斗不一致')
+      }
+      return step(r,at-r.frame)
+    }
+    return {seek,frames:file.frames,events:last.events,inputs:structuredClone(file.inputs),result:outcome(last)}
+  }
+  return {limit,maxInputs,liveKeys,create,active,step,finish,ready,play,outcome,tape,finalPlan,replay,reader}
 })()

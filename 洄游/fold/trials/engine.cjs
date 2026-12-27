@@ -6,7 +6,7 @@ const path = require('node:path')
 const engine = ['content', ...[
   'terrain','growth','fortune','rules','voyage','branches','heroes','pile','physics','magic','lab',
 ].map(id=>'bridge/'+id)]
-const experiments = ['kit','run','study','supply','journey','session']
+const experiments = ['kit','run','study','supply','journey','session','archive']
 function read(name) {
   return fs.readFileSync(path.resolve(__dirname,name),'utf8').replace(/\r\n/g,'\n').trimEnd()
 }
@@ -15,6 +15,6 @@ function scripts() {
   return files.map(name=>'// '+name+'.js\n'+read(name+'.js')).join('\n\n')
 }
 function simulation() {
-  return Function(scripts()+'\nreturn {Bridge, Lab, Pile, Magic, Branches, Dynamics, Heroes, foe, dt, TrialKit, TrialRun, TrialStudy, TrialSupply, TrialGrowth, TrialSession}')()
+  return Function(scripts()+'\nreturn {Bridge, Lab, Pile, Magic, Branches, Dynamics, Heroes, foe, dt, TrialKit, TrialRun, TrialStudy, TrialSupply, TrialGrowth, TrialSession, TrialArchive}')()
 }
 module.exports = {read, engine, experiments, scripts, simulation}
