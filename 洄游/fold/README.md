@@ -12,6 +12,8 @@
 
 「构筑」和「遭遇」共用一张对照方案，三潮另存进度。三者都复用现有桥面战斗。当前原型只用于独立试玩，未进入正式首关。下文继续保留旧版本的操作与美术说明。
 
+研发时用 `node trials/build.cjs` 更新试炼场。运行 `node trials/check.cjs` 核对规则和报告，或用 `node trials/check.cjs --all` 连同浏览器、首关和换皮一起检查。详见[开发和回归](trials/README.md#开发和回归)。
+
 ## 果冻 3D · 第三套画风
 
 [星环渡 · 玩家版](../折阵·星环渡-果冻3D.html)　[断桥 · 实验室与远征](../折阵·断桥-果冻3D.html#heroes/mage)　[实机预览](../折阵·星环渡-果冻3D-实机预览.mp4)　[草地战场](studies/jelly/shots/first.png)　[实验室](studies/jelly/shots/lab.png)
