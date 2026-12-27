@@ -8,12 +8,20 @@
 #padList { min-height:38px; background:#0a1e3dee; color:#e3f8ff; padding:0 8px; border:1px solid #7dbaca; border-radius:4px }
 #notice { z-index:3; white-space:normal; font-size:14px }
 #clock { position:absolute; top:calc(var(--head) + 84px); right:var(--side); color:#d9edf8; font-size:13px }
+#clock>span { white-space:nowrap }
+#clockTime { margin-right:1em }
 #watch { position:absolute; top:calc(var(--head) + 79px); right:var(--side); min-height:37px; max-width:260px; padding:4px 11px; color:#d1e6f1; background:#06172abb; border:1px solid #a4ceee66; border-radius:5px; font-size:13px; font-weight:500 }
 #clock:not([hidden])+#watch { top:calc(var(--head) + 111px) }
 #watchEvent { overflow:hidden; text-overflow:ellipsis }
 #watch.match { color:#ffdfa4; border-color:#e0bc70 }
 #manualHead { display:flex; align-items:center; gap:10px; font-size:14px; min-height:40px }
 #startManual { height:19px; width:19px; accent-color:var(--cyan); margin:0 }
+#drill { min-width:0; padding:10px 16px 0; margin:0; border:1px solid var(--rule); border-radius:5px }
+#drill legend { font-size:14px; color:var(--gold); padding:0 6px }
+#drill .setting { margin-bottom:9px }
+#sheetBody #drill p { font-size:13px; line-height:1.65 }
+#practiceState { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; color:var(--gold); font-size:13px }
+#stopPractice { font-size:13px; padding:0 10px; min-height:38px }
 #watchHistory { display:grid }
 #watchHistory button { display:grid; grid-template-columns:80px 1fr 22px; gap:10px; text-align:left; min-height:46px; color:var(--pale); border-top:1px solid var(--rule); font-weight:400; padding:6px 4px; font-size:14px; white-space:normal }
 #watchHistory b { color:var(--gold); font-size:13px }
@@ -30,6 +38,7 @@
 #seedInfo { font-size:13px; color:var(--pale) }
 #storageNote { position:fixed; z-index:5; left:50%; transform:translateX(-50%); top:var(--head); font-size:13px; width:max-content; max-width:94%; background:#432432f2; border:1px solid #ffd58f; padding:7px 16px; text-align:center; color:#fff0c9 }
 @media(max-width:950px) {
+  #clock>span { display:block; margin:0 }
   #watch { max-width:160px }
   #clock:not([hidden])+#watch { top:calc(var(--head) + 135px) }
   #clock { width:125px; text-align:right; line-height:1.75 }
@@ -68,6 +77,7 @@
   #forecast { left:51.5% }
 }
 @media(max-height:510px) and (orientation:landscape) {
+  #clock>span { display:block; margin:0; text-align:right }
   #watch { top:calc(var(--head) + 54px); max-width:140px; padding:4px 7px; font-size:11px; min-height:33px }
   #clock:not([hidden])+#watch { top:calc(var(--head) + 98px) }
   #transport:has(#step:not([hidden]))~#watch { right:var(--side) }

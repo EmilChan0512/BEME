@@ -20,14 +20,16 @@ const TrialWatch=(()=>{
     if (plan.parts.includes('anchor') && plan.parts.includes('frost')) keys.push('protect')
     return Object.fromEntries(keys.map(id=>[id,labels[id]]))
   }
-  const empty=()=>({key:'none',frame:0,manual:false})
+  const empty=()=>({key:'none',frame:0,manual:false,need:0,after:0})
+  const training=c=>!!(c.need||c.after)
+  const trainingText=c=>[c.need&&c.need+' 只入阵',c.after&&'施法后 '+c.after+' 帧'].filter(Boolean).join(' · ')
   const branch=app=>app.growth()?app.state().growth:app.state().range
   function wish(app) {
     const owner=branch(app)
     if (!wishes.has(owner)) wishes.set(owner,empty())
     const setup=wishes.get(owner), possible=available(app.plan())
     if (!possible[setup.key]) setup.key='none'
-    if (!possible.cast) setup.manual=false
+    if (!possible.cast) Object.assign(setup,{manual:false,need:0,after:0})
     return setup
   }
   function cursor(r) {
@@ -40,6 +42,24 @@ const TrialWatch=(()=>{
     if (setup.manual) R.play(r,{type:'auto',on:false})
     wishes.delete(branch(app))
   }
+  // A practice stop only suspends the clock. Skipping one must not fire a
+  // command or pause repeatedly while the same group remains in range.
+  function practice(r,c) {
+    const s=r.s
+    if (c.follow && r.frame>=c.follow.due) {
+      const {start}=c.follow
+      c.follow=null
+      const action=start===s.seal.start && TrialTiming.release(r)
+      if (action) return action.type==='drop'?'可落星':'可破冰 #'+action.id
+    }
+    if (c.need) {
+      const count=!s.lab.magic.auto && Magic.ready(s)?Magic.targets(s).length:0
+      const before=c.inRange
+      c.inRange=count>=c.need
+      if (c.inRange && !before) return count+' 只入阵'
+    }
+    return ''
+  }
   function check(r) {
     const c=cursor(r), key=c.key
     c.hit=''
@@ -47,12 +67,18 @@ const TrialWatch=(()=>{
     for (;c.n<r.events.length;c.n++) {
       const next=r.events[c.n]
       if (next.type===key) match??=next
+      if (next.type==='cast') {
+        c.inRange=false
+        if (c.after) c.follow={due:next.frame+c.after,start:r.s.seal.start}
+      }
       if (!c.latest || next.frame!==c.latest.frame || ['leak','breach','cast','trigger'].includes(next.type)) c.latest=next
     }
-    if (key==='none' || !R.active(r)) return false
-    if (!match && !(key==='frame' && r.frame>=c.frame) && !(key==='ready' && Magic.canCast(r.s))) return false
-    c.hit=match?TrialReel.describe(match):key==='frame'?'抵达第 '+r.frame+' 帧':labels[key]
-    c.key='none'
+    if (!R.active(r)) return false
+    const tip=training(c)?practice(r,c):''
+    const once=!!match || key==='frame' && r.frame>=c.frame || key==='ready' && Magic.canCast(r.s)
+    if (!once && !tip) return false
+    c.hit=tip || (match?TrialReel.describe(match):key==='frame'?'抵达第 '+r.frame+' 帧':labels[key])
+    if (once) c.key='none'
     return true
   }
   function tick(app) {
@@ -63,12 +89,23 @@ const TrialWatch=(()=>{
     if (live && !app.paused()) c.hit=''
     const message=live && c.latest && r.frame-c.latest.frame<96?TrialReel.describe(c.latest):''
     const trigger=c.key==='frame'?'第 '+c.frame+' 帧':labels[c.key]
-    const text=c.hit || (c.key!=='none'?'停在 · '+trigger:message || (c.manual && !live?'开局手动':'战斗观察'))
+    const guide=training(c)?trainingText(c):c.manual && !live?'开局手动':'战斗观察'
+    const text=c.hit || (c.key!=='none'?'停在 · '+trigger:message || guide)
     if ($('watchEvent').textContent!==text) {
       $('watchEvent').textContent=text
       $('watch').title=text+' · 战斗观察 T'
     }
-    $('watch').classList.toggle('match',!!c.hit || c.key!=='none')
+    $('watch').classList.toggle('match',!!c.hit || c.key!=='none'||training(c))
+  }
+  const thresholds={0:'不设门槛',1:'入阵 1 只',2:'入阵 2 只',3:'入阵 3 只',4:'入阵 4 只'}
+  const delays={0:'不暂停',15:'0.25 秒 · 15 帧',30:'0.50 秒 · 30 帧',45:'0.75 秒 · 45 帧',60:'1 秒 · 60 帧'}
+  function drill(c,live) {
+    if (live) return training(c)?'<div id="practiceState"><span>练习暂停 · '+trainingText(c)+'</span>'+
+      '<button id="stopPractice" class="minor">结束练习暂停</button></div>':''
+    return '<fieldset id="drill"><legend>出手练习 · 反复暂停</legend>'+
+      P.select('enterPause','可施法时',thresholds,String(c.need))+
+      P.select('releasePause','施法后',delays,String(c.after))+
+      '<p>选入阵数量会关闭自动施法。暂停时可按 Q 出手，或直接继续。已经破冰、落地或阵内没有目标时跳过释放提示。</p></fieldset>'
   }
   function open(app) {
     if (!app.live() && app.phase()!=='deploy') return
@@ -80,10 +117,11 @@ const TrialWatch=(()=>{
       '设好观察条件再迎战。仅本次战斗生效。'
     const log=r?'<h3>战斗过程 · 新近事件在前</h3><div id="watchHistory"></div>':''
     P.open('战斗观察','<p>'+intro+'</p><div class="settings">'+
-      P.select('stopEvent','下次停在',options,c.key)+
+      P.select('stopEvent','单次暂停',options,c.key)+
       '<label class="setting" id="stopAt"><span>目标帧</span><input id="stopFrame" type="number" min="'+(at+1)+
       '" max="'+R.limit+'" value="'+(c.frame>at?c.frame:Math.min(at+60,R.limit))+'"></label>'+
       (manual?'<label id="manualHead"><input type="checkbox" id="startManual" '+(c.manual?'checked':'')+'>开局关闭自动施法，记作第 0 帧操作</label>':'')+
+      (options.cast?drill(c,!!r):'')+
       '</div><p id="stopInfo"></p><div class="buttons"><button id="setStop" class="primary"></button></div>'+log,'watch')
     function update() {
       const key=$('stopEvent').value, onFrame=key==='frame'
@@ -91,19 +129,42 @@ const TrialWatch=(()=>{
       $('setStop').disabled=onFrame && (!$('stopFrame').validity.valid || !$('stopFrame').value)
       $('setStop').textContent=!r?'保存观察设置':key==='none'?'继续战斗':'继续至触发'
       const auto=r?r.s.lab.magic.auto:!$('startManual')?.checked
+      const repeat=manual?(Number($('enterPause').value)||Number($('releasePause').value)):training(c)
       $('stopInfo').textContent=$('setStop').disabled?'目标帧应在 '+(at+1)+' 到 '+R.limit+' 之间。':
         key==='ready' && auto?'自动施法可能先发动。要控制出手时机，请先关闭自动施法。':
+        repeat?'练习会在每次符合条件时暂停。单次暂停另计。刷新清除观察设置，保留已执行的操作。':
         key==='none'?'不设暂停条件。观察设置不会写入回放。':
         '命中后暂停一次。未触发则继续到结算。刷新页面后条件清除。'
     }
     $('stopEvent').onchange=$('stopFrame').oninput=update
-    if (manual) $('startManual').onchange=update
+    if (manual) {
+      const toggle=$('startManual')
+      let requested=c.manual && !c.need
+      toggle.onchange=()=>{requested=toggle.checked;update()}
+      $('releasePause').onchange=update
+      $('enterPause').onchange=()=>{
+        toggle.disabled=Number($('enterPause').value)>0
+        toggle.checked=toggle.disabled||requested
+        update()
+      }
+      $('enterPause').onchange()
+    }
+    if ($('stopPractice')) $('stopPractice').onclick=()=>{
+      Object.assign(c,{need:0,after:0,follow:null,hit:'',inRange:false})
+      $('practiceState').hidden=true
+      update()
+      tick(app)
+    }
     update()
     $('setStop').onclick=()=>{
       if (r!==app.run()) return
       c.key=$('stopEvent').value
       c.frame=c.key==='frame'?$('stopFrame').valueAsNumber:0
-      if (manual) c.manual=$('startManual').checked
+      if (manual) {
+        c.manual=$('startManual').checked
+        c.need=Number($('enterPause').value)
+        c.after=Number($('releasePause').value)
+      }
       P.close()
       if (r) app.pause(false)
       tick(app)

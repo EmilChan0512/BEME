@@ -141,7 +141,8 @@ const TrialHUD = (() => {
       $('release').setAttribute('aria-label','取消集火 · '+text)
     }
     if (!live) return
-    set('clock',(app.paused()?'已暂停　':'')+(r.frame/60).toFixed(1)+' 秒　余敌 '+(stage.queue.length+stage.enemies.length)+'　漏伤 '+stage.stats.leaks)
+    set('clockTime',(app.paused()?'已暂停　':'')+(r.frame/60).toFixed(1)+' 秒')
+    set('clockCounts','余敌 '+(stage.queue.length+stage.enemies.length)+'　漏伤 '+stage.stats.leaks)
     if ($('single')) {
       const key=Field.target.tower, ready=R.ready(r,key), cd=Field.tower()?.cd||0
       $('single').disabled=!ready
