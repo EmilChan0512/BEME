@@ -235,6 +235,7 @@ const TrialJournal = (() => {
     P.open(names[log.mode]+' · '+statuses[status],
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
       '<button class="minor" id="compareRecord">对照另一份</button>'+
+      (j?'<button class="minor" id="recordCode">组局码</button>':'')+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
       '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
         K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
@@ -246,6 +247,7 @@ const TrialJournal = (() => {
       '<dl class="testimony">'+testimony+'</dl><button id="editNotes" class="minor">'+A.icon('note')+'记录反馈</button>','detail')
     $('allRecords').onclick=()=>open(app)
     $('compareRecord').onclick=()=>open(app,log)
+    if (j) $('recordCode').onclick=()=>TrialCodePanel.open(app,j.options,()=>detail(app,index))
     $('editNotes').onclick=()=>edit(app,index)
     $('exportRecord').onclick=()=>download(log)
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{

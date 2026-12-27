@@ -80,10 +80,10 @@ const TrialHUD = (() => {
         $('clearUnit').onclick=()=>app.select('')
       } else if (app.growth()) {
         box.innerHTML=(j.picks.length?'<button id="undoPick" class="minor">'+icon('back')+'改选</button>':'')+
-          '<button id="seedInfo" title="查看本局设置">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'+
+          '<button id="seedInfo" title="分享或输入组局码" aria-haspopup="dialog" aria-label="局号 '+j.options.seed+'，分享或输入组局码">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'+
           TrialPanels.hint(app)
         if ($('undoPick')) $('undoPick').onclick=app.rechoose
-        $('seedInfo').onclick=app.settings
+        $('seedInfo').onclick=()=>TrialCodePanel.open(app)
         if ($('quickGuide')) $('quickGuide').onclick=()=>TrialPanels.guide(app)
       } else box.innerHTML='<button id="bench" class="minor">'+icon('cards')+'对照</button>'
     } else if (t) {

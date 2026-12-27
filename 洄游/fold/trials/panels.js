@@ -173,6 +173,7 @@ const TrialPanels = (() => {
       select('guideSetting','布防提示',{on:'显示守桥要领',off:'隐藏'},hints?'on':'off')+
       '<label class="setting"><span>音量</span><span class="seedField"><input id="volume" type="range" min="0" max="100" value="'+
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
+      (app.growth()?'<button id="codeSettings" class="minor">'+A.icon('seed')+'三潮组局码</button>':'')+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
       '<p>手动冰封和升空需要阵内有目标。破冰优先当前集火目标，未选中时从最早入场的冰棺开始。落星不重置冷却。</p>'+
       '<p>按 T 或点右上方战斗观察，可在指定帧或某次触发时自动暂停。点记录中的一行即可回放到该帧。开局手动施法会留下第 0 帧操作。</p>'+
@@ -182,6 +183,7 @@ const TrialPanels = (() => {
       '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>','options')
     $('theme').onchange=()=>{Realms.choose($('theme').value);app.draw()}
     $('guideSetting').onchange=()=>showHints(app,$('guideSetting').value==='on')
+    if ($('codeSettings')) $('codeSettings').onclick=()=>TrialCodePanel.open(app)
     $('volume').oninput=()=>{
       const n=$('volume').valueAsNumber
       $('volumeValue').textContent=n

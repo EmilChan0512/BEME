@@ -6,7 +6,7 @@ const path = require('node:path')
 const engine = ['content', ...[
   'terrain','growth','fortune','rules','voyage','branches','heroes','pile','physics','magic','lab',
 ].map(id=>'bridge/'+id)]
-const experiments = ['kit','run','trace','study','supply','odds','journey','choice','timing','session','archive','next','pair']
+const experiments = ['kit','run','trace','study','supply','setup-code','odds','journey','choice','timing','session','archive','next','pair']
 function read(name) {
   return fs.readFileSync(path.resolve(__dirname,name),'utf8').replace(/\r\n/g,'\n').trimEnd()
 }
@@ -15,6 +15,6 @@ function scripts() {
   return files.map(name=>'// '+name+'.js\n'+read(name+'.js')).join('\n\n')
 }
 function simulation() {
-  return Function(scripts()+'\nreturn {Bridge, Lab, Pile, Magic, Branches, Dynamics, Heroes, foe, dt, TrialKit, TrialRun, TrialTrace, TrialStudy, TrialSupply, TrialOdds, TrialGrowth, TrialChoice, TrialTiming, TrialSession, TrialArchive, TrialNext, TrialPair}')()
+  return Function(scripts()+'\nreturn {Bridge, Lab, Pile, Magic, Branches, Dynamics, Heroes, foe, dt, TrialKit, TrialRun, TrialTrace, TrialStudy, TrialSupply, TrialSetupCode, TrialOdds, TrialGrowth, TrialChoice, TrialTiming, TrialSession, TrialArchive, TrialNext, TrialPair}')()
 }
 module.exports = {read, engine, experiments, scripts, simulation}

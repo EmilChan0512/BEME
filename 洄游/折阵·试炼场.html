@@ -349,6 +349,31 @@ dialog::backdrop { background:#030c21ae; backdrop-filter:blur(6px) }
 .keys>div { display:flex; align-items:center; gap:12px; padding:6px 0; font-size:14px; color:var(--pale) }
 .keys dt { width:82px; flex:none }
 .keys dd { margin:0 }
+#sheet[data-view=code] label { color:var(--gold); font-size:15px; font-weight:600 }
+#sheet[data-view=code] .field { font:16px/1.45 Consolas,monospace; min-height:44px; margin:8px 0 }
+#sheet[data-view=code] .codeRow { display:flex; align-items:center; gap:10px }
+#sheet[data-view=code] .codeRow button { min-height:44px; padding:0 16px }
+#sheet[data-view=code] .codeJoin { padding-top:19px; border-top:1px solid var(--rule) }
+#sheetBody #codeOrigin { color:var(--cream); margin:4px 0 0 }
+#sheetBody #codePreview { margin:0; min-height:25px }
+#sheetBody #codeEntry[aria-invalid=false]:not(:placeholder-shown)+#codePreview,#sheetBody #copyStatus { color:var(--cyan) }
+#codeEntry[aria-invalid=true]+#codePreview { color:#ffbea3 }
+#sheetBody #copyStatus:empty { display:none }
+@media(max-height:510px) and (min-width:540px) and (orientation:landscape) {
+  #sheet[data-view=code] { width:min(95vw,760px) }
+  #sheet[data-view=code] #sheetBody:has(.codeJoin) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px 14px; gap:14px }
+  #sheet[data-view=code] .codeJoin { border-top:0; border-left:1px solid var(--rule); padding:0 0 0 14px }
+  #sheet[data-view=code] #sheetBody p { font-size:13px; line-height:1.5; margin:4px 0 }
+  #sheet[data-view=code] .field { font-size:14px; min-height:38px; margin:6px 0 }
+  #sheet[data-view=code] .codeRow button { min-height:37px; padding-inline:9px; font-size:13px }
+  #sheet[data-view=code] footer { padding-top:5px }
+  #sheet[data-view=code] .primary { min-height:41px; font-size:14px }
+}
+@media(max-width:374px) {
+  #sheet[data-view=code] .codeRow { display:block }
+  #sheet[data-view=code] .codeRow button { width:100%; min-height:37px }
+  #sheet[data-view=code] .codeJoin { padding-top:12px }
+}
 .bridgeGuide { list-style:none; margin:0; padding:0 }
 .bridgeGuide li { display:flex; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid #82a1c632 }
 .bridgeGuide li:first-child { padding-top:0 }
@@ -5932,6 +5957,41 @@ const TrialSupply = (() => {
     return hand
   }
   return {base,extras,all,offers,profiles,supplies,courses,defaults,valid,pool,eligible,course,companion,reserved,draw}
+})()
+
+// setup-code.js
+'use strict'
+// F1 describes only the effective starting rules. The order of the six
+// numbers is canonical and independent of how players toggled their pack.
+const TrialSetupCode=(()=>{
+  const D=TrialSupply
+  const items=['anchor','frost','spring','flare','plate','shock','star','tether']
+  const course={auto:'A',charge:'C',air:'W'}
+  const supply={free:'F',guided:'G',reroll:'R'}
+  const profile={starter:'S',expanded:'E',packed:'P'}
+  const offer={random:'N',reserve:'R'}
+  const key=(table,letter)=>Object.keys(table).find(k=>table[k]===letter)
+  function encode(o) {
+    if (!D.valid(o)) throw Error('无法生成组局码')
+    const parts=['F1',o.seed,course[o.course]+supply[o.supply]+profile[o.profile]]
+    if (o.profile==='packed') parts.push(items.map((id,i)=>o.pack.includes(id)?i+1:'').join(''))
+    if (o.trial) parts.push(offer[o.trial.offer])
+    return parts.join('-')
+  }
+  function decode(text) {
+    const invalid=()=>{throw Error('请核对组局码是否完整，并使用相同版本的试炼场。')}
+    if (typeof text!=='string' || text.length>96) invalid()
+    const code=text.trim().toUpperCase()
+    const fields=/^F1-(0|[1-9]\d{0,9})-([ACW])([FGR])([SEP])(?:-([1-8]{6})(?:-([NR]))?)?$/.exec(code)
+    if (!fields) invalid()
+    const [,seed,c,s,p,digits,t]=fields
+    const o={...D.defaults(Number(seed)),course:key(course,c),supply:key(supply,s),profile:key(profile,p)}
+    if (digits) o.pack=[...digits].map(n=>items[Number(n)-1])
+    if (t) o.trial={id:o.pack.find(id=>D.extras.includes(id)),offer:key(offer,t)}
+    if (!D.valid(o) || encode(o)!==code) invalid()
+    return o
+  }
+  return {encode,decode}
 })()
 
 // odds.js
@@ -13757,10 +13817,10 @@ const TrialHUD = (() => {
         $('clearUnit').onclick=()=>app.select('')
       } else if (app.growth()) {
         box.innerHTML=(j.picks.length?'<button id="undoPick" class="minor">'+icon('back')+'改选</button>':'')+
-          '<button id="seedInfo" title="查看本局设置">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'+
+          '<button id="seedInfo" title="分享或输入组局码" aria-haspopup="dialog" aria-label="局号 '+j.options.seed+'，分享或输入组局码">'+icon('seed')+'<span>局号 '+j.options.seed+'</span></button>'+
           TrialPanels.hint(app)
         if ($('undoPick')) $('undoPick').onclick=app.rechoose
-        $('seedInfo').onclick=app.settings
+        $('seedInfo').onclick=()=>TrialCodePanel.open(app)
         if ($('quickGuide')) $('quickGuide').onclick=()=>TrialPanels.guide(app)
       } else box.innerHTML='<button id="bench" class="minor">'+icon('cards')+'对照</button>'
     } else if (t) {
@@ -14084,6 +14144,7 @@ const TrialPanels = (() => {
       select('guideSetting','布防提示',{on:'显示守桥要领',off:'隐藏'},hints?'on':'off')+
       '<label class="setting"><span>音量</span><span class="seedField"><input id="volume" type="range" min="0" max="100" value="'+
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
+      (app.growth()?'<button id="codeSettings" class="minor">'+A.icon('seed')+'三潮组局码</button>':'')+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
       '<p>手动冰封和升空需要阵内有目标。破冰优先当前集火目标，未选中时从最早入场的冰棺开始。落星不重置冷却。</p>'+
       '<p>按 T 或点右上方战斗观察，可在指定帧或某次触发时自动暂停。点记录中的一行即可回放到该帧。开局手动施法会留下第 0 帧操作。</p>'+
@@ -14093,6 +14154,7 @@ const TrialPanels = (() => {
       '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>','options')
     $('theme').onchange=()=>{Realms.choose($('theme').value);app.draw()}
     $('guideSetting').onchange=()=>showHints(app,$('guideSetting').value==='on')
+    if ($('codeSettings')) $('codeSettings').onclick=()=>TrialCodePanel.open(app)
     $('volume').oninput=()=>{
       const n=$('volume').valueAsNumber
       $('volumeValue').textContent=n
@@ -14105,6 +14167,76 @@ const TrialPanels = (() => {
   return {open,close,confirm,confirmRetry,setup,options,select,optionsFor,hint,guide,
     range:app=>TrialRange.open(app),compare:app=>TrialRange.compare(app),
     records:app=>TrialJournal.open(app),review:app=>TrialJournal.review(app)}
+})()
+
+'use strict'
+// A code is deliberately narrower than a replay. No journal entry or
+// active battle ever leaves this panel, even when opened from a review.
+const TrialCodePanel=(()=>{
+  const P=TrialPanels, K=TrialKit, C=TrialSetupCode, D=TrialSupply
+  const name=id=>K.parts[id].name
+  function description(o) {
+    const rules=[D.courses[o.course],D.supplies[o.supply],D.profiles[o.profile]]
+    if (o.trial) rules.push(name(o.trial.id)+' · '+D.offers[o.trial.offer]+'，换下'+name(TrialNext.removed(o)))
+    else if (o.profile==='packed') rules.push(D.pool(o).map(name).join('、'))
+    return '局号 '+o.seed+'　'+rules.join(' · ')
+  }
+  function open(app,o=app.journey().options,back=null) {
+    const code=C.encode(o)
+    const current=back?'这份记录的开局':'本局开局'
+    P.open('三潮组局码',
+      '<div class="codeSource"><label for="codeCurrent">'+current+'</label>'+
+      '<div class="codeRow"><input id="codeCurrent" class="field" readonly spellcheck="false">'+
+      '<button id="copyCode" class="minor">复制</button></div>'+
+      '<p id="copyStatus" role="status"></p><p id="codeOrigin"></p>'+
+      '<p>用同版试炼场打开。只分享组局条件，不含布防、成绩、履历和试玩反馈。</p></div>'+
+      (back?'<footer><button id="backToRecord" class="minor">返回记录</button></footer>':
+        '<div class="codeJoin"><label for="codeEntry">用组局码开局</label>'+
+        '<input class="field" id="codeEntry" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入或粘贴组局码" aria-describedby="codePreview">'+
+        '<p id="codePreview" role="status"></p><footer><button class="primary" id="codeStart" disabled>从第一潮开始</button></footer></div>'),
+      'code')
+    const field=$('codeCurrent'), report=$('copyStatus')
+    $('codeOrigin').textContent=description(o)
+    field.value=code
+    field.onclick=()=>field.select()
+    $('copyCode').onclick=async()=>{
+      try {
+        await navigator.clipboard.writeText(code)
+        report.textContent='已复制组局码'
+      } catch {
+        if (!field.isConnected || !$('sheet').open) return
+        field.focus()
+        field.select()
+        report.textContent='已选中组局码，请手动复制。'
+      }
+    }
+    if (back) {
+      $('backToRecord').onclick=back
+      return
+    }
+    const input=$('codeEntry'), preview=$('codePreview'), start=$('codeStart')
+    function validate() {
+      let next
+      try {
+        next=C.decode(input.value)
+        preview.textContent=description(next)
+      } catch (err) {
+        preview.textContent=input.value.trim()?err.message:'核对条件后，从原位和 18 点星核起步。'
+      }
+      input.setAttribute('aria-invalid',String(!!input.value.trim() && !next))
+      start.disabled=!next
+      return next
+    }
+    input.oninput=()=>{report.textContent='';validate()}
+    start.onclick=()=>{
+      const next=validate()
+      if (!next) return
+      P.confirm('按组局码开新局',description(next)+'。从第一潮重新布防，原有试玩进度会先留档。',
+        'confirmCode','开始新局',()=>app.restart(next))
+    }
+    validate()
+  }
+  return {open}
 })()
 
 'use strict'
@@ -14772,6 +14904,7 @@ const TrialJournal = (() => {
     P.open(names[log.mode]+' · '+statuses[status],
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
       '<button class="minor" id="compareRecord">对照另一份</button>'+
+      (j?'<button class="minor" id="recordCode">组局码</button>':'')+
       '<button class="minor" id="exportRecord">导出 JSON</button><button class="minor" id="loadRecord">载入</button></div>'+
       '<p>'+info+'</p>'+(j?.options.trial?'<p>'+TrialNextPanel.label(j.options)+' · 换下 '+
         K.parts[TrialNext.removed(j.options)].name+'<br>'+TrialNextPanel.note(j)+'</p>':'')+
@@ -14783,6 +14916,7 @@ const TrialJournal = (() => {
       '<dl class="testimony">'+testimony+'</dl><button id="editNotes" class="minor">'+A.icon('note')+'记录反馈</button>','detail')
     $('allRecords').onclick=()=>open(app)
     $('compareRecord').onclick=()=>open(app,log)
+    if (j) $('recordCode').onclick=()=>TrialCodePanel.open(app,j.options,()=>detail(app,index))
     $('editNotes').onclick=()=>edit(app,index)
     $('exportRecord').onclick=()=>download(log)
     $('loadRecord').onclick=()=>P.confirm('载入实验记录','当前方案会先另存一份记录。载入只改变对应模式的进度。','confirmLoad','载入',()=>{

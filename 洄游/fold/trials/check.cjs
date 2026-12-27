@@ -9,9 +9,9 @@ const builds=names=>names.map(file=>[file,'--check'])
 const entry=builds(['trials/build.cjs'])
 const rules=tests(`kit run parts study bench supply growth session edit archive
   page odds odds-report choice paths timing timing-report
-  pair next next-report trace history suite`,'trials-')
+  pair next next-report trace history code suite`,'trials-')
 const browser=tests(`surface play setup range journal odds-play choice-play command watch params
-  checkpoints storage presets practice timing-play pair-play next-play trace-play history-play first-play touch`,'trials-')
+  checkpoints storage presets practice timing-play pair-play next-play trace-play history-play first-play touch code-play`,'trials-')
 const baseline=[
   ...builds(['bridge.cjs','story/build.cjs','studies/art/build.cjs']),
   ...tests(`lab branches physics-replay crossing crossing-mage crossing-sound
