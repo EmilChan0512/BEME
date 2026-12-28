@@ -1,0 +1,85 @@
+#roster { justify-self:start; min-width:0; padding:4px 10px 4px 6px; border:1px solid #a7d8ed79; border-radius:7px; color:var(--gold); font-size:14px; background:linear-gradient(110deg,#112b52ed,#071733d9); gap:9px; text-align:left }
+#roster b,#roster small { display:block }
+#roster small { font-size:11px; font-weight:400; color:#cfecff; margin-top:3px }
+.faces { display:flex }
+#roster .seal { width:36px; height:36px; border-radius:50%; background:#183961; border:1px solid #b7deff96 }
+.faces .seal+.seal { margin-left:-14px }
+#cancelPost { position:absolute; left:calc(50% + var(--panel)/2); bottom:calc(var(--foot) + 50px); transform:translateX(-50%); z-index:3 }
+#cancelPost:active { transform:translateX(-50%) }
+#heroSetup,#rangeHeroes { width:100%; margin:6px 0; min-height:39px }
+#sheet[data-view=roster] { width:min(96vw,850px) }
+#sheet[data-view=roster] #sheetBody { padding:16px 22px 0; scroll-padding-bottom:82px }
+#heroRow { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:7px }
+#heroRow button { display:grid; grid-template-rows:68px min-content min-content; border:1px solid #739cc265; background:linear-gradient(#172f51,#091831); border-radius:6px; gap:2px; padding:5px 0 8px; color:#e3efff }
+#heroRow .seal,#heroRow .noHero { height:66px; width:min(7.7vw,70px); display:grid; place-items:center }
+#heroRow small { color:var(--pale); font-weight:400; font-size:11px }
+#heroRow [aria-pressed=true] { color:var(--gold); border-color:var(--gold); background:radial-gradient(ellipse at top,#79624b44,#382d32); box-shadow:inset 0 -3px #ebc384 }
+#heroRow button:hover { border-color:white }
+#heroColumns { display:grid; grid-template-columns:1.25fr 1fr; gap:26px; margin:18px 0; align-items:start }
+#heroBio,#heroDraft { min-width:0 }
+.emptyHero { margin:15px 0 }
+.bioHero { display:flex; gap:15px; align-items:center; background:radial-gradient(ellipse at 14% 80%,color-mix(in srgb,var(--light) 20%,transparent),transparent 62%) }
+.bioHero .seal { height:92px; width:88px }
+.bioHero strong,.emptyHero strong { font:700 26px var(--serif); letter-spacing:.1em; color:var(--cream); margin-right:10px }
+.bioHero div span { color:var(--light); font-size:13px }
+#sheetBody .bioHero p { margin:5px 0 0; font-size:13px }
+.knownSkills { padding:0; margin:7px 0 0 }
+.knownSkills li { display:flex; align-items:center; gap:10px; border-top:1px solid #adc6f133; padding:10px 0; color:var(--pale); font-size:13px }
+.knownSkills li span { flex:1 }
+.knownSkills b,.gearList b { color:var(--cream); font-size:14px }
+.knownSkills em { font-style:normal; font:13px Georgia,serif; color:var(--gold) }
+.knownSkills small,.gearList small { display:block; margin-top:4px; font-size:12px; color:var(--pale); line-height:1.6 }
+.knownSkills button { font-size:13px; padding:0 12px }
+.knownSkills .sigil { width:28px; height:28px; color:var(--cyan) }
+.gem .sigil { width:79%; transform:rotate(-45deg); color:var(--hue) }
+.cardOrbit .sigil { width:72%; filter:drop-shadow(0 0 6px color-mix(in srgb,var(--hue) 45%,transparent)) }
+#heroSettings { display:grid; gap:9px }
+#heroSettings .setting { grid-template-columns:44px minmax(0,1fr) }
+#heroDraft p { margin:10px 0; font-size:13px }
+#oldHero,.heroLink { color:var(--cyan); display:block; padding-block:10px; font-size:14px; text-underline-offset:4px }
+.heroLink { text-align:center; margin-top:10px }
+#poolBook { margin-top:10px; border-block:1px solid var(--rule); font-size:14px; background:#04162d66 }
+#poolBook summary { cursor:pointer; padding:13px 8px }
+#poolBook summary b { font-size:13px; color:var(--cyan); float:right }
+#gearShelf { padding:0 10px 15px }
+.gearList { display:grid; grid-template-columns:1fr 1fr; column-gap:25px }
+.gearList>div { display:flex; align-items:center; gap:15px; padding:9px 5px; border-top:1px solid #91b5d735 }
+.gearList .gem { width:28px; height:28px }
+#sheetBody .rosterFoot { display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; bottom:0; z-index:2; padding:14px 0 16px; border-top:1px solid var(--rule); background:#0b1933 }
+#sheetBody .rosterFoot .primary { width:auto; min-height:46px }
+@media(max-width:710px) {
+  #roster { gap:4px; font-size:12px; padding:4px 6px }
+  #roster .seal { width:29px; height:29px }
+  #roster .faces .seal:nth-child(3) { display:none }
+  #roster small { font-size:10px; max-width:76px; text-overflow:ellipsis; overflow:hidden }
+  #roster .faces+span small { display:none }
+  #heroRow { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+  #heroRow button { grid-template-rows:46px min-content; font-size:13px; padding:3px 0 5px }
+  #heroRow .seal,#heroRow .noHero { width:45px; height:45px }
+  #heroRow small { display:none }
+  #sheet[data-view=roster] #sheetBody { padding:10px 12px 0 }
+  #heroColumns,.gearList { grid-template-columns:1fr }
+  #heroColumns { gap:8px; margin:10px 0 4px }
+  .bioHero .seal { height:62px; width:56px }
+  .bioHero strong { font-size:22px }
+  #sheetBody .bioHero p { font-size:12px }
+  .knownSkills li { padding:6px 0; gap:7px }
+  .knownSkills .sigil { width:23px; height:23px }
+  .knownSkills small { margin-top:1px }
+  .knownSkills button { padding-inline:7px }
+  #sheetBody .rosterFoot { padding:9px 0 }
+  #sheetBody .rosterFoot button { padding-inline:11px; font-size:13px }
+  #poolBook summary { font-size:12px; padding-inline:3px }
+  #poolBook summary b { font-size:12px }
+  #cancelPost { bottom:calc(var(--foot) + 67px) }
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #roster { min-height:33px; width:fit-content; padding:2px 6px; gap:7px; font-size:12px }
+  #roster .seal { width:28px; height:28px }
+  #roster small { display:none }
+  #vitals { gap:5px }
+  #heroRow { grid-template-columns:repeat(8,minmax(0,1fr)) }
+  #heroColumns { grid-template-columns:1fr 1fr }
+  #belt { top:auto; bottom:calc(var(--foot) + 5px); left:calc(50% + var(--panel)/2); transform:translateX(-50%) }
+  #cancelPost { bottom:calc(var(--foot) + 4px) }
+}

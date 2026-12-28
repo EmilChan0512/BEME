@@ -2,9 +2,9 @@
 const TrialJournal = (() => {
   const L=TrialArchive, R=TrialRun, G=TrialGrowth, D=TrialSupply, K=TrialKit
   const Store=TrialStorage, P=TrialPanels, A=TrialArt
-  const names={growth:'三潮成长',build:'构筑',encounter:'遭遇'}
+  const name=log=>log.mode==='growth'?D.lengthName(log.scene.journey.options)+'成长':log.mode==='build'?'构筑':'遭遇'
   const checkedTrials=new WeakMap()
-  const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',won:'守住三潮',lost:'失守',timeout:'超时'}
+  const statuses={deploy:'待开战',paused:'暂停',finished:'已结束',pick:'待选牌',lost:'失守',timeout:'超时'}
   const records=Store.read('records',list=>{
     if (!Array.isArray(list)) throw Error('无效记录')
     // Validate each row when rendering. An unreadable entry stays in place
@@ -108,8 +108,10 @@ const TrialJournal = (() => {
       L.inspect(record)
       if (record.mode!=='growth') return K.valid(record.scene.plan)
       const j=record.scene.journey
-      return D.valid(j.options) && Array.isArray(j.rounds) && j.rounds.length<=3 &&
-        Array.isArray(j.picks) && j.picks.length<=2 && j.picks.every(id=>D.all.includes(id)) &&
+      if (!D.valid(j.options)) return false
+      const deck=D.pool(j.options), limit=G.total(j)
+      return Array.isArray(j.rounds) && j.rounds.length<=limit &&
+        K.legal(j.picks,limit-1) && j.picks.every(id=>deck.includes(id)) &&
         (!Object.hasOwn(j,'kept') || D.keepable(j.options,j.picks[0]).includes(j.kept))
     } catch { return false }
   }
@@ -118,7 +120,9 @@ const TrialJournal = (() => {
       ' · 版本不符或内容损坏</span><span>导出原文</span></button>'
     const growth=record.mode==='growth'
     const {journey:j,plan:p}=record.scene
-    const info=growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name
+    const hero=growth?j.options.hero:p.hero
+    const info=(hero!==undefined?TrialHeroes.name(hero)+' · ':'')+
+      (growth?'局号 '+j.options.seed+'　·　已打 '+j.rounds.length+' 潮':K.waves[p.wave].name)
     const parts=growth?j.picks:p.parts
     const run=record.scene.run
     const hint=(run && Number.isInteger(run.frames)?' · '+run.frames+' 帧':
@@ -130,7 +134,7 @@ const TrialJournal = (() => {
     const notes=record.notes, excerpt=notes.action || notes.prediction || notes.goal
     const brief=[notes.person,excerpt].filter(Boolean).join(' · ')
     const who=select && brief?'<small class="reviewer">'+escape(brief.slice(0,58))+(brief.length>58?'…':'')+'</small>':''
-    return '<button class="logRow" '+kind+'="'+index+'"><span><b>'+names[record.mode]+'　'+info+
+    return '<button class="logRow" '+kind+'="'+index+'"><span><b>'+name(record)+'　'+info+
       '</b><small>'+labels(parts)+hint+'</small>'+who+'</span><span><time>'+date.format(record.created)+
       '</time><small>'+status+(select?'':'　›')+'</small></span></button>'
   }
@@ -141,7 +145,7 @@ const TrialJournal = (() => {
     const files={session:'进度',records:'档案',drafts:'预测'}
     const warnings=Store.messages().map(text=>'<p class="storeAlert">'+escape(text)+'</p>').join('')+
       [...raw.keys()].map(key=>'<button class="minor" data-raw-file="'+key+'">导出'+files[key]+'原文</button>').join(' ')
-    const tools=pair?'<button class="minor" id="cancelPair">返回 A</button><p>选择记录 B。三潮按潮次比较，自由对照场只和同类记录比较。</p>':
+    const tools=pair?'<button class="minor" id="cancelPair">返回 A</button><p>选择记录 B。成长按潮次比较，自由对照场只和同类记录比较。</p>':
       '<div class="logActions"><button class="primary" id="pinRecord">保存当前</button>'+
       '<button class="minor" id="prediction">写预测</button><button class="minor" id="importRecord">导入</button>'+
       '<button class="minor" id="selectRecords">勾选导出</button>'+
@@ -158,7 +162,7 @@ const TrialJournal = (() => {
       const words=[button.textContent,log?Object.values(log.notes).join(' '):'']
       if (log?.mode==='growth') {
         const o=log.scene.journey.options
-        words.push(D.profiles[o.profile],D.supplies[o.supply])
+        words.push(D.profileName(o),D.supplyName(o))
       }
       return {button,text:words.join(' ').toLowerCase()}
     })
@@ -250,7 +254,8 @@ const TrialJournal = (() => {
       '<p>'+frames+' 帧　漏伤 '+b.leaks+'　逃脱 '+b.escaped+'　击破 '+b.kills+'　剩余墙 '+Math.ceil(b.wall)+'</p>'+
       (b.coreStart!==null?'<p>星核 '+b.coreStart+' → '+b.coreLeft+'</p>':'')+
       (b.status==='timeout'?'<p>超时　待出 '+b.queued+'　在场 '+b.alive+'</p>':'')+
-      (plan.parts.length?'<button class="traceArchive" data-trace-archive="'+i+'">'+A.icon('journal')+'强化实录</button>':'')+
+      (b.hero?'<p>'+TrialHeroes.name(b.hero.id)+'　击破 '+b.hero.kills+'　伤害 '+Math.round(b.hero.damage)+'　倒下 '+b.hero.down+' 次</p>':'')+
+      (plan.parts.length || plan.hero?'<button class="traceArchive" data-trace-archive="'+i+'">'+A.icon('journal')+TrialTracePanel.label(plan)+'</button>':'')+
       '<details><summary>开战参数</summary><pre>'+escape(JSON.stringify(plan,null,2))+'</pre></details></section>'
   }
   function detail(app,index) {
@@ -262,11 +267,11 @@ const TrialJournal = (() => {
       return
     }
     const {status,journey:j,plan}=summary, notes=log.notes, tapes=L.tapes(log)
-    const info=j?'局号 '+j.options.seed+'　'+D.profiles[j.options.profile]+'　'+D.supplies[j.options.supply]+
+    const info=j?'局号 '+j.options.seed+'　'+D.profileName(j.options)+'　'+D.supplyName(j.options)+
       '　'+D.courses[D.course(j.options)]:K.waves[plan.wave].name+'　'+labels(plan.parts)
     const testimony=Object.entries(L.labels).filter(([k])=>notes[k]).map(([k,label])=>
       '<div><dt>'+label+'</dt><dd>'+escape(notes[k])+'</dd></div>').join('')
-    P.open(names[log.mode]+' · '+statuses[status],
+    P.open(name(log)+' · '+(status==='won'?'守住'+D.lengthName(j.options):statuses[status]),
       '<div class="logActions"><button class="minor" id="allRecords">全部记录</button>'+
       '<button class="minor" id="compareRecord">对照另一份</button>'+
       (j?'<button class="minor" id="recordCode">组局码</button>':'')+

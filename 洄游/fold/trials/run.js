@@ -180,6 +180,7 @@ const TrialRun = (() => {
     Bridge.start(s)
     const r = {plan:structuredClone(plan),s,core,frame:0,inputs:[],events:[],crossed:new Set(),
       held:{rail:false,mortar:false},bombs:new Set(),source:null,blast:null,flight:null,damage:0,airEscaped:0}
+    r.counters=plan.parts.flatMap(id=>K.parts[id].counter?[{key:K.parts[id].counter,value:0}]:[])
     watch.set(s,r)
     return r
   }
@@ -195,6 +196,7 @@ const TrialRun = (() => {
   }
   function tick(r) {
     const {s,held} = r
+    const hero=s.hero.role, wasAlive=hero && s.hero.hp>0
     const wall = Bridge.on(s,'wall'), before = wall.hp
     r.frame++
     r.blast = null
@@ -209,6 +211,17 @@ const TrialRun = (() => {
       paused.push(t)
     }
     try { Bridge.tick(s) } finally { for (const t of paused) t.silent=false }
+    for (const counter of r.counters) {
+      const n=s.stats[counter.key]
+      if (n>counter.value) record(r,counter.key,{delta:n-counter.value})
+      counter.value=n
+    }
+    if (hero) {
+      const {wind,history,hp}=s.hero
+      if (wind && wind.from===s.t) record(r,'heroStart',{hero,skill:wind.k,reason:wind.reason})
+      if (history[0]?.t===s.t) record(r,'heroCast',{hero,skill:history[0].k,reason:history[0].reason})
+      if (wasAlive!==(hp>0)) record(r,hp?'heroRevive':'heroDown',{hero})
+    }
     if (before && !wall.hp) record(r,'breach')
     if (!r.lowWall && r.plan.parts.includes('plate') && wall.hp>0 && wall.hp<=K.parts.plate.gain) {
       r.lowWall=true
@@ -235,6 +248,7 @@ const TrialRun = (() => {
       spring:b.spring,rams:b.rams,collisions:b.collisions,airHits:b.airHits,airEscaped:r.airEscaped,
       blastHits:b.blastHits,frostDamage:b.frostDamage,found:b.spent+b.scrap,spent:b.spent,
       repair:b.patchHP,magnet:b.magnet,heavyPassed:r.crossed.size,
+      ...(s.hero.role?{hero:TrialHeroes.summary(s)}:{}),
       tether:b.tether,pullbacks:b.pullbacks,grabs:b.grabs,drops:b.drops}
   }
   const target = (s,id) => s.enemies.find(e=>e.hp && e.id===id)
@@ -246,6 +260,7 @@ const TrialRun = (() => {
   function apply(r,c) {
     const {s,held} = r
     switch (c?.type) {
+      case 'rally': case 'skill': case 'priority': return TrialHeroes.command(s,c,shape)
       case 'hold':
         if (!shape(c,['type','tower','on']) || !['rail','mortar'].includes(c.tower) ||
           typeof c.on!=='boolean' || held[c.tower]===c.on) return false
@@ -261,6 +276,7 @@ const TrialRun = (() => {
       case 'tune':
         if (r.core!==null || !shape(c,['type','key','value']) || !liveKeys.includes(c.key) ||
           !K.inRange(c.key,c.value) || K.value(s.lab,c.key)===c.value+K.gain(r.plan.parts,c.key)) return false
+        if (s.lab.rune==='gate' && ['site','exitX'].includes(c.key) && !K.validGate({...s.lab.magic,[c.key]:c.value})) return false
         K.configure(s.lab,c.key,c.value,r.plan.parts)
         return true
       case 'auto':
@@ -305,6 +321,16 @@ const TrialRun = (() => {
     const last=new Map()
     for (const {command:c} of r.inputs) if (c.type==='tune') last.set(c.key,c.value)
     let p=structuredClone(r.plan)
+    if (p.parts.includes('gate') && (last.has('site') || last.has('exitX'))) {
+      // Both coordinates are one valid pair. Replaying only the last edit of
+      // each in insertion order can otherwise pass through an invalid pair.
+      for (const key of ['site','exitX']) {
+        const n=r.s.lab.magic[key]
+        if (n===Magic.defaults('gate')[key]) delete p.tune[key]
+        else p.tune[key]=n
+        last.delete(key)
+      }
+    }
     for (const [key,n] of last) p=K.tuned(p,key,n)
     return p
   }

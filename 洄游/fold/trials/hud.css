@@ -79,6 +79,9 @@
   .vital b { font-size:12px }
   #transport { gap:2px }
   #forecast { left:51.5% }
+  #enemies:has(.pack + .pack) { gap:1px; font-size:12px }
+  #enemies:has(.pack + .pack) .seal { width:18px; height:18px }
+  #clock { width:96px; right:var(--side) }
   #command:has(#quickGuide) { gap:6px }
   #command:has(#quickGuide) #undoPick { padding-inline:7px }
   #command:has(#quickGuide) #seedInfo .glyph { display:none }
@@ -87,6 +90,8 @@
   #clock>span { display:block; margin:0; text-align:right }
   #watch { top:calc(var(--head) + 54px); max-width:140px; padding:4px 7px; font-size:11px; min-height:33px }
   #clock:not([hidden])+#watch { top:calc(var(--head) + 98px) }
+  #transport #step,#transport #recenter { position:static }
+  #transport { max-width:none; flex-wrap:nowrap }
   #transport:has(#step:not([hidden]))~#watch { right:var(--side) }
   #release { font-size:11px; padding:2px 6px; min-height:32px }
   #clock { top:calc(var(--head) + 55px); right:var(--side); width:107px; font-size:11px }

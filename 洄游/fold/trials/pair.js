@@ -33,8 +33,8 @@ const TrialPair=(()=>{
     if (j) {
       const o=j.options, reroll=j.reroll<tide?j.reroll:0
       const hand=tide>1?D.draw(o,j.picks.slice(0,tide-2),reroll===tide-1,tide===3?j.kept:null):[]
-      context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profiles[o.profile],
-        pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplies[o.supply],
+      context={tide,seed:o.seed,course:D.courses[D.course(o)],profile:D.profileName(o),
+        pool:D.pool(o).map(k=>K.parts[k].name).join('、'),supply:D.supplyName(o),
         trial:o.trial?K.parts[o.trial.id].name+' · '+D.offers[o.trial.offer]:'无试用',
         kept:o.supply!=='keep'?'无此规则':tide===1?'尚未选择':j.kept?K.parts[j.kept].name:'未留',
         reroll:reroll?'第 '+reroll+' 手':'未换',hand:hand.map(k=>K.parts[k].name).join('、')||'未发牌',
@@ -45,7 +45,7 @@ const TrialPair=(()=>{
   const labels={tide:'潮次',seed:'局号',course:'敌序',profile:'解锁对照',pool:'候选池',supply:'供给',trial:'局间试用',reroll:'换牌',kept:'留给第二手',hand:'本手候选',pick:'本手领取'}
   function compare(a,b,i,j) {
     const left=read(a,i), right=read(b,j)
-    if (!!left.context!==!!right.context) throw Error('三潮与自由对照场模式不同，不能混算')
+    if (!!left.context!==!!right.context) throw Error('成长与自由对照场模式不同，不能混算')
     const differences=S.diff(left.plan,right.plan), context=[]
     if (left.core!==right.core) differences.unshift({key:'core',label:'开战星核',before:left.core,after:right.core})
     if (left.context) for (const [key,label] of Object.entries(labels)) {

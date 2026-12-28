@@ -81,6 +81,7 @@
   #trialFilters { gap:8px }
   #trialFilters .setting { grid-template-columns:1fr; font-size:13px }
   #turns button { font-size:14px }
+  #turns:has([data-turn="3"]) { display:grid; grid-template-columns:1fr 1fr; gap:4px }
   #snapshotHand span:not(.gem) { flex-direction:column; gap:4px; padding:8px 0; font-size:13px }
   #snapshotHand .gem { width:22px; height:22px }
   #trialResult { padding:9px; font-size:13px }

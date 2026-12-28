@@ -3,8 +3,8 @@ const TrialChoicePanel=(()=>{
   const K=TrialKit, G=TrialGrowth, C=TrialChoice, A=TrialArt, P=TrialPanels
   const title=id=>id?K.parts[id].name:'不添新件'
   const name=wave=>K.waves[wave].name
-  const stages=['','起步 · 第一手','成形 · 第二手']
-  const count=j=>Math.min(2,j.rounds.filter(r=>r.result.status==='finished').length)
+  const stages=['','起步 · 第一手','成形 · 第二手','应变 · 第三手','决战 · 第四手']
+  const count=j=>Math.min(G.total(j)-1,j.rounds.filter(r=>r.result.status==='finished').length)
   function history(r,allowRetry) {
     if (!r || r.status!=='spent') return ''
     const parts=ids=>ids.map(title).join('、')||'无'
@@ -25,7 +25,8 @@ const TrialChoicePanel=(()=>{
     P.open('成长对照',
       '<div id="turns">'+tabs+'</div>'+
       '<div id="turnMeta">局号 '+j.options.seed+'　·　星核 '+G.core(j)+' / '+G.capacity+'　·　'+
-      name(plan.wave)+(j.picks.length?'　·　已带'+title(j.picks[0]):'')+'</div>'+
+      name(plan.wave)+(plan.hero?'　·　'+TrialHeroes.name(plan.hero):'')+
+      (j.picks.length?'　·　已带'+j.picks.map(title).join('、'):'')+'</div>'+
       '<div id="snapshotHand">'+belt+'</div>'+past+
       history(redraw,!active && !!source.rounds[step])+
       (step===2?TrialKeepPanel.history(source):'')+
@@ -55,7 +56,7 @@ const TrialChoicePanel=(()=>{
       if (active) {
         P.close()
         app.resumeChoice(next,true)
-      } else P.confirm('回到'+stages[step],'将先存下原来的三潮进度。回退后保留此前的战斗、耐久和已使用的换牌机会。',
+      } else P.confirm('回到'+stages[step],'将先存下当前进度。回退后保留此前的战斗、耐久和已使用的换牌机会。',
         'confirmTurn','回到此处',()=>{if (app.journey()===source) app.resumeChoice(next)})
     }
     if (active) $('choiceNote').onclick=()=>TrialJournal.predict(app)
@@ -64,7 +65,7 @@ const TrialChoicePanel=(()=>{
       $('beforeMeasure').hidden=true
       const view=$('pressures')
       view.hidden=false
-      const threats=Object.fromEntries(C.threats.map(k=>[k,name(k)+(k===plan.wave?' · 本潮':'')]))
+      const threats=Object.fromEntries(C.threatsFor(j).map(k=>[k,name(k)+(k===plan.wave?' · 本潮':'')]))
       const offsets=Object.fromEntries(C.offsets.map(n=>[n,n?(n>0?'+':'')+n.toFixed(2)+' 秒':'原间隔']))
       view.innerHTML=(spent?'<div id="handSwitch" role="group" aria-label="测算手牌">'+
         '<button id="oldHand">换牌前</button><button id="currentHand">换牌后</button></div>':'')+

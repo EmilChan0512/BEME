@@ -183,10 +183,13 @@ const LabUI=(()=>{
   const lanes=Object.fromEntries(m.lanes.map(l=>[l.id,'线 '+(l.id+1)+' · Z '+(l.nodes[0][2]||0)]))
   if(c.map==='tide')delete lanes[2]
   const options=Object.fromEntries(L.slots(c).map((p,i)=>[p.id,'位 '+pad(i+1)+' · Z '+fmt(p.z)]))
-  root.innerHTML='<section id="labDesk"><header>'+icon('tool')+'<b>'+(stage.pile?'物理实验室':'实验室')+'</b>'+
+  root.innerHTML='<section id="labDesk"><header>'+icon('tool')+'<b>'+(stage.pile?(side==='hero'?'英雄实验室':'物理实验室'):'实验室')+'</b>'+
    btn('heroLab',icon('pilot')+'英雄','small heroOpen','',false,'英雄演武')+
    btn('labPile',icon('swap')+(stage.pile?'返回靶场':'物理实验室'),'small labSwitch')+btn('labExit',icon('close'),'small','',false,'退出实验室')+'</header>'+
-   '<div class="labScroll">'+(stage.pile?'<div class="scenePicker">'+btn('labPrev','‹','small','',false,'上一个场景')+select('scene',Object.fromEntries(Object.entries(Pile.scenes).map(([k,v],i)=>[k,pad(i+1)+'　'+v[0]])),'物理场景')+btn('labNext','›','small','',false,'下一个场景')+'</div>'+
+   '<div class="labScroll">'+
+   (typeof FoldAppearance==='undefined'?'<a id="trialEntry" target="_blank" rel="noopener" href="折阵·试炼场.html#'+
+    (active?'roster/'+stage.hero.role:'labs')+'">'+(active?active.name+' · '+active.title:'全部实验室')+'<span>试炼场 ↗</span></a>':'')+
+   (stage.pile?'<div class="scenePicker">'+btn('labPrev','‹','small','',false,'上一个场景')+select('scene',Object.fromEntries(Object.entries(Pile.scenes).map(([k,v],i)=>[k,pad(i+1)+'　'+v[0]])),'物理场景')+btn('labNext','›','small','',false,'下一个场景')+'</div>'+
     Chimes.panel()+'<div class="pileStrip">'+Pile.kinds.map(k=>selectBtn('labTower',k,icon(k)+Growth.groups[k][0]+(c.muted[k]?'':'<i></i>'),k===c.tower)).join('')+btn('labSamples','分支试验','small','',false,'跳至分支试验')+'</div>':
     '<div class="labMap">'+select('map',Object.fromEntries(Object.entries(L.maps).map(([k,v])=>[k,v.name])),'地图')+
     select('lane',lanes,'来敌线路')+select('slot',options,'塔位')+'</div>'+Chimes.panel())+

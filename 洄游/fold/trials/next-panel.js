@@ -53,7 +53,8 @@ const TrialNextPanel=(()=>{
     return wave+'　◆　'+line
   }
   function open(app,draft) {
-    const j=app.journey(), source=draft||j.options
+    const j=app.journey(), origin=draft||j.options
+    const source=D.extended(origin)?{...D.defaults(origin.seed),course:origin.course}:origin
     let id=source.trial?.id||'star'
     const out=source.trial?N.removed(source):'plate'
     const pinned=source.trial?.offer||'random'
@@ -62,7 +63,7 @@ const TrialNextPanel=(()=>{
       A.gem(k)+'<strong>'+K.parts[k].name+'</strong><span>'+goals[k]+'</span>'+
       '<small>履历 · 核对中</small></button>'
     P.open('下局试用',
-      '<p>想试哪种打法？从初始六件里换下一件。每局重新布防，星核回到 18 点。</p>'+
+      '<p>'+(D.extended(origin)?'另开原三潮，不带英雄和专精。':'想试哪种打法？')+'从初始六件里换下一件。每局重新布防，星核回到 18 点。</p>'+
       '<div class="nextChoice" aria-busy="true">'+D.extras.map(card).join('')+'</div>'+
       '<p id="nextGoal" role="status"></p>'+
       '<div class="nextConfig"><div>'+P.select('nextOut','暂时换下',parts,out)+

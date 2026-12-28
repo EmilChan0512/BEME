@@ -2,6 +2,7 @@
 const TrialTracePanel=(()=>{
   const R=TrialRun, A=TrialArt, K=TrialKit, P=TrialPanels
   const labels={running:'战中暂停',finished:'战斗结束',lost:'星核失守',timeout:'达到时限'}
+  const label=p=>p.hero?(p.parts.length?'英雄与强化实录':'英雄实录'):'强化实录'
   const explanations={
     anchor:'钉住地面目标时，若目标已冰封则护冰，放弃这次直击。两种情况分开记。',
     frost:'按整组冰封和自然解冻计次。破冰按破开的冰棺计数，包含碎片连爆。',
@@ -27,9 +28,9 @@ const TrialTracePanel=(()=>{
       default: return ''
     }
   }
-  function metric(m) {
+  function metric(m,prefix='') {
     const jump=(frame,point,text)=>'<button data-trace-at="'+frame+'" data-event-index="'+m[point+'Event']+'" data-point="'+point+
-      '" aria-label="回看'+m.label+text+'，第 '+frame+' 帧">'+A.icon('play')+'<span>'+text+' '+(frame/60).toFixed(2)+' 秒</span></button>'
+      '" aria-label="回看'+prefix+m.label+text+'，第 '+frame+' 帧">'+A.icon('play')+'<span>'+text+' '+(frame/60).toFixed(2)+' 秒</span></button>'
     return '<div class="traceRow" data-trace-key="'+m.key+'" data-count="'+m.n+'"><span>'+m.label+'</span><b>'+
       (m.n?m.n+' 次':'未触发')+'</b><div>'+(m.n?jump(m.at,'first','首次'):'')+
       (m.lastEvent!==m.firstEvent?jump(m.last,'last','末次'):'')+'</div></div>'
@@ -38,16 +39,36 @@ const TrialTracePanel=(()=>{
     const info=extra(id,b)
     return '<section class="tracePart" data-trace-part="'+id+'" style="--tint:'+A.info[id][0]+'"><header>'+A.gem(id)+
       '<h3>'+K.parts[id].name+'</h3>'+(info?'<span>'+info+'</span>':'')+'</header>'+
-      metrics.map(metric).join('')+'<p>'+explanations[id]+'</p></section>'
+      metrics.map(m=>metric(m)).join('')+'<p>'+(explanations[id]||K.parts[id].detail)+'</p></section>'
+  }
+  function heroReport(r,h) {
+    if (!h) return ''
+    const type=Heroes.book[h.id], short=n=>Number(n.toFixed(2))
+    const support={repair:'修复折墙 '+short(h.repair),brace:'护盾吸收 '+short(h.absorbed),
+      overdrive:'各塔累计节省装填 '+short(h.boosted)+' 秒'}
+    const headline='<div id="heroTotals">'+Seals.face(h.id)+'<div><b>'+type.name+' · '+type.title+'</b>'+
+      '<p>伤害 '+short(h.damage)+'　击破 '+h.kills+'　普攻 '+h.basic+'　倒下 '+h.down+' 次</p></div></div>'
+    return headline+TrialTrace.hero(r).map(({skill,metrics})=>{
+      const name=type.skills[skill].name, perf=h.performance[skill]
+      const summary=support[skill]||'命中 '+perf.landed+' / '+h.casts[skill]+' 次　累计目标 '+perf.targets+'　伤害 '+short(perf.damage)
+      const casting=!!(R.active(r) && r.s.hero.wind?.k===skill)
+      const stopped=h.starts[skill]-h.casts[skill]-Number(casting)
+      const status=(casting?'　起手中':'')+(stopped?'　未放出 '+stopped+' 次':'')
+      const id='skill_'+skill, equipped=r.plan.parts.includes(id)
+      return '<section class="tracePart heroTrace" data-hero-report="'+skill+'" style="--tint:'+type.light+'">'+
+        '<header>'+Sigils.skill(skill)+'<h3>'+name+'</h3><span>'+(equipped?K.parts[id].name:'')+status+'</span></header>'+
+        metrics.map(m=>metric(m,name)).join('')+'<p>'+summary+'</p></section>'
+    }).join('')
   }
   function open(app,tape,back=null,focus='',position=0) {
     const r=R.replay(tape), b=R.outcome(r), rows=TrialTrace.read(r)
     const info=K.waves[tape.plan.wave].name+' · '+labels[b.status]+' · 第 '+r.frame+' 帧'
     const note=R.active(r)?'只显示暂停前已经发生的事。':'次数仅反映本潮实际发生的事。'
     if (focus) rows.sort((a,b)=>Number(b.id===focus)-Number(a.id===focus))
-    P.open('强化实录','<div class="traceHead"><strong id="traceScope">'+info+'</strong>'+
+    const hero=heroReport(r,b.hero), parts=rows.map(row=>section(row,b)).join('')
+    P.open(label(r.plan),'<div class="traceHead"><strong id="traceScope">'+info+'</strong>'+
       (back?'<button id="traceBack" class="minor">返回上页</button>':'')+'</div>'+
-      '<p>'+note+'点时间回看当时画面。</p>'+rows.map(row=>section(row,b)).join(''),'trace')
+      '<p>'+note+'点时间回看当时画面。</p>'+(focus?parts+hero:hero+parts),'trace')
     if (back) $('traceBack').onclick=back
     $('sheetBody').scrollTop=position
     for (const button of document.querySelectorAll('[data-trace-at]')) button.onclick=()=>{
@@ -60,5 +81,5 @@ const TrialTracePanel=(()=>{
       },at,'trace','e'+button.dataset.eventIndex)
     }
   }
-  return {open}
+  return {open,label}
 })()

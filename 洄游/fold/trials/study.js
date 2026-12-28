@@ -11,6 +11,18 @@ const TrialStudy = (() => {
     if (!Array.isArray(plans) || !plans.length || !plans.every(K.valid)) throw Error('对照方案无效')
     return plans.map(evaluate)
   }
+  // Keep one post even for melee vs ranged. An empty post uses the
+  // centre of the bridge, rather than different defaults per hero.
+  function lineup(p) {
+    const post=p.post||{x:0,y:5}
+    const plain=K.withHero(p,'')
+    return measure([plain,...Heroes.ids.map(id=>K.rally(K.withHero(plain,id),post.x,post.y))])
+  }
+  function removal(p) {
+    const plans=[p,...p.parts.map(id=>K.equip(p,id))]
+    if (p.parts.length>1) plans.push({...p,parts:[]})
+    return measure(plans)
+  }
   const complete = rows => rows.every(row=>row.result.status==='finished')
   function interaction(rows) {
     if (rows.length!==4) throw Error('需要原型、两个单件和合用的四组结果')
@@ -18,9 +30,7 @@ const TrialStudy = (() => {
     const fixed = rows[0].plan
     if (o.length || a.length!==1 || b.length!==1 || a[0]===b[0] || ab.length!==2 ||
       !ab.includes(a[0]) || !ab.includes(b[0]) || !rows.every(({plan,result})=>
-        plan.wave===fixed.wave && plan.rail===fixed.rail && plan.mortar===fixed.mortar &&
-        result.budget===rows[0].result.budget && Object.keys(plan.tune).length===Object.keys(fixed.tune).length &&
-        Object.keys(fixed.tune).every(k=>plan.tune[k]===fixed.tune[k]))) throw Error('四组必须只改变指定部件')
+        K.same({...plan,parts:[]},fixed) && result.budget===rows[0].result.budget)) throw Error('四组必须只改变指定部件')
     if (!complete(rows)) return null
     const [zero,left,right,both] = rows.map(row=>row.result.leaks)
     return left+right-both-zero
@@ -41,11 +51,14 @@ const TrialStudy = (() => {
     }
     const parts=p=>p.parts.slice().sort().map(id=>K.parts[id].name).join(' + ')||'原型'
     add('wave','遭遇',K.waves[a.wave].name,K.waves[b.wave].name)
+    add('hero','英雄',TrialHeroes.name(a.hero),TrialHeroes.name(b.hero))
+    const post=p=>p.post?p.post.x+' / '+p.post.y:'无'
+    add('post','英雄驻点',post(a),post(b))
     add('rail','双弩位置',a.rail+1,b.rail+1)
     add('mortar','抛石位置',a.mortar+1,b.mortar+1)
     add('parts','部件',parts(a),parts(b))
     for (const [key,[label]] of Object.entries(K.controls)) add(key,label,K.value(left,key),K.value(right,key))
     return rows
   }
-  return {evaluate,measure,interaction,deployment,repeats,diff}
+  return {evaluate,measure,lineup,removal,interaction,deployment,repeats,diff}
 })()

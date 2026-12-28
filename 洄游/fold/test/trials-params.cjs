@@ -106,6 +106,70 @@ launch(async({p,errors,shot,size})=>{
   await num('spacing').blur()
   await check('spacing')
   await shot(dir,'air')
+  await p.locator('[data-mode=build]').click()
+  await click('rangeHeroes')
+  await p.locator('[data-hero=smith]').click()
+  await click('deployHero')
+  await p.locator('[data-preset=base]').click()
+  // An old centre can be legal for frost, but behind the default exit of
+  // the two gates. The player must decide whether to restore the two ends.
+  await select('frost')
+  await section('magic')
+  await num('site').fill('-6')
+  await num('site').blur()
+  const frostPlan=await p.evaluate(()=>TrialsApp.plan())
+  await select('gate')
+  assert.ok(await el('useDefaultGate').isVisible(),'阵心冲突须说明如何继续')
+  await click('cancelAction')
+  assert.deepEqual(await p.evaluate(()=>TrialsApp.plan()),frostPlan)
+  await select('gate')
+  await click('useDefaultGate')
+  const expected={...frostPlan.tune}
+  delete expected.site
+  assert.deepEqual(await p.evaluate(()=>TrialsApp.plan().tune),expected)
+  assert.deepEqual(await p.evaluate(()=>[stage.lab.magic.site,stage.lab.magic.exitX]),[3.85,-4.8])
+  await select('gate')
+  for (const [part,keys] of Object.entries({
+    gather:['gather'],hammer:['hammer'],echo:['echo'],rotor:['rotor','cutInterval'],
+    bounce:['bounce','jumpRange','jumpPower'],seed:['seed'],arcnet:['arcnet'],pit:['pit','pitStop','pitGrace'],
+    bond:['share','links'],gate:['exitX'],
+  })) {
+    await select(part)
+    await verifyPanel()
+    for (const key of keys) {
+      assert.equal(await num(key).count(),1,part+' 应能调 '+key)
+      await check(key)
+    }
+    if (part!=='gate') {
+      await select(part)
+      for (const key of keys) assert.equal(await num(key).count(),0,part+' 卸下后应隐藏 '+key)
+    }
+  }
+  await section('magic')
+  await num('exitX').fill('4')
+  await num('exitX').blur()
+  assert.equal(await num('exitX').inputValue(),'-4.8','出口不能越过入口')
+  await num('exitX').fill('-7')
+  await num('site').fill('-6')
+  await num('site').blur()
+  await check('exitX')
+  await check('site')
+  await help('exitX').click()
+  await remove('exitX').click()
+  assert.equal(await num('exitX').inputValue(),'-7','单项还原不能让两扇门前后颠倒')
+  await click('launch')
+  await click('pause')
+  await num('site').fill('1')
+  await num('exitX').fill('-3')
+  await num('exitX').blur()
+  await p.reload()
+  await check('exitX')
+  assert.deepEqual(await p.evaluate(()=>[stage.lab.magic.site,stage.lab.magic.exitX]),[1,-3])
+  await click('applyLast')
+  await click('confirmLast')
+  await check('site')
+  await check('exitX')
+  await p.locator('[data-mode=encounter]').click()
   await el('chooseWave').selectOption('salvage')
   await p.locator('[data-mode=build]').click()
   await select('magnet')

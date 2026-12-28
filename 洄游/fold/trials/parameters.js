@@ -11,6 +11,7 @@ const TrialParameters=(()=>{
     wellRange:'回收井能拾取残片的最远距离，单位为格。磁井还要求目标在范围内。',
     railDelay:'从开战算起，双弩最早能开第一箭的秒数。',
     mortarDelay:'从开战算起，抛石台最早能开始瞄准的秒数。',
+    exitX:'敌人穿过入口后返回的道路坐标。出口坐标须小于阵心坐标减 0.25，先调整另一扇门可留出空间。',
   }
   function explanation(key) {
     const [,path]=K.controls[key], [kind,object,,field]=path.split('.')
@@ -26,6 +27,8 @@ const TrialParameters=(()=>{
     site:'影响法阵位置和后续目标筛选。',area:'下次施法时按新半径选择目标。',
     altitude:'影响下一帧仍在升空的目标。',plunge:'下次落星时采用新速度。',
     per:'下次消耗残片时生效。',forge:'下次铸补时生效。',magnet:'下次牵引时生效。',
+    exitX:'下一只穿过入口的敌人按新坐标回送。',links:'下次连线时生效。',share:'后续命中按新比例传伤。',
+    sticky:'下次附着时生效。',echo:'下次反射时生效。',pit:'下次开坑时生效。',seed:'下次长出藤蔓时生效。',
   }
   const display=n=>String(+n.toFixed(5))
   function detail(key) {

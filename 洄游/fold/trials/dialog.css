@@ -237,6 +237,8 @@ dialog.veil[open] { display:flex; align-items:safe center; justify-content:cente
   #outcomeStage { grid-area:1/1; align-self:end }
   #outcomeTitle { grid-area:2/1; font-size:clamp(22px,3.3vw,30px); letter-spacing:.1em; margin:4px 0 10px }
   #outcomeArt { grid-area:3/1; align-self:start; min-height:44px }
+  #outcomeArt:has(:nth-child(3)) { gap:clamp(13px,2.3vw,21px) }
+  #outcomeArt:has(:nth-child(3)) .gem { width:clamp(21px,4vw,35px); height:clamp(21px,4vw,35px) }
   #score { grid-area:1/2/4/3; margin:0; min-width:0 }
   #score dl { padding-inline:0 }
   #score dd { font-size:clamp(14px,2.2vw,20px) }
@@ -245,6 +247,24 @@ dialog.veil[open] { display:flex; align-items:safe center; justify-content:cente
   #result .again { grid-area:5/1/6/-1; margin:14px auto 10px; gap:8px }
   #result .buttons { grid-area:6/1/7/-1; gap:8px }
   #result button { font-size:14px; min-height:42px; padding-inline:14px }
+}
+#dealLabs,#finishLabs { color:var(--cyan) }
+@media(min-width:540px) and (max-width:680px) and (max-height:600px) and (orientation:landscape) {
+  #reward #dealControls { gap:6px }
+  #reward #dealControls button { padding-inline:7px; font-size:13px }
+}
+@media(max-width:440px) {
+  #result .again:has(#fromFinish:not([hidden])) { display:grid; grid-template-columns:auto auto; width:fit-content; margin-inline:auto }
+}
+@media(max-height:685px) and (orientation:portrait) {
+  .finish { padding:12px 0 }
+  #outcomeTitle { margin:6px 0 8px }
+  #score { margin:12px 0 16px }
+  #score dl { padding-block:10px }
+  #score ol { margin-top:9px }
+  #score li { line-height:1.85; font-size:14px }
+  #result #nextResult { margin:-6px auto 10px }
+  #result .again { margin-bottom:10px }
 }
 @media(prefers-reduced-motion:reduce) {
   .rewardCard { animation:none }

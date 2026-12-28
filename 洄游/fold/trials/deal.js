@@ -13,9 +13,9 @@ const TrialDeal = (() => {
   function cost(j) {
     const r=TrialChoice.redraw(j)
     if (!r) return ''
-    if (r.status==='earlier') return '换牌已在第一手用掉'
+    if (r.status==='earlier') return '换牌已在第'+'一二三四'[r.step-1]+'手用掉'
     if (r.status==='spent') return '换牌已用 · 新换入 '+r.fresh+' 件'+(r.kept.length?' · 重复 '+r.kept.length+' 件':'')
-    if (r.step===1) return '换牌全局一次 · 可留到第二手'
+    if (r.step===1) return '换牌全局一次 · 可留到第'+(G.total(j)===5?'四':'二')+'手'
     return '现在换牌 · 新候选 '+r.fresh+' 件 · 重复 '+(3-r.fresh)+' 件'
   }
   function draw(j,choose,swap) {
@@ -27,9 +27,10 @@ const TrialDeal = (() => {
     $('dealNote').hidden=true
     $('trialDeal').textContent=TrialKeepPanel.note(j) || TrialNextPanel.note(j,hand)
     $('trialDeal').hidden=!$('trialDeal').textContent
-    $('tracePast').hidden=!j.rounds.at(-1).tape.plan.parts.length
+    const prior=j.rounds.at(-1).tape.plan
+    $('tracePast').hidden=!prior.parts.length && !prior.hero
     $('hand').innerHTML=hand.map(A.card).join('')
-    if (j.kept) {
+    if (step===2 && j.kept) {
       const kept=$('hand').querySelector('[data-card="'+j.kept+'"]')
       kept.setAttribute('aria-label','留牌 · '+kept.getAttribute('aria-label'))
       kept.classList.add('kept')
@@ -60,7 +61,7 @@ const TrialDeal = (() => {
   function summary(j,run) {
     const last=j?j.rounds.at(-1).result:TrialRun.outcome(run)
     const done=last.status==='finished', timeout=last.status==='timeout'
-    const title=timeout?'达到时限':!done?'星核失守':j?'三潮守成':'测算结束'
+    const title=timeout?'达到时限':!done?'星核失守':j?TrialSupply.lengthName(j.options)+'守成':'测算结束'
     const line=(name,value)=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>'
     $('outcomeStage').textContent=j ? '局号 '+j.options.seed+'　·　'+A.waves[j.rounds.length-1] : K.waves[run.plan.wave].name
     $('outcomeTitle').textContent=title
@@ -77,7 +78,9 @@ const TrialDeal = (() => {
     $('retry').textContent=j?'重布本潮':'返回布防'
     $('fromFinish').hidden=!j?.picks.length
     $('nextFinish').hidden=!j
-    $('traceFinish').hidden=!(j?j.rounds.at(-1).tape:run).plan.parts.length
+    const lastPlan=(j?j.rounds.at(-1).tape:run).plan
+    $('traceFinish').hidden=!lastPlan.parts.length && !lastPlan.hero
+    $('traceFinish').textContent=TrialTracePanel.label(lastPlan)
     $('nextResult').hidden=!j?.options.trial
     $('nextResult').textContent=j?TrialNextPanel.note(j):''
     $('restart').textContent=j?'同种子再来':'再次试打'

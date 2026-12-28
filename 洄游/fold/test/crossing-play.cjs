@@ -6,7 +6,7 @@ const out=makeOutput('crossing')
 const url=pathToFileURL(path.resolve(__dirname,'../../折阵·星环渡.html')).href
 console.log(out)
 launch(async({p,shot,size,hit})=>{
- const visible=id=>p.locator('#'+id).waitFor({state:'visible',timeout:12000})
+ const visible=(id,timeout=12000)=>p.locator('#'+id).waitFor({state:'visible',timeout})
  const tap=id=>p.locator('#'+id).tap()
  const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('fold.crossing.v1.save')))
  const ids=()=>p.locator('.card').evaluateAll(cards=>cards.map(c=>c.dataset.id))
@@ -21,7 +21,9 @@ launch(async({p,shot,size,hit})=>{
     Crossing.tick(stage)
    }
   })
-  await visible(result)
+  // At 1x the last enemy can live for 11.32 s with two tomes.
+  // The 0.72 s settlement and the next paint also precede the dialog.
+  await visible(result,result==='curtain'?20000:12000)
  }
  await p.goto(url)
  await visible('cinema')

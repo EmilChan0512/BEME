@@ -5,7 +5,7 @@ const TrialCodePanel=(()=>{
   const P=TrialPanels, K=TrialKit, C=TrialSetupCode, D=TrialSupply
   const name=id=>K.parts[id].name
   function description(o) {
-    const rules=[D.courses[o.course],D.supplies[o.supply],D.profiles[o.profile]]
+    const rules=[D.courses[o.course],D.supplyName(o),D.profileName(o)]
     if (o.trial) rules.push(name(o.trial.id)+' · '+D.offers[o.trial.offer]+'，换下'+name(TrialNext.removed(o)))
     else if (o.profile==='packed') rules.push(D.pool(o).map(name).join('、'))
     return '局号 '+o.seed+'　'+rules.join(' · ')
@@ -27,7 +27,7 @@ const TrialCodePanel=(()=>{
   function open(app,o=app.journey().options,back=null) {
     const code=C.encode(o)
     const current=back?'这份记录的开局':'本局开局'
-    P.open('三潮组局码',
+    P.open(D.lengthName(o)+'组局码',
       '<div class="codeSource"><label for="codeCurrent">'+current+'</label>'+
       '<div class="codeRow"><input id="codeCurrent" class="field" readonly spellcheck="false">'+
       '<button id="copyCode" class="minor">复制</button></div>'+

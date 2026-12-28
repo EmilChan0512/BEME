@@ -23,6 +23,11 @@ body[data-replaying=yes] #fieldArea { top:var(--reelHead,80px); bottom:var(--ree
 #sheetBody .tracePart h3 { color:var(--tint); font:700 18px var(--serif); letter-spacing:.05em; margin:0 }
 #sheetBody .tracePart p { margin:8px 0 0; font-size:13px; color:var(--pale) }
 .tracePart header { margin-bottom:8px }
+#heroTotals { display:flex; align-items:center; gap:12px; margin:16px 0 8px; color:var(--gold) }
+#heroTotals .seal { width:54px; height:54px; flex:none }
+#sheetBody #heroTotals p { margin:4px 0; font-size:13px }
+.heroTrace .sigil { width:28px; height:28px; color:var(--tint); margin-right:6px }
+.heroTrace header span:empty { display:none }
 .tracePart header>span:last-child { margin-left:auto; font-size:13px; color:var(--pale); text-align:right }
 .traceRow { display:grid; grid-template-columns:minmax(102px,1fr) 74px minmax(0,2fr); gap:10px; align-items:center; font-size:14px; border-top:1px solid #5f85af42; padding-block:4px; min-height:48px }
 .traceRow>b { color:var(--cyan) }

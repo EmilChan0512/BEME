@@ -2,8 +2,15 @@
 const TrialKeepPanel=(()=>{
   const K=TrialKit, A=TrialArt, D=TrialSupply, G=TrialGrowth, C=TrialChoice, P=TrialPanels
   const title=id=>K.parts[id].name
+  function unavailable(taken,id) {
+    const a=K.parts[taken], b=K.parts[id]
+    if (a.slot===b.slot) return ['同槽','与'+title(taken)+'同槽，不能同时装备。']
+    if (a.support && b.support) return ['援塔已满','只可携带一座援塔，已由'+title(taken)+'占用。']
+    if (id==='magnet') return ['无目标','下一手只剩浮翼混编，磁井没有可牵引的地面重甲。']
+    return ['不能留','这张牌不在下手的可用范围。']
+  }
   function note(j) {
-    if (j.options.supply!=='keep') return ''
+    if (j.options.supply!=='keep' || j.picks.length>1) return ''
     if (!j.picks.length) return '先拿一件，余下可留一件到下一手'
     return j.kept?'上次留牌 · '+title(j.kept)+'　仍可选其他强化':'上次未留牌 · 自由三选一'
   }
@@ -12,10 +19,9 @@ const TrialKeepPanel=(()=>{
     if (j.options.supply!=='keep' || j.picks.length) {accept(null);return}
     const legal=D.keepable(j.options,taken)
     const buttons=G.hand(j).filter(id=>id!==taken).map(id=>{
-      const ok=legal.includes(id)
+      const ok=legal.includes(id), [label,detail]=ok?['留牌',K.parts[id].detail]:unavailable(taken,id)
       return '<button data-keep="'+id+'" '+(ok?'':'disabled')+'>'+A.gem(id)+
-        '<span><b>'+title(id)+'</b><small>'+(ok?K.parts[id].detail:'与'+title(taken)+'同槽，不能同时装备。')+
-        '</small></span><em>'+(ok?'留牌':'同槽')+'</em></button>'
+        '<span><b>'+title(id)+'</b><small>'+detail+'</small></span><em>'+label+'</em></button>'
     }).join('')
     P.open(retry?'另试一次留牌':'下一手留哪件？',
       '<div class="keepTaken">'+A.gem(taken)+'<span>'+(retry?'首件不变':'本潮领取')+'　<b>'+title(taken)+'</b></span></div>'+

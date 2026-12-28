@@ -29,12 +29,14 @@ const TrialHUD = (() => {
   }
   function top(app) {
     const s=app.state(), playing=app.growth(), plan=app.plan(), j=s.growth.journey
-    document.querySelectorAll('[data-mode]').forEach(button=>{
+    document.querySelectorAll('#modes [data-mode]').forEach(button=>{
       button.setAttribute('aria-pressed',String(button.dataset.mode===s.mode))
     })
     show('coreVital',playing)
-    const round=playing?Math.min(2,j.rounds.length):0
-    const header=playing?A.waves[round]+'　◆　共三潮':s.mode==='build'?'构筑对照':'遭遇试验'
+    const round=playing?Math.min(G.total(j)-1,j.rounds.length):0
+    const header=playing?A.waves[round]+'　◆　共'+(G.total(j)===5?'五':'三')+'潮':s.mode==='build'?'构筑对照':'遭遇试验'
+    document.querySelector('#modes [data-mode=growth]').textContent=G.total(j)===5?'五潮成长':'三潮成长'
+    TrialRoster.hud(app)
     set('waveLine',header)
     set('waveName',K.waves[plan.wave].name)
     $('enemies').innerHTML=A.forecast(stage.lab)
@@ -116,10 +118,12 @@ const TrialHUD = (() => {
     const targets=wait>0?[]:Magic.targets(stage)
     const enabled=Magic.canCast(stage,false,targets)
     const name=wait>0?(Math.ceil(wait*10)/10).toFixed(1)+' 秒':
-      !enabled?'等入阵':(stage.lab.rune==='star'?'升空 ':'冰封 ')+targets.length+' 只'
+      !enabled?'等入阵':stage.lab.rune==='gate'?'开门':
+      ({star:'升空 ',bond:'连线 ',frost:'冰封 '})[stage.lab.rune]+targets.length+' 只'
     return {name,enabled,kind:'cast'}
   }
   function tick(app) {
+    TrialRoster.tick()
     const r=app.run(), live=app.live(), wall=Bridge.on(stage,'wall')
     if (app.growth()) {
       const j=app.journey()

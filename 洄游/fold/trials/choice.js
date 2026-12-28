@@ -6,13 +6,13 @@ const TrialChoice = (() => {
   const offsets=[-.02,-.01,0,.01,.02]
   const threats=['charge','air','dense']
   function snapshot(j,step) {
-    if (![1,2].includes(step) || j.rounds[step-1]?.result.status!=='finished') {
+    if (!Number.isInteger(step) || step<1 || step>=G.total(j) || j.rounds[step-1]?.result.status!=='finished') {
       throw Error('尚未抵达这次选择')
     }
     const f=G.file(j)
     if (step===1) delete f.kept
-    const {rail,mortar}=f.rounds[step]?.plan || f
-    return G.restore({...f,rail,mortar,rounds:f.rounds.slice(0,step),
+    const target=f.rounds[step]?.plan || f
+    return G.restore({...f,rail:target.rail,mortar:target.mortar,...G.postOf(target),rounds:f.rounds.slice(0,step),
       picks:f.picks.slice(0,step-1),reroll:f.reroll<=step?f.reroll:0})
   }
   function other(j) {
@@ -41,27 +41,27 @@ const TrialChoice = (() => {
     if (source.reroll!==step || !source.rounds[step]) throw Error('请等换牌后的战斗结束再复试')
     const j=snapshot(source,step)
     if (redraw(j)?.status!=='spent') throw Error('无法回顾换牌')
-    const {rail,mortar}=j.rounds.at(-1).tape.plan
-    return G.restore({...G.file(j),reroll:0,rail,mortar})
+    const last=j.rounds.at(-1).tape.plan
+    return G.restore({...G.file(j),reroll:0,rail:last.rail,mortar:last.mortar,...G.postOf(last)})
   }
   // Looking back at the unreserved hand is only available once the last
   // battle has finished. Never leak an alternative card before a real pick.
   function keptHand(source) {
-    if (source.options.supply!=='keep' || source.rounds.length!==3) return null
+    if (source.options.supply!=='keep' || source.rounds.length!==G.total(source)) return null
     const owned=source.picks.slice(0,1)
     const natural=D.draw(source.options,owned)
     const actual=D.draw(source.options,owned,false,source.kept)
     return {actual,natural,removed:natural.find(id=>!actual.includes(id))||null}
   }
   function rekeep(source,kept) {
-    if (!keptHand(source)) throw Error('请打完第三潮再复试留牌')
+    if (!keptHand(source)) throw Error('请打完最后一潮再复试留牌')
     const file=G.file(source)
     file.picks.length=1
     file.rounds.length=2
     const {rail,mortar}=file.rounds[1].plan
     if (kept===null) delete file.kept
     else file.kept=kept
-    return G.restore({...file,rail,mortar})
+    return G.restore({...file,rail,mortar,...G.postOf(file.rounds[1].plan)})
   }
   function best(rows) {
     const choices=rows.filter(row=>row.id)
@@ -76,17 +76,18 @@ const TrialChoice = (() => {
     for (const event of r.events) first[event.type]??=event
     return {plan,result:R.outcome(r),first,tape:R.tape(r)}
   }
+  const threatsFor=j=>j.rounds.length>2?[...threats,'escort','siege']:threats
   function table(j,wave,delta=0,all=false) {
-    if (!threats.includes(wave) || !offsets.includes(delta)) throw Error('未知手牌对照条件')
+    if (!threatsFor(j).includes(wave) || !offsets.includes(delta)) throw Error('未知手牌对照条件')
     const hand=G.hand(j), core=G.core(j), step=j.rounds.length
     const {rail,mortar}=j
     const tune=wave==='dense'?{}:G.encounter(wave,step)
     if (delta) tune.spacing=+(K.waves[wave].spacing+delta).toFixed(2)
     const live=wave===G.plan(j).wave && !delta
-    const cards=all?D.all.filter(k=>K.legal([...j.picks,k])):hand
+    const cards=all?(G.extended(j)?D.eligible(j.options,j.picks):D.all.filter(k=>K.legal([...j.picks,k]))):hand
     const rows=[null,...cards].map(id=>{
       const parts=id?[...j.picks,id]:[...j.picks]
-      const p={...K.fresh(wave,parts),rail,mortar,tune:{...tune}}
+      const p={...G.plan(j),wave,parts,rail,mortar,tune:{...tune}}
       return {id,options:[simulate(p,core),simulate(K.swap(p),core)]}
     })
     const winners=best(rows.filter(r=>hand.includes(r.id)))
@@ -98,5 +99,5 @@ const TrialChoice = (() => {
     if (!a.best.length || !b.best.length) return null
     return a.best.every(id=>!b.best.includes(id))
   }
-  return {offsets,threats,snapshot,other,redraw,previousTable,revisit,keptHand,rekeep,simulate,table,best,disjoint}
+  return {offsets,threats,threatsFor,snapshot,other,redraw,previousTable,revisit,keptHand,rekeep,simulate,table,best,disjoint}
 })()

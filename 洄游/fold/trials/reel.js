@@ -2,12 +2,16 @@
 const TrialReel = (() => {
   const K=TrialKit, R=TrialRun, Field=TrialSurface, A=TrialArt
   const origin={manual:'手动',shard:'碎冰',rail:'双弩',mortar:'抛石',collision:'碰撞',
-    impact:'落地',sticky:'寄雷',wall:'接触折墙',wallAir:'空中撞墙',land:'着地',other:'未明'}
+    impact:'落地',hero:'英雄',saw:'飞锯',bell:'震钟',pod:'花舱',sticky:'寄雷',wall:'接触折墙',wallAir:'空中撞墙',land:'着地',other:'未明'}
   const lost={killed:'被击破',escaped:'逃脱',expired:'超时',gone:'离场'}
   const unit={rail:'双弩',mortar:'抛石台'}
   function describe(e) {
     const id=e.id?' #'+e.id:''
+    if (e.delta) return ({returns:'双门回送',echoes:'共命传伤',pit:'陷入弹坑',gather:'引潮聚怪',hammer:'落槌压落',echo:'鸣墙反射',
+      rotor:'驻锯切割',bounce:'锯片弹跳',seed:'藤蔓缠绕',arcnet:'电网截击'})[e.type]+' × '+e.delta
     switch (e.type) {
+      case 'heroStart': case 'heroCast': return TrialHeroes.name(e.hero)+(e.type==='heroStart'?'起手':'出手')+' · '+Heroes.book[e.hero].skills[e.skill].name
+      case 'heroRevive': case 'heroDown': return TrialHeroes.name(e.hero)+(e.type==='heroDown'?'倒下':'复起')
       case 'cast': return (e.manual?'手动':'自动')+K.parts[e.rune].name+' · '+e.targets.length+' 只'
       case 'drop': return (e.manual?'提前':'定时')+'落星 · '+e.count+' 只'
       case 'thaw': return '自然解冻 · '+e.targets.length+' 只'
@@ -35,6 +39,11 @@ const TrialReel = (() => {
   }
   function command(c) {
     switch (c.type) {
+      case 'rally': return '驻点 → '+c.x+'，'+c.y
+      case 'skill': case 'priority': {
+        const p=K.parts['skill_'+c.skill]
+        return (c.type==='priority'?'优先':c.on?'启用':'停用')+Heroes.book[p.hero].skills[c.skill].name
+      }
       case 'tune': return K.controls[c.key][0]+' → '+c.value
       case 'hold': return unit[c.tower]+(c.on?'停火':'恢复')
       case 'single': return unit[c.tower]+'单发'

@@ -88,7 +88,7 @@ const TrialCollectionPanel=(()=>{
     const growth=add.filter(row=>row.mode==='growth').length
     P.open('核对记录包',
       '<h3>新增 '+add.length+' 份　·　重复 '+(rows.length-add.length)+' 份</h3>'+
-      (add.length?'<p>三潮成长 '+growth+' 份　构筑与遭遇 '+(add.length-growth)+' 份</p>':'')+
+      (add.length?'<p>成长 '+growth+' 份　构筑与遭遇 '+(add.length-growth)+' 份</p>':'')+
       '<p>'+disclosure(data.feedback)+'</p>'+
       '<p>逐份复演通过。只追加不同的记录，保留当前进度和预测。复演无法证明文字来源或体验结论。</p>'+
       '<div class="logActions">'+backButton+'<button class="primary" id="appendRecords">追加记录</button></div>','collection')

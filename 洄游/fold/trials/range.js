@@ -4,16 +4,13 @@ const TrialRange = (() => {
   const desk=$('rangeDesk'), box=$('deskBody')
   const compact=()=>matchMedia('(max-width:1090px),(max-height:610px)').matches
   const groups=[
-    ['rail','双弩',['railRate','railRange','railDelay','aimed','anchor','tether']],
-    ['mortar','抛石台',['mortarRate','mortarRange','mortarBlind','mortarDelay','mortarVelocity','fuse','blast','sticky']],
-    ['wall','折墙与碰撞',['wallHP','spring','stackLimit','drag','transfer']],
-    ['magic','法阵',['site','area','period','holdTime','threshold','breakPower','shardRadius','altitude','plunge']],
-    ['well','回收井',['per','wellRange','magnet','forge']],
+    ['rail','双弩',['railRate','railRange','railDelay','aimed']],
+    ['mortar','抛石台',['mortarRate','mortarRange','mortarBlind','mortarDelay','mortarVelocity','fuse','blast']],
+    ['wall','折墙与碰撞',['wallHP','stackLimit','drag','transfer']],
+    ['magic','法阵',['site','area','period','holdTime']],
+    ['well','回收井',['per','wellRange']],
+    ...['bell','saw','pod'].map(id=>[id,Growth.groups[id][0],[]]),
   ]
-  const hiddenWhenMissing={
-    anchor:'anchor',tether:'tether',spring:'spring',sticky:'sticky',magnet:'magnet',forge:'forge',
-    threshold:'frost',breakPower:'frost',shardRadius:'frost',altitude:'star',plunge:'star',
-  }
   const Params=TrialParameters, display=Params.display
   let folded=false, current='', mobile=false
   function layout(app) {
@@ -52,14 +49,17 @@ const TrialRange = (() => {
     return Params.row(key,value(app,key),app.plan().parts,app.live())
   }
   function section(app,id,title,keys,opened) {
-    const fields=keys.filter(k=>!hiddenWhenMissing[k] || app.plan().parts.includes(hiddenWhenMissing[k]))
-    if (!fields.length || (id==='magic' && stage.lab.rune==='none') || (id==='well' && stage.lab.muted.well)) return ''
+    const {branches,rune,muted}=stage.lab
+    if (id==='magic' && rune==='none' || id==='well' && muted.well) return ''
+    const extra=id==='magic'?Magic.extra[rune]:branches[id]?Branches.fields(branches[id]):[]
+    const fields=[...keys,...extra]
+    if (!fields.length) return ''
     return '<details data-section="'+id+'" '+(opened.has(id)?'open':'')+'><summary>'+title+
       '</summary>'+fields.map(k=>control(app,k)).join('')+'</details>'
   }
   function presets(app) {
-    const p=app.plan(), well=p.wave==='salvage', slots=well?1:2
-    const choices=well?['magnet','forge']:['anchor','frost','sticky','spring','plate','flare','shock','star','tether']
+    const p=app.plan(), well=p.wave==='salvage', slots=well?1:p.v===2?4:2
+    const choices=well?['magnet','forge']:p.v===2?[...TrialHeroes.list(p.hero),...K.common]:['anchor','frost','sticky','spring','plate','flare','shock','star','tether']
     const labels=well?{base:'普通井'}:{base:'原型',ice:'锚箭 · 霜棺',impact:'寄雷 · 弹墙'}
     const buttons=Object.entries(labels).map(([id,title])=>{
       const items=K.routes[id] || []
@@ -68,15 +68,19 @@ const TrialRange = (() => {
     })
     const cards=choices.map(id=>{
       const part=K.parts[id], active=p.parts.includes(id)
-      const replacement=p.parts.find(k=>K.parts[k].slot===part.slot && k!==id)
-      const disabled=!active && !replacement && p.parts.length>=slots
+      const replacements=p.parts.filter(k=>k!==id && K.clash(k,id))
+      const replacement=replacements[0]
+      const disabled=!active && (replacements.length>1 || !replacement && p.parts.length>=slots)
       return '<button data-part="'+id+'" class="poolCard" aria-pressed="'+active+'" title="'+part.detail+
         '" '+(disabled?'disabled':'')+'>'+A.gem(id)+'<span>'+part.name+
         (replacement?'<small>替换'+K.parts[replacement].name+'</small>':'')+'</span></button>'
     })
-    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　17 零件'+
+    const aid=K.support(p)
+    return '<fieldset '+(app.live()?'disabled':'')+'><legend>部件 '+p.parts.length+' / '+slots+'　·　'+Lab.results(stage).cost+' 零件'+
       (p.parts.length && !app.live()?'　·　点已装部件卸下':'')+'</legend>'+
-      '<div class="tools presets">'+buttons.join('')+'</div><div class="parts">'+cards.join('')+'</div></fieldset>'+
+      '<div class="tools presets">'+buttons.join('')+'</div>'+
+      (aid?'<p class="deskTip">援塔 '+Growth.groups[aid.tower][0]+' · '+(aid.at+1)+' 号位</p>':'')+
+      '<div class="parts">'+cards.join('')+'</div></fieldset>'+
       '<div class="descriptions">'+p.parts.map(id=>'<p><b>'+K.parts[id].name+'</b>'+K.parts[id].detail+'</p>').join('')+'</div>'
   }
   function sync(app) {
@@ -92,12 +96,14 @@ const TrialRange = (() => {
     $('deskTitle').textContent=build?'构筑实验室':'遭遇实验室'
     box.innerHTML='<div class="threat">'+P.select('chooseWave','来敌预设',Object.fromEntries(Object.entries(K.waves).map(([k,w])=>[k,w.name])),p.wave)+
       '<p>'+wave.note+'</p></div>'+
+      '<button class="minor" id="rangeHeroes">'+(p.v===2?TrialHeroes.name(p.hero)+' · 切换英雄':'选英雄 · 扩展构筑')+'</button>'+
       (app.live()?'<p class="deskTip">战中调整按帧记录。灰色参数只能在布防时修改。</p>':'')+
       (build?presets(app):section(app,'foes','主力与队列',K.threatKeys.filter(id=>id!=='every'||wave.guest),expanded))+
       groups.map(([id,name,keys])=>section(app,id,name,keys,expanded)).join('')+
       (build?'':'<p>切换来敌会还原本组队列参数。进入或离开残片争用会恢复默认塔位与部件。</p>')
     box.scrollTop=top
     $('chooseWave').disabled=app.live()
+    $('rangeHeroes').onclick=()=>TrialRoster.selector(app)
     $('chooseWave').onchange=e=>changed(app,K.wave(app.plan(),e.target.value))
     $('pinBaseline').disabled=app.live()
     $('swapBaseline').disabled=app.live() || !app.state().range.baseline
@@ -115,8 +121,10 @@ const TrialRange = (() => {
     const number=parent.querySelector('input[type=number]'), slider=parent.querySelector('input[type=range]')
     let n=exact??input.valueAsNumber
     if (input===slider && !commit) n=Params.snap(key,n)
-    if (!K.inRange(key,n)) {
-      if (!commit) { number.setAttribute('aria-invalid','true');return }
+    const gateConflict=stage.lab.rune==='gate' && ['site','exitX'].includes(key) && !K.validGate({...stage.lab.magic,[key]:n})
+    if (!K.inRange(key,n) || gateConflict) {
+      if (!commit && input===number) { number.setAttribute('aria-invalid','true');return }
+      if (commit && gateConflict) app.notice('出口须比入口靠前超过 0.25 格，请先调整另一扇门')
       n=value(app,key)
     } else if (exact!==undefined || Math.abs(n-value(app,key))>1e-7) {
       if (app.live()) {
@@ -153,7 +161,17 @@ const TrialRange = (() => {
         return
       }
       if (app.live()) return
-      if (b.dataset.part) changed(app,K.equip(app.plan(),b.dataset.part))
+      if (b.dataset.part) {
+        const p=app.plan(), id=b.dataset.part
+        if (id==='gate' && !K.validGate(p.tune)) {
+          const next=structuredClone(p)
+          delete next.tune.site
+          delete next.tune.exitX
+          return P.confirm('调整双门位置','当前阵心和出口太近或顺序相反。装备双门时还原入口和出口的位置，其余调参保留。取消可回到原布防。',
+            'useDefaultGate','还原位置并装备',()=>changed(app,K.equip(next,id)))
+        }
+        changed(app,K.equip(p,id))
+      }
       if (b.dataset.preset) changed(app,{...structuredClone(app.plan()),parts:[...(K.routes[b.dataset.preset]||[])]})
     })
     box.addEventListener('input',e=>modify(app,e.target,false))

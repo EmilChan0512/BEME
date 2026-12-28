@@ -90,7 +90,8 @@ const TrialPairPanel=(()=>{
       },Number(b.dataset.at),'pair',key)
     }
     $('pairExport').onclick=()=>{
-      const lines=['折阵 · '+(left.context?'三潮成长':'自由对照场')+' · 两份实验记录',message,limitText,'']
+      const kind=left.context?[...new Set(logs.map(log=>TrialSupply.lengthName(log.scene.journey.options)))].join('与')+'成长':'自由对照场'
+      const lines=['折阵 · '+kind+' · 两份实验记录',message,limitText,'']
       for (const [k,side] of sides.entries()) {
         const log=logs[k]
         lines.push(meta(side,k),'记录版本 '+log.revision+'　'+new Date(log.created).toISOString(),

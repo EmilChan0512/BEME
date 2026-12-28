@@ -123,7 +123,7 @@ const replacements = {
   }
   if(W>=800)return {left:folded?`],
     ["!folded&&W<=1040?131:87", "!folded&&W<=(stage.pile?1130:1040)?(stage.pile?145:131):stage.pile?96:87"],
-    ["(stage.pile?'物理实验室':'实验室')","(stage.pile?Realms.labels[Realms.id()]:'实验室')"]
+    ["(stage.pile?(side==='hero'?'英雄实验室':'物理实验室'):'实验室')","(stage.pile?Realms.labels[Realms.id()]:'实验室')"]
   ],
   'bridge/voyage-ui': [['fold.bridge.voyage.v1',prefix+'voyage']],
   'bridge/play': [['fold.bridge.checkpoint.v1',prefix+'checkpoint'],

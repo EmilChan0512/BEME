@@ -6,21 +6,35 @@ const TrialWatch=(()=>{
   const wishes=new WeakMap(), cursors=new WeakMap()
   const labels={
     none:'不暂停',frame:'指定帧',ready:'可手动施法',cast:'施放法阵',crack:'破冰',protect:'护冰',thaw:'自然解冻',
+    heroStart:'英雄起手',heroCast:'英雄出手',heroDown:'英雄倒下',heroRevive:'英雄复起',
+    returns:'双门回送',echoes:'红线传伤',pit:'陷入弹坑',gather:'引潮',hammer:'落槌',echo:'鸣墙',rotor:'驻锯切割',
+    bounce:'锯片弹跳',seed:'藤蔓缠绕',arcnet:'电网截击',
     pin:'钉住',drop:'落星',plant:'挂雷',trigger:'寄雷引爆',lostBomb:'寄雷失效',spring:'反弹',tether:'收索',
     ram:'冲撞',breach:'折墙倒塌',leak:'漏伤',magnet:'磁吸',forge:'铸补',heavy:'重甲过中线',
     pullback:'实际回拉前排',fringe:'扩散弹外圈命中',aimed:'追星矢仰射',lowWall:'余墙首次降到 55 以内',
   }
   function available(plan) {
     const keys=['none','frame','leak','breach','ram']
+    if (plan.hero) keys.push('heroStart','heroCast','heroDown','heroRevive')
     if (plan.wave==='salvage') keys.push('heavy')
     const byId={
       frost:['ready','cast','crack','thaw'],star:['ready','cast','drop'],anchor:['pin'],
       sticky:['plant','trigger','lostBomb'],spring:['spring'],magnet:['magnet'],forge:['forge'],tether:['tether','pullback'],
       shock:['fringe'],flare:['aimed'],plate:['lowWall'],
     }
-    for (const id of plan.parts) keys.push(...(byId[id]||[]))
+    for (const id of plan.parts) {
+      const part=TrialKit.parts[id]
+      if (part.counter) keys.push(part.counter)
+      if (id==='bond' || id==='gate') keys.push('ready','cast')
+      keys.push(...(byId[id]||[]))
+    }
     if (plan.parts.includes('anchor') && plan.parts.includes('frost')) keys.push('protect')
-    return Object.fromEntries(keys.map(id=>[id,labels[id]]))
+    const options=Object.fromEntries(keys.map(id=>[id,labels[id]]))
+    if (plan.hero) for (const [key,skill] of Object.entries(Heroes.book[plan.hero].skills)) {
+      options['heroStart:'+key]=skill.name+' · 起手'
+      options['heroCast:'+key]=skill.name+' · 出手'
+    }
+    return options
   }
   const empty=()=>({key:'none',frame:0,manual:false,need:0,after:0})
   const training=c=>!!(c.need||c.after)
@@ -40,7 +54,7 @@ const TrialWatch=(()=>{
   }
   function launch(app) {
     const r=app.run(), setup=wish(app)
-    Object.assign(cursor(r),setup)
+    Object.assign(cursor(r),setup,{trigger:available(r.plan)[setup.key]})
     if (setup.manual) R.play(r,{type:'auto',on:false})
     wishes.delete(branch(app))
   }
@@ -68,7 +82,7 @@ const TrialWatch=(()=>{
     let match=null
     for (;c.n<r.events.length;c.n++) {
       const next=r.events[c.n]
-      if (next.type===key) match??=next
+      if (next.type===key || next.skill && next.type+':'+next.skill===key) match??=next
       if (next.type==='cast') {
         c.inRange=false
         if (c.after) c.follow={due:next.frame+c.after,start:r.s.seal.start}
@@ -90,7 +104,7 @@ const TrialWatch=(()=>{
     const r=app.run(), c=live?cursor(r):wish(app)
     if (live && !app.paused()) c.hit=''
     const message=live && c.latest && r.frame-c.latest.frame<96?TrialReel.describe(c.latest):''
-    const trigger=c.key==='frame'?'第 '+c.frame+' 帧':labels[c.key]
+    const trigger=c.key==='frame'?'第 '+c.frame+' 帧':labels[c.key]||c.trigger||available(app.plan())[c.key]
     const guide=training(c)?trainingText(c):c.manual && !live?'开局手动':'战斗观察'
     const text=c.hit || (c.key!=='none'?'停在 · '+trigger:message || guide)
     if ($('watchEvent').textContent!==text) {
@@ -126,7 +140,7 @@ const TrialWatch=(()=>{
       (options.cast?drill(c,!!r):'')+
       '</div><p id="stopInfo"></p><div class="buttons">'+
       (r?'':'<button class="minor" id="timingCompare">展开机器对照</button>')+
-      (r?.plan.parts.length?'<button class="minor" id="traceWatch">强化实录</button>':'')+
+      (r && (r.plan.parts.length || r.plan.hero)?'<button class="minor" id="traceWatch">'+TrialTracePanel.label(r.plan)+'</button>':'')+
       '<button id="setStop" class="primary"></button></div>'+log,'watch')
     if (!r) $('timingCompare').onclick=()=>TrialTimingPanel.open(app,setup=>{
       Object.assign(c,setup)
@@ -169,6 +183,7 @@ const TrialWatch=(()=>{
     $('setStop').onclick=()=>{
       if (r!==app.run()) return
       c.key=$('stopEvent').value
+      c.trigger=options[c.key]
       c.frame=c.key==='frame'?$('stopFrame').valueAsNumber:0
       if (manual) {
         c.manual=$('startManual').checked

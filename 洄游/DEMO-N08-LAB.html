@@ -14482,7 +14482,8 @@ const HeroDesk=(()=>{
   const id=c.heroes.id,b=c.heroes.builds[id],def=H.book[id]
   const list=(c.scene==='heroes'?waveEditor(c):'')+'<div class="heroList">'+[...H.ids,''].map(k=>{
    const q=H.book[k]
-   return '<button data-act="labHero" data-arg="'+k+'" style="--badge:'+(q?.color||'#5c6b86')+'" aria-pressed="'+(k===id)+'" title="'+(q?q.name+' · '+q.title:'空位')+'">'+icon(q?.icon||'close')+(q?.title||'空位')+'</button>'
+   const label=q?q.name+' · '+q.title:'空位'
+   return '<button data-act="labHero" data-arg="'+k+'" data-hero-name="'+(q?.name||'')+'" style="--badge:'+(q?.color||'#5c6b86')+'" aria-pressed="'+(k===id)+'" aria-label="'+label+'" title="'+label+'">'+icon(q?.icon||'close')+(q?.title||'空位')+'</button>'
   }).join('')+'</div>'
   if(!id)return list+comparison+(c.scene!=='heroes'?btn('heroLab',icon('pilot')+'英雄演武','line'):'')
   const key=cueKey(c)
@@ -15027,7 +15028,10 @@ const LabUI=(()=>{
   root.innerHTML='<section id="labDesk"><header>'+icon('tool')+'<b>'+(stage.pile?Realms.labels[Realms.id()]:'实验室')+'</b>'+
    btn('heroLab',icon('pilot')+'英雄','small heroOpen','',false,'英雄演武')+
    btn('labPile',icon('swap')+(stage.pile?'返回靶场':'物理实验室'),'small labSwitch')+btn('labExit',icon('close'),'small','',false,'退出实验室')+'</header>'+
-   '<div class="labScroll">'+(stage.pile?'<div class="scenePicker">'+btn('labPrev','‹','small','',false,'上一个场景')+select('scene',Object.fromEntries(Object.entries(Pile.scenes).map(([k,v],i)=>[k,pad(i+1)+'　'+v[0]])),'物理场景')+btn('labNext','›','small','',false,'下一个场景')+'</div>'+
+   '<div class="labScroll">'+
+   (typeof FoldAppearance==='undefined'?'<a id="trialEntry" target="_blank" rel="noopener" href="折阵·试炼场.html#'+
+    (active?'roster/'+stage.hero.role:'labs')+'">'+(active?active.name+' · '+active.title:'全部实验室')+'<span>试炼场 ↗</span></a>':'')+
+   (stage.pile?'<div class="scenePicker">'+btn('labPrev','‹','small','',false,'上一个场景')+select('scene',Object.fromEntries(Object.entries(Pile.scenes).map(([k,v],i)=>[k,pad(i+1)+'　'+v[0]])),'物理场景')+btn('labNext','›','small','',false,'下一个场景')+'</div>'+
     Studio.markup()+'<div class="pileStrip">'+Pile.kinds.map(k=>selectBtn('labTower',k,icon(k)+Growth.groups[k][0]+(c.muted[k]?'':'<i></i>'),k===c.tower)).join('')+btn('labSamples','分支试验','small','',false,'跳至分支试验')+'</div>':
     '<div class="labMap">'+select('map',Object.fromEntries(Object.entries(L.maps).map(([k,v])=>[k,v.name])),'地图')+
     select('lane',lanes,'来敌线路')+select('slot',options,'塔位')+'</div>'+Chimes.panel())+

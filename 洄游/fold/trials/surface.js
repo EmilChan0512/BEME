@@ -3,6 +3,7 @@
 // controls, inspection and art state live outside the saved battle inputs.
 let stage,hold=null,lastDraw=-1e3,audioContext
 const slot = {settings:{muted:false}}
+const speedNumber=n=>Number(n.toFixed(3))
 function wakeAudio() {
   if (Chimes.settings.mute) return
   const Audio = window.AudioContext || window.webkitAudioContext
@@ -13,7 +14,6 @@ function wakeAudio() {
   } catch {}
 }
 const Studio = {showing:()=>false,clock:(_,time)=>time}
-const HeroDesk = {aiming:()=>false,signature:{}}
 const arenaUI = {}
 const LabUI = {
   bounds:()=>{
@@ -76,6 +76,7 @@ const TrialSurface = (() => {
     lastDraw=-1e3
   }
   function set(s) {
+    if (HeroDesk.aiming()) HeroDesk.aim(false)
     stage=s
     hold=null
     select()
@@ -103,9 +104,9 @@ const TrialSurface = (() => {
     const time = stage.phase==='plan' ? (reduced.matches?0:idle) : stage.t
     bridgeScene(stage,time,arenaUI)
     if (stage.phase==='plan' && ['rail','mortar'].includes(target.tower)) {
-      const current=stage.lab.tiles[target.tower]
+      const current=stage.lab.tiles[target.tower], wave=TrialsApp.plan().wave
       Pile.pads.forEach((p,i)=>{
-        if (stage.lab.muted.well || i!==stage.lab.tiles.well) ring(i,i===current || i===hold?.tile)
+        if (TrialKit.available(wave,i)) ring(i,i===current || i===hold?.tile)
       })
     }
     const e=enemy()

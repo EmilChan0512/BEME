@@ -11,7 +11,7 @@ const TrialControls = (() => {
     let best = -1, margin = Math.max(22,S*1.12)
     Pile.pads.forEach((q,i)=>{
       const d = distance(screenPt(q),p)
-      if (d<margin && (stage.lab.muted.well || stage.lab.tiles.well!==i)) {
+      if (d<margin && TrialKit.available(TrialsApp.plan().wave,i)) {
         best=i
         margin=d
       }
@@ -26,8 +26,12 @@ const TrialControls = (() => {
     }
     return best
   }
-  const towerAt = p=>unitAt(p,stage.towers.filter(t=>!t.silent && ['rail','mortar'].includes(t.k)),
-    t=>[screenPt(t),screenPt(t,1),screenPt(t,2)],.97)
+  function allyAt(p) {
+    const units=stage.towers.filter(t=>!t.silent && ['rail','mortar'].includes(t.k))
+    if (stage.hero.role) units.push(stage.hero)
+    return unitAt(p,units,u=>u===stage.hero?[screenPt(u,1),screenPt(u,2)]:
+      [screenPt(u),screenPt(u,1),screenPt(u,2)],.97)
+  }
   const enemyAt = p=>unitAt(p,stage.enemies.filter(e=>e.hp),
     e=>[Impacts.screen(stage,e,e.air?1.72:e.r)],.77)
   function bind(app) {
@@ -38,6 +42,7 @@ const TrialControls = (() => {
     }
     function cancel() {
       pointers.clear()
+      arenaUI.ghost=null
       abandon(hold)
       hold=null
       canvas.style.cursor=''
@@ -47,15 +52,16 @@ const TrialControls = (() => {
       const p=screen(e)
       pointers.set(e.pointerId,p)
       canvas.setPointerCapture(e.pointerId)
-      if (pointers.size===2) { abandon(hold); hold=null; return }
+      if (pointers.size===2) { abandon(hold); arenaUI.ghost=null;hold=null; return }
       const enemy=app.live()?enemyAt(p):null
-      const unit=enemy?null:towerAt(p)
-      hold={from:p,unit,enemy,previous:field.target.tower,moved:false,canDrag:!!unit && !app.live()}
+      const unit=enemy?null:allyAt(p)
+      const hero=stage.hero.role && (HeroDesk.aiming() || unit===stage.hero)
+      hold={from:p,unit,enemy,hero:!!hero,previous:field.target.tower,moved:false,canDrag:!hero && !!unit && !app.live()}
     }
     function drag(e) {
       const p=screen(e), prev=pointers.get(e.pointerId)
       if (!prev) {
-        if (!hold && e.pointerType==='mouse') canvas.style.cursor=towerAt(p)||enemyAt(p)?'pointer':field.zoom()>1?'grab':''
+        if (!hold && e.pointerType==='mouse') canvas.style.cursor=allyAt(p)||enemyAt(p)?'pointer':field.zoom()>1?'grab':''
         return
       }
       const before=[...pointers.values()]
@@ -66,7 +72,10 @@ const TrialControls = (() => {
         return
       }
       if (!hold || (!hold.moved && distance(p,hold.from)<6)) return
-      if (hold.canDrag) {
+      if (hold.hero) {
+        arenaUI.ghost=HeroDesk.destination(...p)
+        lastDraw=-1e3
+      } else if (hold.canDrag) {
         if (!hold.moved) app.select(hold.unit.k)
         hold.item={kind:'tower',unit:hold.unit}
         hold.tile=tileAt(p)
@@ -79,8 +88,15 @@ const TrialControls = (() => {
       if (!pointers.delete(e.pointerId)) return
       const start=hold, p=screen(e)
       hold=null
+      arenaUI.ghost=null
       canvas.style.cursor=''
       if (!start || !app.onField() || e.type==='pointercancel') { abandon(start); return }
+      if (start.hero) {
+        if (!start.moved && !HeroDesk.aiming()) return TrialRoster.orders(app)
+        const {x,y}=HeroDesk.destination(...p)
+        app.rally(x,y)
+        return
+      }
       if (start.moved) {
         const at=tileAt(p)
         if (start.canDrag && at>=0 && !app.live()) app.move(start.unit.k,at)
@@ -126,11 +142,13 @@ const TrialControls = (() => {
       const action={
         ' ':()=>app.live()?app.pause():app.start(),
         '1':()=>$('rail').click(),'2':()=>$('mortar').click(),
-        'x':()=>$('speed').click(),'f':()=>field.fit(true),
+        'x':()=>$('speed').click(),'f':()=>field.fit(true),'h':()=>$('roster').click(),
+        'r':()=>{ if (stage.hero.role) TrialRoster.aim(!HeroDesk.aiming()) },
         'q':()=>$('launch').click(),'.':()=>{if (!$('step').hidden) $('step').click()},
         'a':app.automatic,'e':()=>app.cycle(e.shiftKey),'t':()=>$('watch').click(),
         'escape':()=>{
-          if (field.tower()) app.select('')
+          if (HeroDesk.aiming()) TrialRoster.aim(false)
+          else if (field.tower()) app.select('')
           else if (field.enemy()) app.target(0)
           else if (app.live()) app.pause()
         },

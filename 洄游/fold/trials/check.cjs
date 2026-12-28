@@ -7,15 +7,15 @@ const root=path.join(__dirname,'..')
 const tests=(names,prefix='')=>names.trim().split(/\s+/).map(name=>['test/'+prefix+name+'.cjs'])
 const builds=names=>names.map(file=>[file,'--check'])
 const entry=builds(['trials/build.cjs','trials/handout.cjs'])
-const rules=tests(`kit run parts study bench supply growth session edit archive
+const rules=tests(`kit roster arsenal five heroes-study run parts study bench supply growth session edit archive
   page odds odds-report choice paths timing timing-report
   pair next next-report trace history code redraw redraw-report collection keep keep-report handout packet suite`,'trials-')
-const browser=tests(`surface play setup range journal odds-play choice-play command watch params
+const browser=tests(`labs-play roster-play five-play surface play setup range journal odds-play choice-play command watch params
   checkpoints storage presets practice timing-play pair-play next-play trace-play history-play first-play touch code-play
   redraw-play collection-play keep-play compact handout-play handoff`,'trials-')
 const baseline=[
   ...builds(['bridge.cjs','story/build.cjs','studies/art/build.cjs']),
-  ...tests(`lab branches physics-replay crossing crossing-mage crossing-sound
+  ...tests(`lab branches heroes heroes-play overdrive-play arena physics-replay crossing crossing-mage crossing-sound
     lab-play lab-control-play lab-params-play lab-pause-play lab-sound-play branches-play physics-play
     crossing-cinema crossing-facing crossing-controls crossing-play crossing-retry crossing-runtime crossing-live crossing-reel`),
   ['presentation/test.cjs'],

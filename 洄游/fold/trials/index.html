@@ -16,9 +16,11 @@
   <header id="top">
     <div class="identity"><svg aria-hidden="true" viewBox="0 0 44 44"><g stroke="currentColor" stroke-width="1.3" fill="none"><circle cx="22" cy="22" r="15"/><path d="M22 1 36 22 22 43 8 22Z M2 22h40 M6 12l32 20M6 32l32-20"/></g><path fill="currentColor" d="m22 6 3 13 8 3-8 3-3 13-3-13-8-3 8-3Z"/></svg><h1>折阵</h1><span>试炼场</span></div>
     <nav aria-label="试验模式" id="modes">
+      <a id="heroLab" href="折阵·断桥.html#heroes" target="_blank" rel="noopener" aria-label="英雄实验室" title="打开原英雄演武、调参与技能对照">英雄实验室</a>
       <button data-mode="growth" aria-pressed="true">三潮成长</button>
       <button data-mode="build" aria-pressed="false">构筑</button>
       <button data-mode="encounter" aria-pressed="false">遭遇</button>
+      <button id="labs" aria-label="全部实验室" aria-haspopup="dialog">全部<span aria-hidden="true">⌄</span></button>
     </nav>
     <div class="utilities">
       <button id="records">记录</button>
@@ -29,6 +31,7 @@
   <section id="vitals" aria-label="防线">
     <div class="vital" id="coreVital"><i></i><span>星核</span><b id="coreHP"></b><div class="meter"><em id="coreFill"></em></div></div>
     <div class="vital" id="wallVital"><i></i><span>折墙</span><b id="wallHP"></b><div class="meter"><em id="wallFill"></em></div></div>
+    <button id="roster" aria-haspopup="dialog"></button>
     <button id="release" aria-label="取消集火" title="取消集火 · Esc" hidden><span id="targetHP"></span><span aria-hidden="true">×</span></button>
   </section>
   <section id="forecast" aria-label="来敌">
@@ -43,6 +46,7 @@
     <button id="pause" class="icon" aria-label="暂停" hidden></button>
   </div>
   <div id="belt"></div>
+  <button id="cancelPost" class="minor" hidden>点桥面设置驻点　×</button>
   <div id="clock" hidden><span id="clockTime"></span><span id="clockCounts"></span></div>
   <button id="watch" aria-label="战斗观察"><svg class="glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 16h7l4-11 6 22 4-11h7"/></svg><span id="watchEvent">战斗观察</span></button>
   <button id="deskToggle" class="minor" hidden>参数</button>
@@ -115,6 +119,7 @@
       <button id="decision">成长对照</button>
       <button id="flipThreat">同牌换敌</button>
       <button id="replace" class="minor" hidden>换牌</button>
+      <button id="dealLabs" aria-haspopup="dialog">全部实验室</button>
     </div>
     <p id="redrawNote" role="status" hidden></p>
     <p id="dealNote" role="status" hidden></p>
@@ -132,6 +137,7 @@
       <button class="minor" id="traceFinish" hidden>强化实录</button>
       <button class="minor" id="fromFinish" hidden>回看选牌</button>
       <button class="minor" id="nextFinish" hidden>下局试用</button>
+      <button class="minor" id="finishLabs" aria-haspopup="dialog">全部实验室</button>
     </div>
     <div class="buttons">
       <button id="review" class="minor">复盘</button>

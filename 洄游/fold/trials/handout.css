@@ -22,6 +22,8 @@ h1 { font-size:clamp(40px,5.2vw,78px); line-height:1.28; margin:13px 0 28px }
 .intro p:not(.rubric) { font-size:clamp(16px,1.3vw,19px); line-height:1.95; margin-bottom:15px }
 .actions { margin-top:36px; gap:24px; flex-wrap:wrap }
 .actions a:last-child { font-size:15px; color:var(--light) }
+#playerHero { display:inline-flex; align-items:center; justify-content:center; min-height:52px; border:1px solid #75d6e592; border-radius:4px; padding:0 17px; color:#9ce9e5; background:#132e4b }
+#playerHero:hover { text-decoration:none; border-color:currentColor }
 #playerStart { background:linear-gradient(#ffe6ad,#e2b56e); color:#241708; font-size:18px; letter-spacing:.08em; font-weight:700; padding:12px 28px; border-radius:4px; box-shadow:inset 0 0 0 3px #be8d4a,inset 0 0 0 4px #ffebba,0 6px 38px #e6b34221 }
 #playerStart:hover { text-decoration:none; filter:brightness(1.1) }
 .bridge { width:100%; height:auto; max-height:68dvh }
@@ -51,6 +53,10 @@ footer { border-top:1px solid var(--rule); padding:20px 0 24px; font-size:13px; 
 .variants a b { color:var(--gold); font:600 16px Georgia; padding-inline:13px; border-right:1px solid var(--rule); margin-right:11px }
 .privacy { margin-top:22px; color:var(--gold) }
 @media(max-width:760px) {
+  #player .bar { flex-wrap:wrap; column-gap:12px; row-gap:3px }
+  #player .brand { letter-spacing:0 }
+  #player .bar a { font-size:12px; padding-block:5px }
+  #player .brand svg { display:none }
   main { width:89% }
   .bar { gap:15px; min-height:65px; font-size:13px }
   .bar .brand { font-size:22px; gap:6px }
@@ -61,7 +67,8 @@ footer { border-top:1px solid var(--rule); padding:20px 0 24px; font-size:13px; 
   .intro p:not(.rubric) { line-height:1.74; font-size:15px; margin-bottom:12px }
   .rubric { font-size:12px }
   h1 { font-size:clamp(32px,9vw,48px); margin:5px 0 16px }
-  .actions { gap:14px; margin-top:23px }
+  .actions { gap:10px 14px; margin-top:23px }
+  #playerHero { min-height:48px; font-size:15px; padding-inline:12px }
   #playerStart { font-size:16px; padding:10px 18px }
   .actions a:last-child { font-size:14px }
   footer { padding:14px 0; letter-spacing:.04em; font-size:12px }
@@ -83,6 +90,34 @@ footer { border-top:1px solid var(--rule); padding:20px 0 24px; font-size:13px; 
   h1 { font-size:30px }
   .intro p:not(.rubric) { font-size:14px }
   .actions { margin-top:14px }
+}
+@media(max-width:359px) {
+  #player .bar { column-gap:7px }
+  #player .brand { font-size:19px }
+  #playerHero,#playerStart { padding-inline:11px }
+}
+@media(orientation:portrait) and (max-height:710px) {
+  #player .bar { min-height:52px; padding-block:6px }
+  .invitation { padding:15px 0 }
+  .intro { position:relative }
+  .intro p:not(.rubric) { line-height:1.65; font-size:14px }
+  .bridge { position:absolute; right:2px; top:13%; width:65px; min-width:0; pointer-events:none; opacity:.28 }
+  .actions { margin-top:16px }
+}
+@media(min-width:540px) and (orientation:landscape) and (max-height:560px) {
+  #player .bar { min-height:45px; padding-block:4px }
+  #player .brand { font-size:21px }
+  #player .brand svg { width:30px; height:30px }
+  .invitation { position:relative; display:flex; justify-content:center; padding:12px 0 }
+  .intro { display:grid; grid-template-columns:1fr minmax(146px,28%); column-gap:5vw; align-items:center; padding:0; position:relative; z-index:1 }
+  .intro p,.intro h1 { grid-column:1 }
+  .intro h1 { margin:2px 0 10px }
+  .intro p:not(.rubric) { font-size:14px; line-height:1.55; margin-bottom:8px }
+  .bridge { position:absolute; right:0; width:35%; opacity:.1; pointer-events:none }
+  .actions { grid-area:1/2/5/3; display:grid; text-align:center; margin:0; gap:11px }
+  #playerStart,#playerHero { font-size:15px; min-height:44px; padding:9px 8px }
+  .actions a:last-child { padding-block:4px }
+  footer { padding:8px 0; font-size:12px }
 }
 @page { size:A4; margin:15mm }
 @media print {

@@ -182,6 +182,18 @@ const TrialsApp = (() => {
     Chimes.interact('place')
     prepare()
   }
+  function rally(x,y) {
+    TrialRoster.aim(false)
+    if (!stage.hero.role) return
+    if (live()) act({type:'rally',x,y})
+    else if (phase()==='deploy') {
+      if (growth()) state.growth.journey=G.rally(journey(),x,y)
+      else state.range.plan=K.rally(plan(),x,y)
+      refresh()
+    }
+    Chimes.interact('place')
+    lastDraw=-1e3
+  }
   function retry() {
     TrialJournal.checkpoint(app)
     if (!live() && growth() && journey().rounds.length) state.growth.journey=G.retry(journey())
@@ -285,8 +297,10 @@ const TrialsApp = (() => {
     requestAnimationFrame(frame)
   }
   const app={state:()=>state,run,plan,journey,growth,live,phase,onField,refresh,restore,prepare,pause,cycle,automatic,
-    speed:()=>speed,paused:()=>paused,start,select,target,act,move,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
+    speed:()=>speed,paused:()=>paused,start,select,target,act,move,rally,retry,restart,rechoose,mode,settings,compare,notice,save,draw,retune,resumeChoice}
   const cancelDrag=TrialControls.bind(app)
+  $('heroLab').onclick=()=>{if (live()) pause(true)}
+  $('labs').onclick=$('dealLabs').onclick=$('finishLabs').onclick=()=>TrialLabs.open(app)
   $('launch').onclick=perform
   $('watch').onclick=()=>TrialWatch.open(app)
   $('release').onclick=()=>target(0)
@@ -349,7 +363,13 @@ const TrialsApp = (() => {
     updateHash()
     TrialCodePanel.invite(app,code)
   }
-  window.addEventListener('hashchange',()=>location.hash.startsWith('#play=')?invite():mode(location.hash.slice(1)))
+  function locationChanged() {
+    const hash=location.hash.slice(1)
+    if (hash.startsWith('play=')) return invite()
+    if (TrialLabs.visit(app,hash)) { updateHash();return }
+    mode(hash)
+  }
+  window.addEventListener('hashchange',locationChanged)
   document.addEventListener('visibilitychange',()=>{
     previous=0
     if (document.hidden && TrialReel.active()) TrialReel.pause()
@@ -363,6 +383,7 @@ const TrialsApp = (() => {
   TrialRange.init(app)
   prepare()
   if (requested.startsWith('play=')) invite()
+  else if (TrialLabs.visit(app,requested)) updateHash()
   document.body.dataset.ready='yes'
   requestAnimationFrame(frame)
   return app

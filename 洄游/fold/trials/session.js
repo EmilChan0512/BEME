@@ -21,7 +21,7 @@ const TrialSession = (() => {
     const {mode,growth,range} = data
     const journey = G.restore(growth.journey)
     const active = growth.run===null ? null : R.replay(growth.run)
-    if (active && (!G.matches(journey,active) || !R.active(active))) throw Error('三潮进度与回放不匹配')
+    if (active && (!G.matches(journey,active) || !R.active(active))) throw Error('成长进度与回放不匹配')
     if (!K.valid(range.plan) || (range.baseline!==null && !K.valid(range.baseline))) throw Error('对照场方案无效')
     const run = range.run===null ? null : R.replay(range.run)
     if (run && (run.core!==null || !K.same(range.plan,run.plan))) throw Error('对照场方案与回放不匹配')

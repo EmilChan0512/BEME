@@ -61,10 +61,12 @@ const TrialPanels = (() => {
   }
   function setup(app,draft) {
     const j=app.journey(), o=structuredClone(draft || j.options)
+    if (D.extended(o)) return TrialRoster.selector(app)
     if (o.trial) return TrialNextPanel.open(app)
     open('三潮组局',
       '<div class="setupIntro"><p>守住三潮。星核共 18 点，折墙每潮重建。前两潮结束各选一件。</p>'+
       '<button id="nextSetup" class="minor">局间成长</button></div>'+
+      '<button id="heroSetup" class="minor">选英雄 · 三潮或五潮 · 扩展牌库</button>'+
       '<div class="settings">'+select('exercise','复试预设',presetLabels,identify(o))+
       '<p id="exerciseHint" role="status" hidden></p>'+
       '<label class="setting"><span>局号</span><span class="seedField"><input type="number" min="0" max="4294967295" step="1" inputmode="numeric" id="seed" value="'+o.seed+'">'+
@@ -123,12 +125,13 @@ const TrialPanels = (() => {
     }
     $('showOdds').onclick=()=>TrialOddsView.open(o,next=>setup(app,next))
     $('nextSetup').onclick=()=>TrialNextPanel.open(app,o)
+    $('heroSetup').onclick=()=>TrialRoster.selector(app)
     for (const k of ['supply','profile','course']) $(k).onchange=()=>{o[k]=$(k).value;deck()}
     $('create').onclick=()=>{
       if (o.profile!=='packed' && o.pack.length!==6) o.pack=[...D.base]
       if (!D.valid(o)) return
       if (j.rounds.length || app.live()) {
-        confirm('开始新一局','当前三潮进度会先留档。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
+        confirm('开始新一局','当前成长进度会先留档。自由对照场和已保存的实验记录会保留。','confirmNew','开始新局',()=>app.restart(o))
       } else { close();app.restart(o) }
     }
     deck()
@@ -144,21 +147,23 @@ const TrialPanels = (() => {
   }
   function hint(app) {
     if (!hints || app.phase()!=='deploy') return ''
-    const line=['守住这潮，三选一','可换位，再守一潮','守住最后一潮'][app.journey().picks.length]
+    const j=app.journey(), n=j.picks.length
+    const line=!n?'守住这潮，三选一':n===G.total(j)-1?'守住最后一潮':'可换位，再守一潮'
     return '<button id="quickGuide" aria-label="'+line+'。查看守桥要领" aria-haspopup="dialog">'+
       '<span>'+line+'</span><i aria-hidden="true">?</i></button>'
   }
   function guide(app) {
     const j=app.journey(), items=j.picks.map(id=>K.parts[id].name)
     const picked=items.length?'已领'+items.join('、')+'。点菱形图标看效果。':''
-    const rules=items.length===2?'这一潮守住就通关。':'前两潮守住后，各从三件强化中选一件。'
+    const max=G.total(j)-1
+    const rules=items.length===max?'这一潮守住就通关。':'每守住一潮，选一件强化迎战下一潮。'
     const row=(icon,title,body)=>'<li><i>'+icon+'</i><div><strong>'+title+'</strong><p>'+body+'</p></div></li>'
     open('守桥要领','<ul class="bridgeGuide">'+
       row(A.icon('health'),'守住星核 · '+G.core(j)+' / '+G.capacity,
-        '漏过桥的敌人会损耗星核。三潮共用这些耐久，归零就失守。折墙每潮重建。')+
+        '漏过桥的敌人会损耗星核。'+D.lengthName(j.options)+'共用这些耐久，归零就失守。折墙每潮重建。')+
       row(Seals.face('rail')+Seals.face('mortar'),'布防，再迎战',
         '拖动双弩或抛石台换位，也可以原地迎战。开战后工事自动攻击，点敌人集火。')+
-      row(A.icon('cards'),'强化 · '+items.length+' / 2',picked+rules)+'</ul>'+
+      row(A.icon('cards'),'强化 · '+items.length+' / '+max,picked+rules)+'</ul>'+
       '<div class="buttons"><button id="hideGuide" title="可从试炼设置恢复">隐藏布防提示</button>'+
       '<button id="backToBridge" class="primary">返回桥面</button></div>','guide')
     $('backToBridge').onclick=close
@@ -175,12 +180,15 @@ const TrialPanels = (() => {
       select('guideSetting','布防提示',{on:'显示守桥要领',off:'隐藏'},hints?'on':'off')+
       '<label class="setting"><span>音量</span><span class="seedField"><input id="volume" type="range" min="0" max="100" value="'+
       Chimes.settings.master+'"><output id="volumeValue">'+Chimes.settings.master+'</output></span></label></div>'+
-      (app.growth()?'<button id="codeSettings" class="minor">'+A.icon('seed')+'三潮组局码</button>':'')+
+      (app.growth()?'<button id="codeSettings" class="minor">'+A.icon('seed')+D.lengthName(app.journey().options)+'组局码</button>':'')+
       '<h3>布防与战斗</h3><p>点工事后再点塔位，或直接拖动。也可从底部选择编号。点敌人集火，再点一次取消。停火时仍会装填，冷却结束后才能单发。</p>'+
       '<p>手动冰封和升空需要阵内有目标。破冰优先当前集火目标，未选中时从最早入场的冰棺开始。落星不重置冷却。</p>'+
       '<p>按 T 或点右上方战斗观察，可在指定帧或某次触发时自动暂停。点记录中的一行即可回放到该帧。开局手动施法会留下第 0 帧操作。</p>'+
       '<h3>快捷键</h3><dl class="keys">'+
-      [['空格','迎战或暂停'],['1 / 2','选择双弩或抛石台'],['1 / 2 / 3','领取对应位置的强化'],['Q','集火、施法、破冰或落星'],['E / ⇧E','依次集火下一个或上一个敌人'],['A','切换自动施法'],['X','切换倍速'],['.','暂停时推进一帧'],['F','重置视角'],['Esc','取消工事选择、解除集火或暂停']].map(([key,action])=>
+      [['空格','迎战或暂停'],['1 / 2','选择双弩或抛石台'],['1 / 2 / 3','领取对应位置的强化'],
+       ['H','选英雄或调整英雄指令'],['R','选择或取消英雄驻点'],['T','战斗观察与事件停帧'],
+       ['Q','集火、施法、破冰或落星'],['E / ⇧E','依次集火下一个或上一个敌人'],['A','切换自动施法'],
+       ['X','切换倍速'],['.','暂停时推进一帧'],['F','重置视角'],['Esc','取消驻点或工事选择、解除集火或暂停']].map(([key,action])=>
         '<div><dt><kbd>'+key+'</kbd></dt><dd>'+action+'</dd></div>').join('')+
       '</dl><p>进度只存于本浏览器的试炼场。自动试打用于核对规则，实际体验待人工试玩。</p>'+
       '<p class="version">试炼场版本　'+TrialBuild+'</p>','options')

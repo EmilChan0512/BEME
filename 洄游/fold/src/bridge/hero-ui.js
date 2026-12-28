@@ -94,7 +94,8 @@ const HeroDesk=(()=>{
   const id=c.heroes.id,b=c.heroes.builds[id],def=H.book[id]
   const list=(c.scene==='heroes'?waveEditor(c):'')+'<div class="heroList">'+[...H.ids,''].map(k=>{
    const q=H.book[k]
-   return '<button data-act="labHero" data-arg="'+k+'" style="--badge:'+(q?.color||'#5c6b86')+'" aria-pressed="'+(k===id)+'" title="'+(q?q.name+' · '+q.title:'空位')+'">'+icon(q?.icon||'close')+(q?.title||'空位')+'</button>'
+   const label=q?q.name+' · '+q.title:'空位'
+   return '<button data-act="labHero" data-arg="'+k+'" data-hero-name="'+(q?.name||'')+'" style="--badge:'+(q?.color||'#5c6b86')+'" aria-pressed="'+(k===id)+'" aria-label="'+label+'" title="'+label+'">'+icon(q?.icon||'close')+(q?.title||'空位')+'</button>'
   }).join('')+'</div>'
   if(!id)return list+comparison+(c.scene!=='heroes'?btn('heroLab',icon('pilot')+'英雄演武','line'):'')
   const key=cueKey(c)

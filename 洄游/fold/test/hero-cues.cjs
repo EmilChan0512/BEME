@@ -11,6 +11,15 @@ launch(async({p,tap,size,shot,errors})=>{
  await p.goto(url+'#heroes/mage')
  await p.waitForFunction(()=>stage?.hero.role==='mage')
  await size(Number(process.argv[2]||1300),Number(process.argv[3]||780))
+ // Compact screens fold the controls when a run starts. Reopen the same
+ // panel as a player would and verify that the clock stays at the cue.
+ async function openControls(){
+  if(!await p.locator('#lab.folded').count())return
+  const before=await p.evaluate(()=>[stage.t,stage.phase,arenaUI.paused])
+  await tap('labToggle')
+  assert(await p.locator('#labDesk').isVisible())
+  assert.deepEqual(await p.evaluate(()=>[stage.t,stage.phase,arenaUI.paused]),before)
+ }
  let n=0
  const roster=await p.evaluate(()=>Heroes.ids.map(id=>[id,Object.keys(Heroes.book[id].skills)]))
  for(const [id,keys] of roster){
@@ -29,6 +38,7 @@ launch(async({p,tap,size,shot,errors})=>{
     },[key,phase])
     assert(paused,id+' '+key+' '+phase)
     await shot(dir,key+'-'+phase)
+    await openControls()
     const status=await p.evaluate(()=>{
      const el=document.querySelector('.labScroll')
      const report=document.getElementById('labReport')
@@ -40,6 +50,7 @@ launch(async({p,tap,size,shot,errors})=>{
    }
    await tap('labInstant')
    await p.waitForFunction(()=>stage.phase!=='fight',null,{timeout:15000})
+   await openControls()
    const [a,b]=await p.evaluate(()=>[Lab.results(stage),Lab.measure(stage.lab)])
    assert.deepEqual(a,b)
   }
